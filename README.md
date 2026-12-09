@@ -1,6 +1,6 @@
 # Croquis
 
-A free sketching workspace with folders, where every drawing saves itself to **your own private GitHub repository**. No server of ours, no subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
+A free alternative to the paid tier of Excalidraw. It is built step by step towards the same features (folders, autosave, history, sharing, comments, live collaboration, presentations), with every drawing kept in **your own storage** (today a private GitHub repository; Google Drive is planned). No subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
 
 **Open the app:** https://mathieu-bot.github.io/croquis/ (Chromium-based browsers recommended)
 
@@ -17,9 +17,11 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
 - Light and dark themes, shared by the home screen and the editor.
 
-Planned, and specified before being built: French and English interface, saved library, version history with restore, presentation mode, offline editing, then live collaboration, voice and AI. See [docs/05-roadmap.md](docs/05-roadmap.md).
+Planned, and specified before being built: one-click sign-in with Google or GitHub, Google Drive storage, French and English, offline editing, history, a synced library, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
-## Setup (once)
+## Setup today (once)
+
+This manual setup is replaced by one-click sign-in in milestone M1.
 
 1. **Create a private repository** for your drawings, for example `croquis-dessins`, with a README so it is not empty.
 2. **Create a fine-grained access token** at https://github.com/settings/personal-access-tokens/new:
@@ -28,7 +30,7 @@ Planned, and specified before being built: French and English interface, saved l
    - Pick an expiry (for example one year), then **Generate token**.
 3. **Open the app** and enter your GitHub account, the repository name and the token.
 
-The token stays in this browser only (`localStorage`) and can reach only the drawings repository. **Se déconnecter** (sign out) erases it. On a new computer, sign in again: your drawings are on GitHub. Read the known limits about the token in [docs/03-threats.md](docs/03-threats.md) before using a shared computer.
+The token stays in this browser only (`localStorage`) and can reach only the drawings repository. **Se déconnecter** (sign out) erases it. On a new computer, sign in again: your drawings are on GitHub. Read the known limits about the token in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
 
 ## Getting your drawings back without the app
 
@@ -51,10 +53,10 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 | Path | Role |
 |---|---|
 | [index.html](index.html) | page structure, styles, Content-Security-Policy |
-| [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/04-architecture.md](docs/04-architecture.md)) |
+| [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/06-architecture.md](docs/06-architecture.md)) |
 | [github.js](github.js) | GitHub REST and GraphQL client |
 | [lib.js](lib.js), [lib.test.js](lib.test.js) | pure rules (paths, listing, search, dates) and their tests |
-| [docs/](docs) | requirements, specification, assumptions, threats, architecture, roadmap, report, end-to-end checklist |
+| [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 
 ## Development
 

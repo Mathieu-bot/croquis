@@ -1,30 +1,30 @@
 # Croquis — end-to-end checklist
 
-Replayed in a real browser before every merge. Only the steps whose feature exists are run; record the result in the pull request.
+Replayed in a real browser before every merge. Run only the steps whose milestone is done, and record the result in the pull request.
 
-Work in a **test folder** (for example `zz-test/`) of the drawings repository, and delete it at the end (step 21). Desktop width first, then 390 px for step 8.
+Work in a test folder (for example `zz-test/`) and delete it at the end (step 21). Run each storage provider that exists.
 
-| # | Step | Expected | Formula |
+| # | Step | Expected | Milestone |
 |---|---|---|---|
-| 0 | Hard-reload the page (bypass the cache) and note the commit being tested | the page runs the code under test, not a cached script | — |
-| 1 | Sign in; then sign out and sign in with a wrong token | home appears; with the wrong token, a plain message says the token was refused | F17 |
-| 2 | Keyboard only: Tab through the home screen, `/` focuses search, Enter opens a card, Escape closes a dialog | everything is reachable with a visible focus ring | F22 |
-| 3 | Look at the home screen | previews match the drawings; an empty drawing says "Empty"; newest first; recency groups; folder counts match the cards | F6, F7, F10 |
-| 4 | Create a drawing in the test folder, draw a shape, wait | the dot turns grey, then shows "Saving…", then turns green; a `save` commit appears on GitHub | F1 |
-| 5 | Rename and move it from the editor's name, then again from the card's ⋯ menu | address, tab title and island follow; one `move` commit each | F4, F9 |
-| 6 | Delete the drawing, then a folder with drawings inside | they leave the home screen; a `delete` commit; the files are still in the GitHub history | F4, F14 |
-| 7 | Switch the theme from the account menu, then inside the editor; reload | home and editor always match; the choice survives the reload | F11 |
-| 8 | At 390 px: home and editor | no horizontal scroll; folders in a strip; the island does not cover the toolbar | F22 |
-| 9 | Open a drawing and press Back at once; open, Back then Forward quickly; reload while a drawing is open; open a link with a broken `#` | screen and address always agree; the reload reopens the drawing; the broken link shows a plain message on home | F9 |
-| 10 | Open the same drawing in two tabs; edit in tab A and wait for green; edit in tab B | tab B saves a "(conflit …)" copy and says so; tab A's version is intact | F2 |
-| 11 | Edit, then replace the stored token with an invalid value before the save | the login form appears; after entering the right token, the editor comes back and the edit is saved | F1 |
-| 12 | Cut the network (developer tools, offline), edit, then restore it | the dot never turns green while offline; an error is shown; after reconnecting, the edit is saved. After PR H: reload while offline restores the draft | F1, F16 |
-| 13 | After PR D: switch the browser language between French and English | every text changes; nothing stays in the other language | F12 |
-| 14 | After PR E: add a shape to the library, reload, open another drawing | the shape is still in the library; `.croquis/library.excalidrawlib` changed on GitHub | F13 |
-| 15 | After PR F: make three versions, restore the first, then restore a deleted drawing | content matches the first version; all versions remain in the history; the deleted drawing is back | F14 |
-| 16 | After PR G: three frames, present | slides follow the chosen order; arrows navigate; Escape exits | F15 |
-| 17 | After PR I: open a room in two browsers | edits appear in both; the relay log shows no readable content | F19 |
-| 18 | After PR J: start a call between two browsers | both hear each other; the relay carries only signaling | F20 |
-| 19 | After PR K: without configuration, then with a test endpoint | no AI control without configuration; with it, the request is sent only after the action and contains only the selection | F21 |
-| 20 | Contrast spot checks in both themes; system setting "reduce motion" on | text contrast at least 4.5:1; no pulsing animation | F22 |
-| 21 | Delete the test folder | the repository is back to its state before step 4 (apart from history) | — |
+| 0 | Hard-reload (bypass the cache) and note the commit under test | the page runs the code under test | — |
+| 1 | Sign in; sign out with an unsaved edit; sign in again; let the session expire during an edit | one click per provider; the edit is saved before signing out, or signing out is refused; after expiry, signing in again keeps the drawing open and saves the edit | today (token), M1 |
+| 2 | Keyboard only: Tab through home, `/` focuses search, Enter opens a drawing, Escape closes a dialog | everything reachable, focus always visible | done |
+| 3 | Look at home; search with and without accents | previews match the drawings; newest first; Today / This week / Earlier; folder counts match the cards | done |
+| 4 | Create a drawing, draw, wait | status goes saving, then saved; the file appears in the storage | done |
+| 5 | Rename and move a drawing, then a folder with drawings inside | address, tab title and island follow; nothing is left half-moved | done |
+| 6 | Delete a drawing, then a folder; restore both from Recently deleted | they leave home; after restore, they are back with their content | done (delete), M3 (restore) |
+| 7 | Switch the theme on home and in the editor; reload | home and editor always match; the choice survives the reload | done |
+| 8 | At 360 px, then on a tablet with a pen | no horizontal scroll; the editor's tools stay reachable; the pen draws | done (360 px), M1 (tablet) |
+| 9 | Back right after opening a drawing; Back then Forward quickly; reload inside a drawing; open a broken link | screen and address always agree; reload reopens the drawing; a broken link shows a message on home | done |
+| 10 | Open one drawing in two tabs; edit in A until saved; edit in B | B keeps a conflict copy and says so; A's version is intact | done (GitHub), M2 (Drive) |
+| 11 | Switch the browser language between French and English | every text changes; none stays in the other language | M1 |
+| 12 | Offline: edit, reload, reconnect. Close the tab within 1 s of an edit and reopen. Restore an old version from history | offline edits survive the reload and are saved on reconnect; the closed-tab edit is back; the restore adds a version and the others remain | M3 |
+| 13 | Share read-only, open in a private window, save a change, then revoke; share "can edit" | the viewer sees the drawing and its update; after revoking, the link fails; the edit link opens a room. Server logs show no readable content | M4 |
+| 14 | Comment as "anyone", then on a "signed-in only" share without signing in | pinned comment, reply, resolve; the second is refused | M4 |
+| 15 | Invite a second account to a shared folder; both edit; remove it | both see changes; the drawings are also in each member's storage; the removed member no longer gets new versions | M5 |
+| 16 | Room between two browsers, with voice and screen sharing | changes and pointers live; both hear each other; the screen appears | M6 |
+| 17 | Three frames; present from the computer, then control from a phone; export PDF | slides in the chosen order; the phone moves them; the PDF has one page per slide | M7 |
+| 18 | AI without configuration, then with a key; generate from a selection | no AI control before configuration; the request leaves only on the action, with only the selection | M8 |
+| 19 | Add a shape to the library; reload; open another drawing on another device | the shape is there | M3 |
+| 20 | Home with 200 drawings: measure page memory in the browser's task manager | under 150 MB | M0 |
+| 21 | Delete the test folder | the storage is back to its earlier state, apart from history | — |

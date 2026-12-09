@@ -1,0 +1,143 @@
+# Croquis — data safety, written formally
+
+Only the rules whose failure would **cost a drawing or expose it** are written as formulas. Each formula has:
+- **Translation:** where it lives in the code (planned paths, see [06-architecture.md](06-architecture.md));
+- **Checked by:** what verifies that translation;
+- **Milestone:** when it is delivered ([07-roadmap.md](07-roadmap.md)).
+
+A formula holds only under the assumptions it names ([04-assumptions.md](04-assumptions.md)).
+
+`□` means "always" and `◇` "eventually".
+
+## Symbols
+
+| Symbol | Meaning |
+|---|---|
+| `e` | one edit made in the editor (a new version of the scene) |
+| `stored(e)` | the user's storage holds `e`'s content, or a later edit of the same drawing, at the drawing's path |
+| `conflictCopy(e)` | the storage holds `e`'s content under a conflict name |
+| `draft(e)` | the device's draft store holds `e`'s content |
+| `version(p)` | the storage's current version of path `p` (a git blob sha, or a Drive revision); `⊥` if absent |
+| `status` | `saved`, `saving`, `not saved` or `offline`, as shown to the user |
+| `server` | everything our Cloudflare server stores or relays |
+
+## The storage contract
+
+Every storage adapter (GitHub, Drive, and the in-memory fake used by the tests) must offer:
+
+| Operation | Contract |
+|---|---|
+| `list()` | every drawing and folder, each with its version and last change date. Says when the list may be incomplete |
+| `read(p)` | content and version of `p` |
+| `write(p, content, expected)` | applies **only if** `version(p) = expected` (`⊥` for a new file). Otherwise fails with `Conflict` and changes nothing |
+| `apply(changes, base)` | a move or delete of many paths, applied entirely or not at all, and refused if the storage changed since `base` |
+| `trash(p)`, `restore(p)` | delete recoverably, and bring back |
+| `history(p)`, `readAt(p, v)` | past versions |
+
+- GitHub meets `write` and `apply` exactly (A-GH-1, A-GH-2).
+- Drive's `write` depends on open question O2. If Drive cannot reject a stale write, the adapter checks the version right before writing.
+  - That leaves a race window of one request, which is declared as a limit, not hidden.
+
+## F1 — No edit is lost
+```
+∀e. edit(e) → ◇(stored(e) ∨ conflictCopy(e))
+∀e. edit(e) ∧ ¬(stored(e) ∨ conflictCopy(e)) → □(status ≠ saved ∨ a later edit is stored)
+```
+- **Translation:** `src/app/sync-engine.js` (today in `app.js`: `onChange`, `saveNow`, `saveConflictCopy`, `keepForRetry`).
+- **Checked by:**
+  - TLC on `models/tla/SaveSync.tla`, properties `EditNeverLost` and `NoFalseSaved`, under the fairness assumption A-NET-1.
+  - Property tests of the sync engine on the fake storage, which fails, conflicts and expires sessions at random.
+- **Relies on:** A-NET-1, A-EDITOR-1, A-EDITOR-2, and F5 for a tab closed before saving.
+- **Milestone:** M0 (model and tests); M3 (drafts close the tab-close gap).
+
+## F2 — Nothing is overwritten silently
+```
+∀ write w to p. applied(w) → version(p) = expected(w) when w applies
+∀w. rejected(w, Conflict) → ◇ conflictCopy(content(w))
+```
+- **Translation:** the adapters' `write` (`src/adapters/*-storage.js`) and conflict handling in `src/app/sync-engine.js`.
+- **Checked by:**
+  - TLC: a second device writes the same path (invariant `NoSilentOverwrite`).
+  - Property tests on the fake storage.
+  - An adapter contract test run against each real adapter's request builder.
+  - Checklist step 10, with two real tabs.
+- **Relies on:** A-GH-1, A-GD-2 (O2).
+- **Milestone:** M0 (GitHub), M2 (Drive).
+
+## F3 — One tab never runs two storage operations at once
+```
+∀ o₁ ≠ o₂ storage operations of one tab. ¬overlap(o₁, o₂)
+```
+- **Translation:** the sync engine's single queue. Nothing outside `src/app/` calls the storage port.
+- **Checked by:**
+  - TLC: the variant `SaveSyncNoQueue.tla` **must** fail.
+  - A property test with random interleavings of edits, moves, deletes and navigation.
+  - A static test on imports.
+- **Milestone:** M0.
+
+## F4 — A move or delete is all or nothing
+```
+apply(changes, base) → (all changes applied ∧ storage unchanged since base) ∨ nothing applied
+```
+- **Translation:** `movePaths` (`src/domain/paths.js`) builds the change list; the adapter's `apply` runs it.
+  - GitHub: one commit on `base`.
+  - Drive: moving a folder is one change of its parent, and deleting is one trash call.
+- **Checked by:**
+  - Property tests of `movePaths`: everything inside moves, nothing outside does, and a target inside the source is refused.
+  - A fake-storage test: a concurrent change makes the move fail with no partial result.
+- **Relies on:** A-GH-2, A-GD-4.
+- **Milestone:** M0.
+
+## F5 — A draft exists until the edit is stored
+```
+∀e. edit(e) → within 500 ms draft(e)
+∀e. draft(e) is removed → stored(e) ∨ conflictCopy(e)
+```
+- **Translation:** `src/adapters/indexeddb-drafts.js`, written by the sync engine; replayed on start and on reconnect through the same `write` (so F2 still applies).
+- **Checked by:** TLC (offline and tab-close actions); property tests; checklist step 12.
+- **Relies on:** A-BROWSER-2.
+- **Milestone:** M3.
+
+## F6 — Our server never sees a drawing, a comment or a key
+```
+∀ m ∈ server. m = encrypt(k, x) for a key k never sent to the server
+∀ link. key(link) is only in the part after "#"
+```
+- **Translation:** `src/adapters/crypto.js` (Web Crypto AES-GCM, a random IV per message). Every call to the server goes through `src/adapters/server-client.js`, which accepts only ciphertext.
+- **Checked by:**
+  - A property test: every request body the server client sends decrypts with the key, and contains no plaintext field other than ids, sizes and policy flags.
+  - A static test: nothing else calls the server.
+  - Review of `server/`.
+- **Relies on:** A-CRYPTO-1.
+- **Does not hide:** who talks to whom, when, and how much (metadata, [05-threats.md](05-threats.md)).
+- **Milestone:** M4.
+
+## F7 — A shared drawing survives our server
+```
+∀ member m, shared drawing d. opened(m, d) → ◇ inOwnStorage(m, d)
+```
+- **Translation:** the shared-folder sync in `src/app/shared-folders.js`. It writes a copy into the member's storage through the same sync engine (F1, F2).
+- **Checked by:** property tests with a server that vanishes at a random moment; checklist step 15.
+- **Milestone:** M5.
+
+## F8 — Credentials go only to their owner
+```
+∀ request r carrying a credential c. host(r) = provider(c) ∧ c ∈ header(r)
+∀c. c ∉ URL ∪ logs ∪ storage files ∪ server
+```
+- **Translation:** one module per provider builds the authorization header.
+- **Checked by:**
+  - A static test: no other module reads a credential; no `console.*` receives one; the content security policy lists only allowed hosts.
+  - Review of the Worker: it relays the GitHub code exchange and returns the token without storing it.
+- **Relies on:** A-BROWSER-3 (the limit that motivates O6).
+- **Milestone:** M1, and every milestone after it.
+
+## The model
+
+`models/tla/SaveSync.tla` describes one drawing, two devices, a storage with versions, a network that fails, a tab that closes, and drafts.
+
+| Must hold | Must fail (proves the property is not empty) |
+|---|---|
+| `SaveSync.cfg`: F1, F2, F3, F5 | `SaveSyncNoQueue`, `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearBeforeAck` (marks saved before the storage confirms) |
+
+`npm run model` runs TLC on each configuration. The model covers the protocol, not the JavaScript. The gap between the two is covered by the property tests, which drive the real sync engine through the same failures. That is a test, not a proof.
