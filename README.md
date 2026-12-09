@@ -1,43 +1,72 @@
 # Croquis
 
-Un espace de dessin basé sur [Excalidraw](https://github.com/excalidraw/excalidraw) (licence MIT), avec des dossiers et une sauvegarde automatique dans ton propre dépôt GitHub privé. Gratuit, sans serveur, rien n'est stocké sur ton ordinateur.
+A free sketching workspace with folders, where every drawing saves itself to **your own private GitHub repository**. No server of ours, no subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
 
-**Ouvrir l'appli :** https://mathieu-bot.github.io/croquis/ (Chrome, Brave ou Edge recommandés)
+**Open the app:** https://mathieu-bot.github.io/croquis/ (Chromium-based browsers recommended)
 
-## Ce que ça fait
+The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw/excalidraw) component (MIT license), embedded unchanged.
 
-- Le vrai éditeur Excalidraw.
-- Un accueil avec un aperçu de chaque dessin, du plus récent au plus ancien, une recherche (touche `/`) et des dossiers colorés : créer, renommer, déplacer, supprimer.
-- Un éditeur plein écran avec le nom du dessin et un point vert quand tout est enregistré.
-- Un thème clair ou sombre, le même dans l'accueil et dans l'éditeur.
-- Une sauvegarde automatique environ 2 secondes après chaque modification, sans Ctrl+S.
-- Tes dessins sont des fichiers `.excalidraw` dans **ton** dépôt GitHub privé. Chaque sauvegarde est un commit, donc tu peux retrouver n'importe quelle ancienne version dans l'historique GitHub.
-- Si un dessin a été modifié ailleurs entre-temps (un autre PC ou un autre onglet), rien n'est écrasé : ta version est enregistrée dans une copie « (conflit …) ».
+**To judge how far you can trust it, read [TRUST.md](TRUST.md).**
 
-## Mise en route (une seule fois)
+## What it does today
 
-1. **Crée un dépôt privé** pour tes dessins, par exemple `croquis-dessins`, avec un README pour qu'il ne soit pas vide.
-2. **Crée un jeton d'accès** sur https://github.com/settings/personal-access-tokens/new :
-   - *Repository access* → **Only select repositories** → ton dépôt de dessins
-   - *Permissions* → *Repository permissions* → **Contents : Read and write**
-   - Choisis une expiration (par exemple 1 an), puis **Generate token**.
-3. **Ouvre l'appli** et entre ton pseudo GitHub, le nom du dépôt et le jeton.
+- A home screen with a preview of every drawing, newest first, grouped by recency, with accent-insensitive search (press `/`).
+- Nested folders: create, rename, move, delete. A deleted drawing stays recoverable from the repository history.
+- A full-screen editor with only a back button, the drawing's name and a save dot.
+- Autosave about 2 seconds after each edit; every save is a commit.
+- If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
+- Light and dark themes, shared by the home screen and the editor.
 
-Le jeton reste dans ce navigateur uniquement (`localStorage`). Il ne donne accès qu'au dépôt de dessins. Le bouton **Déconnexion** l'efface. Si tu changes de PC ou réinstalles ton système, tu n'as qu'à te reconnecter : tes dessins sont sur GitHub.
+Planned, and specified before being built: French and English interface, saved library, version history with restore, presentation mode, offline editing, then live collaboration, voice and AI. See [docs/05-roadmap.md](docs/05-roadmap.md).
 
-## Récupérer tous ses dessins
+## Setup (once)
 
-```sh
-git clone https://github.com/<ton-pseudo>/croquis-dessins
-```
+1. **Create a private repository** for your drawings, for example `croquis-dessins`, with a README so it is not empty.
+2. **Create a fine-grained access token** at https://github.com/settings/personal-access-tokens/new:
+   - *Repository access* → **Only select repositories** → your drawings repository
+   - *Permissions* → *Repository permissions* → **Contents: Read and write**
+   - Pick an expiry (for example one year), then **Generate token**.
+3. **Open the app** and enter your GitHub account, the repository name and the token.
 
-Les fichiers `.excalidraw` s'ouvrent aussi sur excalidraw.com (*Menu → Ouvrir*).
+The token stays in this browser only (`localStorage`) and can reach only the drawings repository. **Se déconnecter** (sign out) erases it. On a new computer, sign in again: your drawings are on GitHub. Read the known limits about the token in [docs/03-threats.md](docs/03-threats.md) before using a shared computer.
 
-## Développement
-
-Pas de build, pas de dépendances : HTML et JS natif. Excalidraw et React sont chargés depuis esm.sh, avec des versions figées.
+## Getting your drawings back without the app
 
 ```sh
-python3 -m http.server 8137   # puis http://127.0.0.1:8137
-npm test                      # tests de lib.js (node --test)
+git clone https://github.com/<your-account>/croquis-dessins
 ```
+
+Each drawing is a plain `.excalidraw` JSON file, which any Excalidraw editor opens. Older versions are in `git log`.
+
+## How it works
+
+```
+browser ── index.html + ES modules (no build) ──► esm.sh (editor + React, pinned versions)
+   │
+   ├─ home: listing (git tree) + dates (GraphQL) + previews (blobs read by sha)
+   ├─ editor: autosave ──► one queue ──► GitHub contents API (write only if the sha still matches)
+   └─ move / delete ──► one atomic commit on the listed base (rejected if the branch moved)
+```
+
+| Path | Role |
+|---|---|
+| [index.html](index.html) | page structure, styles, Content-Security-Policy |
+| [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/04-architecture.md](docs/04-architecture.md)) |
+| [github.js](github.js) | GitHub REST and GraphQL client |
+| [lib.js](lib.js), [lib.test.js](lib.test.js) | pure rules (paths, listing, search, dates) and their tests |
+| [docs/](docs) | requirements, specification, assumptions, threats, architecture, roadmap, report, end-to-end checklist |
+
+## Development
+
+No build step and no runtime dependency: plain HTML and JavaScript modules.
+
+```sh
+python3 -m http.server 8137   # then open http://127.0.0.1:8137
+npm test                      # node --test
+```
+
+Before each merge, the scenario in [docs/e2e-checklist.md](docs/e2e-checklist.md) is replayed in a real browser.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
