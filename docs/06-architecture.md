@@ -1,0 +1,60 @@
+# Croquis — architecture and code rules
+
+Today the app is three files:
+- `app.js` holds the screens, the navigation and the save queue;
+- `github.js` is the GitHub client;
+- `lib.js` holds the pure rules.
+
+The save protocol, the part that must never lose data, is mixed with DOM code, so it cannot be tested without a browser. Milestone M0 moves the code into the layers below **without changing behavior**. Each later milestone adds to them.
+
+## Layers
+
+```
+src/
+  domain/     pure rules: paths, listing, order, search, slide order. No I/O, no DOM, time passed in
+  app/        use cases: sync engine (queue, autosave, conflicts, drafts), workspace, navigation,
+              sharing, shared folders. Talk to ports, never to the DOM or fetch
+  ports/      contracts the app needs: Storage, Drafts, Server, Clock, Editor
+  adapters/   github-storage, drive-storage, indexeddb-drafts, server-client, crypto, editor, previews
+  ui/         views, dialogs, menus, i18n dictionaries; call use cases, render their state
+  main.js     composition root: picks the storage adapter after sign-in, wires everything
+server/       Cloudflare Workers: GitHub code exchange, shares, comments, shared folders, rooms
+index.html    stays at the root; loads src/main.js as an ES module (no build)
+```
+
+**Dependency rule.** An import may only point inward:
+
+| Layer | May import |
+|---|---|
+| `domain` | nothing |
+| `app` | `domain`, `ports` |
+| `adapters` | `domain`, `ports` |
+| `ui` | `domain`, `app`, `ports` |
+| `main.js` | everything |
+| `server/` | its own files only; it shares no code with the page except the message formats |
+
+`tests/static/dependencies.test.js` parses every `import` and fails on a forbidden direction.
+
+## Ports
+
+- **Storage:** the contract in [03-data-safety.md](03-data-safety.md). GitHub and Drive implement it; `tests/fakes/fake-storage.js` implements it in memory and can fail, conflict or expire the session at a chosen call.
+- **Drafts:** `put`, `get`, `remove`, `list` (IndexedDB).
+- **Server:** sends and receives **ciphertext only** (F6).
+- **Clock:** `now`, timers (fake in tests).
+- **Editor:** mount, unmount, serialize, scene version.
+
+## Code rules (checked at every review)
+
+Each review answers six questions, for our code and for generated code alike:
+
+1. **Naming**: is every name understandable without reading its body?
+2. **Functions**: does each function do one thing, at one level of abstraction?
+3. **Side effects**: does each function's name announce everything it changes? If not, rename it, or make the effect explicit in a one-line comment at the definition.
+4. **Immutability**: can a value change where nobody expects it? Shared state lives in one owner (the sync engine or a use case) and is replaced rather than edited in place, except for the open-drawing record, which only the sync engine mutates.
+5. **Errors**: can an error go unnoticed, or be badly described? Every caught error is shown to the user in plain words, rethrown, or logged with the reason it is safe to ignore, in that order of preference.
+6. **Duplication**: is one business rule written in two places? Each rule has one home in `domain/`, with its test.
+
+Other rules:
+- No build step. At run time, only the editor component and Google's sign-in library are loaded, at pinned versions. Development tools (property-testing library, model checker) never ship.
+- User text goes through `textContent` and `t()` (R13). Never `innerHTML` with data.
+- A shortcut with a known limit says so in a comment: `shortcut: <limit>, <when to upgrade>`.

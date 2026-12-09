@@ -1,0 +1,48 @@
+# Croquis — attackers, threats and known limits
+
+Each threat points to what covers it, or is declared **not covered**.
+
+## Attackers
+
+| Attacker | Controls | Can see | Cannot |
+|---|---|---|---|
+| Network attacker | the network | encrypted traffic (HTTPS everywhere) | read or change anything in transit |
+| Anyone on the internet | the public app and its source | the code | reach a user's storage without their sign-in |
+| Our server's operator, or whoever breaks into it | the Cloudflare account and its data | ids, sizes, times, comment policies, members' public identities | read a drawing, a comment or a key (F6) |
+| Someone holding a share link | the link, including its key | what the link shares | write to the owner's storage; see other drawings |
+| A removed member of a shared folder | their old key and their own copy | what they had before removal | read versions made after the key rotation (D11) |
+| A spammer | many requests to an open comment link | — | flood without limit: the Worker rate-limits per address |
+| Author of a drawing file the user opens | the content of one file | — | run a script in Croquis: text goes through `textContent`, and the content security policy forbids inline and foreign scripts |
+| Another site in the same browser | its own origin | nothing of Croquis | read Croquis's storage, **unless** it shares the origin (limit 1) |
+| A compromised CDN build | the editor bundle | everything the page sees | — : **not covered** (limit 2) |
+| AI provider | its endpoint | what the user explicitly sent | anything else (R12) |
+
+## Threats
+
+| Kind | Threat | Coverage |
+|---|---|---|
+| Spoofing | a comment posted under someone else's name | "signed-in only" shares check the Google or GitHub identity on the server; "anyone" shares show names as typed and say so |
+| Tampering | two devices write the same drawing | F2: conditional write, conflict copy |
+| Tampering | a move built on a stale listing undoes a save | F4 |
+| Tampering | the server alters shared content | F6: AES-GCM authenticates every message, so altered content fails to decrypt |
+| Tampering | a crafted drawing injects markup | `textContent` only; previews come from the editor's own export, with links disabled; content security policy |
+| Repudiation | "I never deleted that" | GitHub: every change is a commit with a message. Drive: the file's activity log |
+| Disclosure | a token leaked in a URL, a log or a file | F8 |
+| Disclosure | our server's data leaks | F6: only ciphertext and metadata |
+| Disclosure | a share link is forwarded | anyone with the link has access, by design; the owner revokes it |
+| Disclosure | drawing content sent to an AI provider by accident | R12: off by default, explicit action, selection only |
+| Denial of service | a free quota is exhausted | the feature stops with a message; personal saving never depends on our server (R14) |
+| Elevation | a guest in a room writes to the owner's storage | guests hold no storage access; members with access save (D12) |
+
+## Known limits (said plainly)
+
+1. **Shared `github.io` origin.**
+   - Every Pages site of one GitHub account shares the same origin. Any other site of that account could read Croquis's sign-in tokens.
+   - Fix to decide in O6: serve Croquis from its own origin.
+2. **CDN supply chain.**
+   - The editor loads from esm.sh at pinned versions. Dynamic ES module imports cannot carry integrity hashes, and esm.sh builds on demand (A-CDN-1).
+   - Mitigation to evaluate: serve a fixed copy of the bundle from our own origin.
+3. **Metadata.** Our server and the TURN relay see who connects, when, and how much, even though they cannot read the content.
+4. **A link is a key.** A forwarded link gives access until revoked, and a removed member keeps what they had already copied.
+5. **Drive conflict window.** If O2 is answered "no", two devices saving the same drawing within one request on Drive could overwrite each other.
+6. **Until M3**, a tab closed within 2 seconds of an edit may lose that edit (A-BROWSER-1).
