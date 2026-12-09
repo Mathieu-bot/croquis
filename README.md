@@ -7,7 +7,9 @@ Un espace de dessin basé sur [Excalidraw](https://github.com/excalidraw/excalid
 ## Ce que ça fait
 
 - Le vrai éditeur Excalidraw.
-- Une barre latérale avec tes dossiers et tes dessins : créer, renommer, déplacer, supprimer.
+- Un accueil avec un aperçu de chaque dessin, du plus récent au plus ancien, une recherche (touche `/`) et des dossiers colorés : créer, renommer, déplacer, supprimer.
+- Un éditeur plein écran avec le nom du dessin et un point vert quand tout est enregistré.
+- Un thème clair ou sombre, le même dans l'accueil et dans l'éditeur.
 - Une sauvegarde automatique environ 2 secondes après chaque modification, sans Ctrl+S.
 - Tes dessins sont des fichiers `.excalidraw` dans **ton** dépôt GitHub privé. Chaque sauvegarde est un commit, donc tu peux retrouver n'importe quelle ancienne version dans l'historique GitHub.
 - Si un dessin a été modifié ailleurs entre-temps (un autre PC ou un autre onglet), rien n'est écrasé : ta version est enregistrée dans une copie « (conflit …) ».

@@ -5,129 +5,278 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob:; connect-src https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Croquis</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/index.css">
   <style>
+    /* Excalidraw's own fonts, from the same pinned package as the editor. */
+    @font-face { font-family: Excalifont; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2) format("woff2"); }
+    @font-face { font-family: Assistant; font-weight: 400; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-Regular.woff2) format("woff2"); }
+    @font-face { font-family: Assistant; font-weight: 600; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-SemiBold.woff2) format("woff2"); }
+    @font-face { font-family: Assistant; font-weight: 700; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-Bold.woff2) format("woff2"); }
+
     :root {
-      --ground: #ffffff; --side: #f4f4f6; --hover: #e8e8ee; --ink: #1b1b1f;
-      --accent: #5b57d1; --danger: #b42318; --radius: 4px;
-      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+      --ground: #f6f6f9; --island: #ffffff; --ink: #1b1b1f; --muted: #62626e; --hover: #ebebf2;
+      --accent: #6965db; --accent-hover: #5753c9; --on-accent: #ffffff; --accent-soft: #ececff;
+      --danger: #c92a2a; --ok: #2f9e44; --folder-tint: 18%;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(30, 30, 60, .07);
+      --ring: 0 0 0 2px var(--accent), 0 8px 24px rgba(30, 30, 60, .12);
+      font: 15px/1.45 Assistant, system-ui, sans-serif; color: var(--ink); color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --ground: #141417; --island: #232329; --ink: #e8e8ee; --muted: #a3a3ad; --hover: #2c2b35;
+      --accent: #a8a5ff; --accent-hover: #bcbaff; --on-accent: #121212; --accent-soft: #2f2e5a;
+      --danger: #ff8787; --ok: #51cf66; --folder-tint: 28%;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .3);
+      --ring: 0 0 0 2px var(--accent), 0 8px 24px rgba(0, 0, 0, .4);
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: var(--ground); }
     [hidden] { display: none !important; }
-    button, input { font: inherit; color: inherit; }
-    button { cursor: pointer; border: 0; background: none; padding: 4px 8px; border-radius: var(--radius); }
-    button:hover { background: var(--hover); }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .primary { background: var(--accent); color: #fff; padding: 8px 14px; }
-    .primary:hover { background: #4a46b8; }
-    input { width: 100%; padding: 7px 9px; border: 1px solid #b9b9c6; border-radius: var(--radius); background: #fff; }
-    .error { color: var(--danger); margin: 4px 0 0; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: none; padding: 0; border-radius: 10px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .error { color: var(--danger); margin: 0; }
+    .error:empty { display: none; }
 
-    #loading { margin: 30vh auto 0; text-align: center; }
+    .icon-button { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+    .icon-button:hover { background: var(--hover); color: var(--ink); }
+    .icon-button svg { width: 18px; height: 18px; }
+    .primary { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .primary:hover { background: var(--accent-hover); }
+    .primary svg { width: 16px; height: 16px; }
+    .secondary { height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 600; }
+    .secondary:hover { background: var(--hover); }
+    .primary.danger { background: var(--danger); color: var(--island); }
+    .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+    .field input, .field select { height: 40px; padding: 0 12px; border: 1px solid var(--hover); border-radius: 10px; background: var(--ground); font-weight: 400; }
+    .field small { font-weight: 400; color: var(--muted); }
+    .field a { color: var(--accent); }
+
+    .logo { display: flex; align-items: center; gap: 10px; font: 30px/1 Excalifont, cursive; color: var(--ink); }
+    .logo img { width: 30px; height: 30px; }
+
+    #loading { margin: 30vh auto 0; text-align: center; color: var(--muted); }
 
     /* Login */
-    #login { max-width: 420px; margin: 12vh auto; padding: 0 20px; }
-    #login h1 { font-size: 2.4rem; letter-spacing: -0.03em; margin: 0 0 4px; }
-    #login p { margin: 0 0 20px; }
-    #login label { display: block; font-weight: 600; margin: 14px 0 4px; }
-    #login small { display: block; margin-top: 4px; }
-    #login .primary { margin-top: 20px; }
+    #login { max-width: 440px; margin: 10vh auto; padding: 32px; display: flex; flex-direction: column; gap: 18px; background: var(--island); border-radius: 16px; box-shadow: var(--shadow); }
+    #login p { margin: 0; }
+    #login .primary { align-self: flex-start; }
 
-    /* Workspace */
-    #app { display: grid; grid-template-columns: 270px 1fr; height: 100%; }
-    aside { background: var(--side); display: flex; flex-direction: column; min-height: 0; }
-    aside header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 14px 14px 6px; }
-    aside h1 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0; }
-    #status { font-size: 0.85rem; }
-    #status.err { color: var(--danger); }
-    .actions { display: flex; gap: 4px; padding: 4px 10px 8px; }
-    .actions button { font-weight: 600; }
-    #pathForm { padding: 0 14px 10px; }
-    #pathForm label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
-    #pathForm small { display: block; font-size: 0.8rem; margin-top: 3px; }
-    #tree { overflow: auto; flex: 1; padding: 0 6px 12px; }
-    #tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
-    #tree > ul { padding-left: 0; }
-    .row { display: flex; align-items: center; border-radius: var(--radius); }
-    .row:hover, .row:focus-within { background: var(--hover); }
-    .row.active { background: #e3e2fa; }
-    .row .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 6px; }
-    .row .tools { display: none; }
-    .row:hover .tools, .row:focus-within .tools, .row.active .tools { display: flex; }
-    @media (hover: none) { .row .tools { display: flex; } }
-    .tools button { font-size: 0.8rem; padding: 2px 6px; }
-    .tools .confirm { color: #fff; background: var(--danger); }
-    summary { list-style: none; cursor: pointer; }
-    summary::-webkit-details-marker { display: none; }
-    summary .name::before { content: "▸ "; }
-    details[open] > summary .name::before { content: "▾ "; }
-    .empty-tree { padding: 6px 10px; }
-    aside footer { padding: 8px 14px 12px; font-size: 0.85rem; }
+    /* Home */
+    #home { display: flex; height: 100%; }
+    #home aside { width: 248px; flex: 0 0 248px; padding: 22px 12px 16px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
+    #home .logo { padding: 0 10px; }
+    .nav-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; text-align: left; }
+    .nav-item:hover { background: var(--hover); }
+    .nav-item[aria-current="page"] { background: var(--hover); font-weight: 600; }
+    .nav-item .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav-item .count { font-size: 13px; color: var(--muted); font-weight: 400; }
+    .nav-item svg { width: 19px; height: 19px; flex-shrink: 0; }
+    .folders-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    #folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+    .folder-row { position: relative; display: flex; align-items: center; border-radius: 10px; }
+    .folder-row:hover, .folder-row:focus-within, .folder-row:has([aria-current="page"]) { background: var(--hover); }
+    .folder-row .nav-item:hover, .folder-row .nav-item[aria-current="page"] { background: none; }
+    /* The ⋯ button takes the count's place on hover, so counts stay aligned with "Tous les dessins". */
+    .folder-row .more { position: absolute; right: 2px; opacity: 0; }
+    .folder-row:hover .more, .folder-row:focus-within .more { opacity: 1; }
+    .folder-row:hover .count, .folder-row:focus-within .count { visibility: hidden; }
+    @media (hover: none) { .folder-row .more, .card .more { opacity: 1; } .folder-row .more { position: static; } }
+    .folder-icon path { fill: color-mix(in srgb, var(--folder) var(--folder-tint), transparent); stroke: var(--folder); stroke-width: 1.8; stroke-linejoin: round; }
 
-    main { position: relative; min-width: 0; }
+    .account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--island); box-shadow: var(--shadow); }
+    .avatar { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .account-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+    .account-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sync { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .sync[data-state="error"] { color: var(--danger); }
+    .dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: var(--ok); }
+    [data-state="saving"] .dot { background: var(--muted); animation: pulse 1s ease-in-out infinite; }
+    [data-state="dirty"] .dot { background: var(--muted); }
+    [data-state="error"] .dot { background: var(--danger); }
+    @keyframes pulse { 50% { opacity: .3; } }
+    @media (prefers-reduced-motion: reduce) { [data-state="saving"] .dot { animation: none; } }
+
+    #home main { flex: 1; min-width: 0; padding: 22px 32px 32px 16px; display: flex; flex-direction: column; gap: 22px; overflow: auto; }
+    .home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .home-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    #drawingCount { flex: 1; color: var(--muted); font-size: 14px; white-space: nowrap; }
+    .search { display: flex; align-items: center; gap: 8px; width: 260px; height: 40px; padding: 0 8px 0 14px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); }
+    .search:focus-within { box-shadow: var(--ring); }
+    .search svg { width: 17px; height: 17px; flex-shrink: 0; }
+    .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); }
+    .search kbd { padding: 1px 7px; border-radius: 6px; background: var(--ground); font: 600 12px Assistant, sans-serif; }
+    .search:focus-within kbd { display: none; }
+
+    #drawings { display: flex; flex-direction: column; gap: 28px; }
+    .group { display: flex; flex-direction: column; gap: 10px; }
+    .group h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; }
+    .card { position: relative; min-width: 0; }
+    .card .open { width: 100%; display: flex; flex-direction: column; gap: 4px; text-align: left; border-radius: 14px; }
+    .card .open:focus-visible { outline: none; }
+    .thumb { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 4px; display: grid; place-items: center; padding: 12px 16px; border-radius: 14px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; overflow: hidden; }
+    .thumb svg { width: 100%; height: 100%; pointer-events: none; } /* links inside a drawing must not hijack the card click */
+    :root[data-theme="dark"] .thumb svg { filter: invert(93%) hue-rotate(180deg); }
+    .card:hover .thumb, .card .open:focus-visible .thumb { box-shadow: var(--ring); }
+    .card-name { padding: 0 4px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-meta { padding: 0 4px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card .more { position: absolute; top: 8px; right: 8px; background: var(--island); box-shadow: var(--shadow); color: var(--ink); opacity: 0; }
+    .card:hover .more, .card:focus-within .more { opacity: 1; }
+    .empty { margin: 8vh auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--muted); }
+    .empty p { margin: 0; font-size: 16px; }
+
+    /* Menus and dialog */
+    .menu { margin: 0; padding: 6px; min-width: 190px; border: 0; border-radius: 12px; background: var(--island); color: var(--ink); box-shadow: 0 0 0 1px var(--hover), var(--shadow); }
+    .menu button { width: 100%; display: block; padding: 8px 10px; border-radius: 8px; text-align: left; }
+    .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+    .menu .danger-text { color: var(--danger); }
+    #accountMenu { position: fixed; inset: auto auto 78px 12px; }
+    #itemMenu { position: fixed; inset: auto; }
+    dialog { width: min(420px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 16px; background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgba(20, 20, 30, .35); }
+    dialog form { display: flex; flex-direction: column; gap: 16px; }
+    dialog h2 { margin: 0; font-size: 18px; }
+    dialog p { margin: 0; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* Editor */
+    #editorView { position: fixed; inset: 0; }
     #editor { position: absolute; inset: 0; }
-    #placeholder { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: var(--ground); z-index: 5; padding: 20px; }
-    #placeholder p { font-size: 1.15rem; margin: 0 0 14px; }
-    #mobileBar { display: none; }
+    .island { position: absolute; z-index: 4; top: 16px; left: 64px; display: flex; align-items: center; gap: 2px; height: 40px; max-width: calc(50vw - 300px); padding: 0 12px 0 4px; border-radius: 10px; background: var(--island); box-shadow: var(--shadow); }
+    .island .name { min-width: 0; height: 32px; padding: 0 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .island .name:hover { background: var(--hover); }
+    .island .sync { margin-left: 4px; white-space: nowrap; }
+    .island .sync-text:empty { display: none; }
 
+    @media (max-width: 1100px) {
+      .island { max-width: calc(100% - 24px); top: auto; bottom: 72px; left: 12px; }
+    }
     @media (max-width: 700px) {
-      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-      #mobileBar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--side); }
-      #mobileBar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      aside { position: fixed; inset: 0 15% 0 0; z-index: 20; box-shadow: 0 0 30px rgba(0, 0, 0, 0.25); }
-      aside:not(.open) { display: none; }
+      #home { flex-direction: column; overflow: auto; }
+      #home aside { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px 0; overflow: visible; }
+      #home .logo { padding: 0; font-size: 26px; flex: 1; }
+      #home .views { order: 3; }
+      #home .folder-nav { order: 4; flex: 1; min-width: 0; }
+      .folders-head { display: none; }
+      #folders { flex-direction: row; overflow-x: auto; }
+      .folder-row { flex-shrink: 0; }
+      .folder-row .more { display: none; }
+      .nav-item { width: auto; }
+      .account { margin: 0; padding: 0; background: none; box-shadow: none; }
+      .account-text { display: none; }
+      #accountMenu { inset: 60px 16px auto auto; }
+      #home main { padding: 14px 16px 24px; overflow: visible; }
+      .search { width: 100%; order: 3; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
     }
   </style>
 </head>
 <body>
-  <p id="loading">Chargement de l'éditeur…</p>
+  <p id="loading">Chargement…</p>
+
   <form id="login" hidden>
-    <h1>Croquis</h1>
+    <span class="logo"><img src="icon.svg" alt="">Croquis</span>
     <p>Tes dessins Excalidraw, rangés en dossiers et enregistrés tout seuls dans ton dépôt GitHub privé.</p>
-    <label for="owner">Compte GitHub</label>
-    <input id="owner" required autocomplete="username" placeholder="ton-pseudo">
-    <label for="repo">Dépôt des dessins</label>
-    <input id="repo" required placeholder="croquis-dessins">
-    <label for="token">Jeton d'accès</label>
-    <input id="token" type="password" required autocomplete="off" aria-describedby="tokenHelp">
-    <small id="tokenHelp">Jeton « fine-grained » avec l'accès <em>Contents : Read and write</em> sur ce seul dépôt.
-      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton</a>.
-      Il reste dans ce navigateur uniquement.</small>
+    <label class="field">Compte GitHub
+      <input id="owner" required autocomplete="username" placeholder="ton-pseudo">
+    </label>
+    <label class="field">Dépôt des dessins
+      <input id="repo" required placeholder="croquis-dessins">
+    </label>
+    <label class="field">Jeton d'accès
+      <input id="token" type="password" required autocomplete="off" aria-describedby="tokenHelp">
+      <small id="tokenHelp">Jeton « fine-grained » avec l'accès <em>Contents : Read and write</em> sur ce seul dépôt.
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton</a>.
+        Il reste dans ce navigateur uniquement.</small>
+    </label>
     <p class="error" id="loginError" role="alert"></p>
     <button class="primary" type="submit">Ouvrir mes dessins</button>
   </form>
 
-  <div id="app" hidden>
-    <div id="mobileBar">
-      <button id="toggleSide" aria-controls="side" aria-expanded="false">☰ Dossiers</button>
-      <span id="mobileTitle"></span>
-    </div>
-    <aside id="side">
-      <header>
-        <h1>Croquis</h1>
-        <span id="status" role="status" aria-live="polite"></span>
-      </header>
-      <div class="actions">
-        <button id="newDrawing">+ Dessin</button>
-        <button id="newFolder">+ Dossier</button>
+  <div id="home" hidden>
+    <aside>
+      <span class="logo"><img src="icon.svg" alt="">Croquis</span>
+      <nav class="views" aria-label="Vues">
+        <button class="nav-item" id="allDrawings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+          <span class="label">Tous les dessins</span><span class="count" id="allCount"></span>
+        </button>
+      </nav>
+      <nav class="folder-nav" aria-labelledby="foldersTitle">
+        <div class="folders-head">
+          <span id="foldersTitle">Dossiers</span>
+          <button class="icon-button" id="newFolder" aria-label="Nouveau dossier" title="Nouveau dossier">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <ul id="folders"></ul>
+      </nav>
+      <div class="account">
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <span class="account-text">
+          <strong id="accountName"></strong>
+          <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="homeSync"></span></span>
+        </span>
+        <button class="icon-button" popovertarget="accountMenu" aria-label="Compte et réglages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        </button>
       </div>
-      <form id="pathForm" hidden>
-        <label for="pathInput" id="pathLabel"></label>
-        <input id="pathInput" aria-describedby="pathHelp pathError" autocomplete="off">
-        <small id="pathHelp">Utilise « / » pour ranger dans un dossier. Entrée pour valider, Échap pour annuler.</small>
-        <p class="error" id="pathError" role="alert"></p>
-      </form>
-      <nav id="tree" aria-label="Dossiers et dessins"></nav>
-      <footer><button id="logout">Déconnexion</button></footer>
+      <div class="menu" id="accountMenu" popover>
+        <button id="toggleTheme"></button>
+        <button id="logout">Se déconnecter</button>
+      </div>
     </aside>
     <main>
-      <div id="editor"></div>
-      <div id="placeholder">
-        <p>Choisis un dessin à gauche, ou commence-en un nouveau.</p>
-        <div><button class="primary" id="placeholderNew">Nouveau dessin</button></div>
+      <div class="home-head">
+        <h1 id="viewTitle">Tous les dessins</h1>
+        <span id="drawingCount"></span>
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="search" type="search" placeholder="Rechercher" aria-label="Rechercher un dessin" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <button class="primary" id="newDrawing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau
+        </button>
       </div>
+      <div id="drawings"></div>
     </main>
+  </div>
+
+  <div class="menu" id="itemMenu" popover>
+    <button id="itemRename">Renommer ou déplacer</button>
+    <button id="itemDelete" class="danger-text">Supprimer</button>
+  </div>
+
+  <dialog id="dialog">
+    <form id="dialogForm">
+      <h2 id="dialogTitle"></h2>
+      <p id="dialogText"></p>
+      <label class="field" id="nameField">Nom
+        <input id="nameInput" autocomplete="off" aria-describedby="dialogError">
+      </label>
+      <label class="field" id="folderField"><span id="folderLabel">Dossier</span>
+        <select id="folderSelect"></select>
+      </label>
+      <p class="error" id="dialogError" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="secondary" type="button" id="dialogCancel">Annuler</button>
+        <button class="primary" type="submit" id="dialogConfirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="editorView" hidden>
+    <div id="editor"></div>
+    <div class="island">
+      <button class="icon-button" id="backHome" aria-label="Retour à mes dessins" title="Mes dessins">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <button class="name" id="drawingName"></button>
+      <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
+    </div>
   </div>
   <script type="module" src="app.js"></script>
 </body>

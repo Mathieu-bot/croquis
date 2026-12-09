@@ -1,50 +1,86 @@
-import { buildTree, isDrawing, validName, joinPath, movePaths, conflictPath, EXT } from "./lib.js";
+import {
+  isDrawing, isInside, joinPath, folderOf, baseName, drawingName, drawingPath, validName, folderColor,
+  listDrawings, listFolders, matchesSearch, relativeTime, groupByRecency, movePaths, conflictPath,
+} from "./lib.js";
 import { createClient, AuthError, ConflictError } from "./github.js";
+
+const $ = (id) => document.getElementById(id);
 
 const XV = "0.18.1";
 // Fonts and lazy chunks must come from esm.sh: it is the only CDN the CSP allows.
 window.EXCALIDRAW_ASSET_PATH = `https://esm.sh/@excalidraw/excalidraw@${XV}/dist/prod/`;
-const React = (await import("https://esm.sh/react@18.3.1")).default;
-const { createRoot } = await import("https://esm.sh/react-dom@18.3.1/client");
-const { Excalidraw, serializeAsJSON, loadFromBlob } = await import(
-  `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@18.3.1,react-dom@18.3.1`
-);
+let React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg;
+try {
+  React = (await import("https://esm.sh/react@18.3.1")).default;
+  ({ createRoot } = await import("https://esm.sh/react-dom@18.3.1/client"));
+  ({ Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg } = await import(
+    `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@18.3.1,react-dom@18.3.1`
+  ));
+} catch (err) {
+  $("loading").textContent = "Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.";
+  throw err;
+}
+$("loading").textContent = "Connexion à GitHub…";
 
-const $ = (id) => document.getElementById(id);
-$("loading").remove();
-const STORE = "croquis";
+const LOGIN_STORE = "croquis";
+const THEME_STORE = "croquis-theme";
 const SAVE_DELAY = 2000;
 const RETRY_DELAY = 10000;
 
 let gh = null;
 let entries = [];
 let base = null; // commit + tree the current `entries` were listed from
-const openFolders = new Set();
-let current = null; // { path, sha, json, version, dirty }
+const commitDates = new Map(); // `${path}\n${sha}` -> Date of the last commit touching that file version
+let selectedFolder = ""; // "" = all drawings
+let current = null; // the open drawing: { path, sha, json, fingerprint, dirty }
 let excalidraw = null; // editor API of the drawing currently mounted
 let saveTimer = null;
 let queue = Promise.resolve();
+let theme = localStorage.getItem(THEME_STORE) === "dark" ? "dark" : "light";
 const root = createRoot($("editor"));
 
-// ---------- status & errors ----------
+// ---------- views, theme, sync state ----------
 
-function setStatus(text, isError = false) {
-  $("status").textContent = text;
-  $("status").classList.toggle("err", isError);
+function showView(name) {
+  $("loading").hidden = true;
+  for (const menu of document.querySelectorAll(".menu:popover-open")) menu.hidePopover();
+  for (const view of ["login", "home", "editorView"]) $(view).hidden = view !== name;
 }
 
-function handleError(err) {
-  if (err instanceof AuthError) return showLogin("Ton jeton est invalide ou a expiré : colle un nouveau jeton.");
+function saveAndApplyTheme(next) {
+  theme = next;
+  localStorage.setItem(THEME_STORE, next);
+  document.documentElement.dataset.theme = next;
+  $("toggleTheme").textContent = next === "dark" ? "Thème clair" : "Thème sombre";
+}
+
+// Shows the save state in the home account card and in the editor island.
+function showSync(state, message = "") {
+  for (const box of document.querySelectorAll(".sync")) box.dataset.state = state;
+  $("homeSync").textContent = message || (state === "saved" ? "Synchronisé · privé" : "Enregistrement…");
+  $("editorSync").textContent = message;
+}
+
+const TOKEN_EXPIRED = "Ton jeton est invalide ou a expiré : colle un nouveau jeton.";
+
+function describeError(err) {
+  if (err.status === 403) return "GitHub refuse l'accès : vérifie que le jeton a le droit Contents en écriture sur ce dépôt.";
+  if (err.status === 404) return "Introuvable sur GitHub : recharge la page pour voir la liste à jour.";
+  return err.status ? `GitHub a refusé l'opération (code ${err.status}), réessaie.` : err.message;
+}
+
+// An expired token swaps the screen for the login form; any other error shows in the sync state.
+function showErrorOrLogin(err) {
+  if (err instanceof AuthError) return showLogin(TOKEN_EXPIRED);
   console.error(err);
-  setStatus(err.message.startsWith("GitHub") ? "Erreur GitHub, réessaie." : err.message, true);
+  showSync("error", describeError(err));
 }
 
 // ---------- login ----------
 
 function showLogin(message = "") {
-  $("app").hidden = true;
-  $("login").hidden = false;
-  const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+  showView("login");
+  const saved = JSON.parse(localStorage.getItem(LOGIN_STORE) || "{}");
   $("owner").value = saved.owner || "";
   $("repo").value = saved.repo || "croquis-dessins";
   $("token").value = "";
@@ -53,10 +89,12 @@ function showLogin(message = "") {
 
 async function connect(config) {
   gh = createClient(config);
-  ({ entries, base } = await gh.listEntries());
-  $("login").hidden = true;
-  $("app").hidden = false;
-  renderTree();
+  await fetchListing();
+  $("avatar").textContent = config.owner.slice(0, 1).toUpperCase();
+  $("accountName").textContent = config.owner;
+  showSync("saved");
+  await followHash();
+  if (current?.dirty) flush(); // edits left unsaved by an expired token go out with the new one
 }
 
 $("login").addEventListener("submit", async (e) => {
@@ -64,7 +102,7 @@ $("login").addEventListener("submit", async (e) => {
   const config = { owner: $("owner").value.trim(), repo: $("repo").value.trim(), token: $("token").value.trim() };
   try {
     await connect(config);
-    localStorage.setItem(STORE, JSON.stringify(config));
+    localStorage.setItem(LOGIN_STORE, JSON.stringify(config));
   } catch (err) {
     $("loginError").textContent =
       err instanceof AuthError ? "Jeton refusé par GitHub : vérifie qu'il est complet et pas expiré."
@@ -76,166 +114,43 @@ $("login").addEventListener("submit", async (e) => {
 
 $("logout").addEventListener("click", async () => {
   await flush();
-  localStorage.removeItem(STORE);
+  if (current?.dirty) return showSync("error", "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.");
+  localStorage.removeItem(LOGIN_STORE);
+  location.hash = "";
   location.reload();
 });
 
-// ---------- tree ----------
-
-async function refresh() {
-  ({ entries, base } = await gh.listEntries());
-  renderTree();
-}
-
-function renderTree() {
-  const tree = buildTree(entries);
-  const list = renderFolder(tree);
-  $("tree").replaceChildren(list);
-  if (!tree.folders.length && !tree.drawings.length) {
-    const p = document.createElement("p");
-    p.className = "empty-tree";
-    p.textContent = "Aucun dessin pour l'instant. Crée ton premier avec « + Dessin ».";
-    $("tree").append(p);
-  }
-}
-
-function renderFolder(folder) {
-  const ul = document.createElement("ul");
-  for (const f of folder.folders) {
-    const li = document.createElement("li");
-    const details = document.createElement("details");
-    details.open = openFolders.has(f.path);
-    details.addEventListener("toggle", () => (details.open ? openFolders.add(f.path) : openFolders.delete(f.path)));
-    const summary = document.createElement("summary");
-    summary.className = "row";
-    summary.append(nameSpan(f.name), tools(f.path, false));
-    details.append(summary, renderFolder(f));
-    li.append(details);
-    ul.append(li);
-  }
-  for (const d of folder.drawings) {
-    const li = document.createElement("li");
-    li.className = "row" + (current?.path === d.path ? " active" : "");
-    const open = document.createElement("button");
-    open.className = "name";
-    open.textContent = d.name;
-    open.addEventListener("click", () => openDrawing(d.path));
-    if (current?.path === d.path) open.setAttribute("aria-current", "true");
-    li.append(open, tools(d.path, true));
-    ul.append(li);
-  }
-  return ul;
-}
-
-function nameSpan(text) {
-  const span = document.createElement("span");
-  span.className = "name";
-  span.textContent = text;
-  return span;
-}
-
-function tools(path, drawing) {
-  const box = document.createElement("span");
-  box.className = "tools";
-  const rename = document.createElement("button");
-  rename.textContent = "Renommer";
-  rename.setAttribute("aria-label", `Renommer ou déplacer ${path}`);
-  rename.addEventListener("click", (e) => {
-    e.preventDefault(); // keep the folder from toggling
-    askPath("Renommer / déplacer", drawing ? path.slice(0, -EXT.length) : path, (to) => move(path, drawing ? to + EXT : to));
-  });
-  const del = document.createElement("button");
-  del.textContent = "Supprimer";
-  del.setAttribute("aria-label", `Supprimer ${path}`);
-  let armed = null;
-  del.addEventListener("click", (e) => {
-    e.preventDefault();
-    if (!armed) {
-      del.textContent = "Confirmer ?";
-      del.classList.add("confirm");
-      armed = setTimeout(() => { armed = null; del.textContent = "Supprimer"; del.classList.remove("confirm"); }, 3000);
-      return;
-    }
-    clearTimeout(armed);
-    remove(path);
-  });
-  box.append(rename, del);
-  return box;
-}
-
-// ---------- inline path form (create / rename / move) ----------
-
-let onPath = null;
-
-function askPath(label, value, callback) {
-  onPath = callback;
-  $("pathLabel").textContent = label;
-  $("pathError").textContent = "";
-  $("pathForm").hidden = false;
-  $("pathInput").value = value;
-  $("pathInput").focus();
-}
-
-function closePathForm() {
-  $("pathForm").hidden = true;
-  onPath = null;
-}
-
-$("pathForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const parts = $("pathInput").value.split("/").map((p) => p.trim()).filter(Boolean);
-  if (!parts.length || !parts.every(validName)) {
-    $("pathError").textContent = "Nom invalide : pas vide, sans « \\ » ni « .. », et sans point au début.";
-    return;
-  }
-  try {
-    setStatus("Enregistrement…");
-    const action = onPath; // the form may be reused for another item while this waits in the queue
-    await exclusive(() => action(parts.join("/")));
-    setStatus("Enregistré");
-    closePathForm();
-  } catch (err) {
-    if (err instanceof AuthError) return handleError(err);
-    setStatus("");
-    $("pathError").textContent = err.status ? "GitHub a refusé l'opération, réessaie." : err.message;
-  }
+$("toggleTheme").addEventListener("click", () => {
+  saveAndApplyTheme(theme === "dark" ? "light" : "dark");
+  $("accountMenu").hidePopover();
 });
 
-$("pathInput").addEventListener("keydown", (e) => e.key === "Escape" && closePathForm());
+// ---------- repository listing ----------
 
-const currentFolder = () => (current?.path.includes("/") ? current.path.slice(0, current.path.lastIndexOf("/")) : "");
+const dateKey = (path, sha) => `${path}\n${sha}`;
 
-function newDrawing() {
-  askPath("Nouveau dessin", joinPath(currentFolder(), ""), async (path) => {
-    const file = path + EXT;
-    await refreshEntries();
-    if (entries.some((e) => e.path === file)) throw new Error(`« ${path} » existe déjà.`);
-    const json = serializeAsJSON([], {}, {}, "local");
-    const sha = await gh.writeFile(file, json, undefined, `create ${file}`);
-    openParents(file);
-    await refresh();
-    await loadDrawing(file, { sha, json });
-  });
+// Replaces the global `entries` and `base` with the repo's current state, and fills in missing commit dates.
+async function fetchListing() {
+  ({ entries, base } = await gh.listEntries());
+  const missing = entries.filter((e) => e.type === "blob" && isDrawing(e.path) && !commitDates.has(dateKey(e.path, e.sha)));
+  if (!missing.length) return;
+  try {
+    const dates = await gh.lastModified(missing.map((e) => e.path));
+    for (const e of missing) if (dates.has(e.path)) commitDates.set(dateKey(e.path, e.sha), dates.get(e.path));
+  } catch (err) {
+    // Dates only sort the grid: a failed date query must never block a save, a move or opening a drawing.
+    console.error("Dates de modification indisponibles :", err);
+  }
 }
 
-$("newDrawing").addEventListener("click", newDrawing);
-$("placeholderNew").addEventListener("click", newDrawing);
-
-$("newFolder").addEventListener("click", () =>
-  askPath("Nouveau dossier", joinPath(currentFolder(), ""), async (path) => {
-    await refreshEntries();
-    if (entries.some((e) => e.path === path)) throw new Error(`« ${path} » existe déjà.`);
-    // Git has no empty folders: a hidden .keep file makes the folder exist.
-    await gh.writeFile(`${path}/.keep`, "", undefined, `create folder ${path}`);
-    openParents(`${path}/.keep`);
-    await refresh();
-  }),
-);
-
-function openParents(path) {
-  const parts = path.split("/").slice(0, -1);
-  parts.forEach((_, i) => openFolders.add(parts.slice(0, i + 1).join("/")));
+function visibleDrawings() {
+  const modified = new Map();
+  for (const e of entries) if (commitDates.has(dateKey(e.path, e.sha))) modified.set(e.path, commitDates.get(dateKey(e.path, e.sha)));
+  return listDrawings(entries, modified);
 }
+
+const pathExists = (path) => entries.some((e) => e.path === path);
+const countLabel = (n) => `${n} dessin${n > 1 ? "s" : ""}`;
 
 // Every repo operation runs in this one queue: a save landing in the middle of a move
 // would rewrite the old path and leave the open drawing with a stale sha.
@@ -247,104 +162,481 @@ function exclusive(fn) {
   return run;
 }
 
-// Only call inside exclusive(). Saves first, then reads fresh shas (an autosave changes them).
-async function refreshEntries() {
+// Only call inside exclusive(). Saves the open drawing first, so the listing has its fresh sha.
+async function saveThenFetchListing() {
   clearTimeout(saveTimer);
   saveTimer = null;
   await saveNow();
-  // A failed save must block the operation, or switching drawing would drop the unsaved edits.
+  // A failed save must block the operation, or leaving the drawing would drop the unsaved edits.
   if (current?.dirty) throw new Error("Le dessin ouvert n'a pas pu être enregistré : réessaie dans un instant.");
-  ({ entries, base } = await gh.listEntries());
+  await fetchListing();
 }
 
-async function move(from, to) {
-  await refreshEntries();
+// ---------- home: sidebar ----------
+
+const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
+
+function svgIcon(d, attributes) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [name, value] of Object.entries(attributes)) svg.setAttribute(name, value);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+function moreButton(label, item) {
+  const button = document.createElement("button");
+  button.className = "icon-button more";
+  button.setAttribute("aria-label", label);
+  button.append(svgIcon(MORE_ICON, { fill: "none", stroke: "currentColor", "stroke-width": "2.4", "stroke-linecap": "round" }));
+  button.addEventListener("click", () => openItemMenu(button, item));
+  return button;
+}
+
+function renderSidebar(drawingCount) {
+  $("allCount").textContent = drawingCount;
+  if (selectedFolder) $("allDrawings").removeAttribute("aria-current");
+  else $("allDrawings").setAttribute("aria-current", "page");
+  const rows = listFolders(entries).map((folder) => {
+    const open = document.createElement("button");
+    open.className = "nav-item";
+    open.style.paddingLeft = `${10 + folder.depth * 16}px`;
+    open.style.setProperty("--folder", folderColor(folder.name));
+    if (folder.path === selectedFolder) open.setAttribute("aria-current", "page");
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = folder.name;
+    const count = document.createElement("span");
+    count.className = "count";
+    count.textContent = folder.count;
+    open.append(svgIcon(FOLDER_ICON, { class: "folder-icon" }), label, count);
+    open.addEventListener("click", () => selectFolder(folder.path));
+    const row = document.createElement("li");
+    row.className = "folder-row";
+    row.append(open, moreButton(`Actions pour le dossier ${folder.name}`, { kind: "folder", path: folder.path }));
+    return row;
+  });
+  $("folders").replaceChildren(...rows);
+}
+
+function selectFolder(path) {
+  selectedFolder = path;
+  renderHome();
+}
+
+$("allDrawings").addEventListener("click", () => selectFolder(""));
+
+// ---------- home: drawings grid ----------
+
+function renderHome() {
+  thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
+  const drawings = visibleDrawings();
+  renderSidebar(drawings.length);
+  const query = $("search").value;
+  const shown = drawings.filter((d) => (!selectedFolder || isInside(d.folder, selectedFolder)) && matchesSearch(d, query));
+  $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : "Tous les dessins";
+  $("drawingCount").textContent = countLabel(shown.length);
+  const now = new Date();
+  const groups = groupByRecency(shown, now).map(({ label, drawings: list }) => {
+    const heading = document.createElement("h2");
+    heading.textContent = label;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    grid.append(...list.map((d) => drawingCard(d, now)));
+    const section = document.createElement("section");
+    section.className = "group";
+    section.append(heading, grid);
+    return section;
+  });
+  $("drawings").replaceChildren(...(groups.length ? groups : [emptyState(query.trim())]));
+}
+
+function emptyState(query) {
+  const message = document.createElement("p");
+  message.textContent = query ? `Aucun dessin ne correspond à « ${query} ».`
+    : selectedFolder ? "Ce dossier est vide." : "Aucun dessin pour l'instant.";
+  const box = document.createElement("div");
+  box.className = "empty";
+  box.append(message);
+  if (!query) {
+    const create = document.createElement("button");
+    create.className = "primary";
+    create.textContent = "Nouveau dessin";
+    create.addEventListener("click", askNewDrawing);
+    box.append(create);
+  }
+  return box;
+}
+
+function drawingCard(drawing, now) {
+  const thumb = document.createElement("div");
+  thumb.className = "thumb";
+  thumb.dataset.sha = drawing.sha;
+  thumb.setAttribute("aria-hidden", "true"); // the drawing's own text would garble the card's name
+  thumbnailObserver.observe(thumb);
+  const name = document.createElement("span");
+  name.className = "card-name";
+  name.textContent = drawing.name;
+  const meta = document.createElement("span");
+  meta.className = "card-meta";
+  const folder = drawing.folder === selectedFolder ? "" : drawing.folder;
+  meta.textContent = [folder, relativeTime(drawing.modified, now)].filter(Boolean).join(" · ");
+  const open = document.createElement("button");
+  open.className = "open";
+  open.append(thumb, name, meta);
+  open.addEventListener("click", () => navigateToDrawing(drawing.path));
+  const card = document.createElement("article");
+  card.className = "card";
+  card.append(open, moreButton(`Actions pour ${drawing.name}`, { kind: "drawing", path: drawing.path }));
+  return card;
+}
+
+$("search").addEventListener("input", renderHome);
+
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest("input, select, textarea, [contenteditable]");
+  if (e.key === "/" && !typing && !$("home").hidden) {
+    e.preventDefault();
+    $("search").focus();
+  }
+});
+
+// ---------- thumbnails ----------
+
+const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
+
+async function renderThumbnail(sha) {
+  const scene = await loadFromBlob(new Blob([await gh.readBlob(sha)], { type: "application/json" }), null, null);
+  const elements = scene.elements.filter((el) => !el.isDeleted);
+  if (!elements.length) return null;
+  return exportToSvg({
+    elements,
+    appState: { ...scene.appState, exportBackground: false },
+    files: scene.files,
+    exportPadding: 8,
+    skipInliningFonts: true, // the page already loads Excalidraw's fonts
+  });
+}
+
+function fillThumbnail(box) {
+  const sha = box.dataset.sha;
+  if (!thumbnails.has(sha)) thumbnails.set(sha, renderThumbnail(sha));
+  thumbnails.get(sha).then(
+    (svg) => box.replaceChildren(svg ? svg.cloneNode(true) : "Vide"),
+    (err) => {
+      console.error(err);
+      thumbnails.delete(sha); // retried on the next render
+      box.textContent = "Aperçu indisponible";
+    },
+  );
+}
+
+// Only previews cards near the screen: each one costs a GitHub request.
+const thumbnailObserver = new IntersectionObserver((seen) => {
+  for (const { isIntersecting, target } of seen) {
+    if (!isIntersecting) continue;
+    thumbnailObserver.unobserve(target);
+    fillThumbnail(target);
+  }
+}, { rootMargin: "200px" });
+
+// ---------- item menu ----------
+
+let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
+
+function openItemMenu(button, item) {
+  menuItem = item;
+  const menu = $("itemMenu");
+  menu.showPopover();
+  const rect = button.getBoundingClientRect();
+  menu.style.top = `${Math.min(rect.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+  menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+}
+
+$("itemRename").addEventListener("click", () => {
+  $("itemMenu").hidePopover();
+  askRename(menuItem);
+});
+
+$("itemDelete").addEventListener("click", () => {
+  $("itemMenu").hidePopover();
+  askDelete(menuItem);
+});
+
+// ---------- dialog ----------
+
+let dialogAction = null;
+
+// Shows the shared dialog. `name` / `folder` left undefined hide their field; `action` gets { name, folder }
+// and may return a function to run once the dialog is closed.
+function openDialog({ title, text = "", name, folder, folderLabel = "Dossier", excludeFolder, confirm, danger = false, action }) {
+  $("dialogTitle").textContent = title;
+  $("dialogText").textContent = text;
+  $("dialogText").hidden = !text;
+  $("nameField").hidden = name === undefined;
+  $("nameInput").value = name ?? "";
+  $("folderField").hidden = folder === undefined;
+  $("folderLabel").textContent = folderLabel;
+  fillFolderSelect(folder ?? "", excludeFolder);
+  $("dialogError").textContent = "";
+  $("dialogConfirm").textContent = confirm;
+  $("dialogConfirm").classList.toggle("danger", danger);
+  dialogAction = action;
+  $("dialog").showModal();
+  if (name !== undefined) $("nameInput").select();
+}
+
+function fillFolderSelect(selected, excludeFolder) {
+  const folders = listFolders(entries).filter((f) => !excludeFolder || !isInside(f.path, excludeFolder));
+  const options = [{ path: "", name: "Aucun dossier", depth: 0 }, ...folders].map((f) => {
+    const option = document.createElement("option");
+    option.value = f.path;
+    option.textContent = "   ".repeat(f.depth) + f.name;
+    option.selected = f.path === selected;
+    return option;
+  });
+  $("folderSelect").replaceChildren(...options);
+}
+
+$("dialogForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("nameInput").value.trim();
+  if (!$("nameField").hidden && !validName(name)) {
+    $("dialogError").textContent = "Nom invalide : il ne doit pas être vide, ni contenir « / », « \\ » ou « .. », ni commencer par un point.";
+    return;
+  }
+  const action = dialogAction; // the dialog may be reopened for another item while this waits in the queue
+  $("dialogConfirm").disabled = $("dialogCancel").disabled = true;
+  try {
+    const afterClose = await exclusive(() => action({ name, folder: $("folderSelect").value }));
+    $("dialog").close();
+    renderHome();
+    afterClose?.();
+  } catch (err) {
+    if (err instanceof AuthError) {
+      $("dialog").close();
+      showErrorOrLogin(err);
+    } else {
+      console.error(err);
+      $("dialogError").textContent = describeError(err);
+    }
+  } finally {
+    $("dialogConfirm").disabled = $("dialogCancel").disabled = false;
+  }
+});
+
+$("dialogCancel").addEventListener("click", () => $("dialog").close());
+// While its action runs, the dialog stays open so a failure is never shown in a closed dialog.
+$("dialog").addEventListener("cancel", (e) => $("dialogConfirm").disabled && e.preventDefault());
+
+// ---------- create, rename, move, delete ----------
+
+function askNewDrawing() {
+  openDialog({
+    title: "Nouveau dessin", name: "", folder: selectedFolder, confirm: "Créer",
+    action: async ({ name, folder }) => {
+      const path = drawingPath(folder, name);
+      await createDrawing(path);
+      return () => navigateToDrawing(path);
+    },
+  });
+}
+
+function askNewFolder() {
+  openDialog({
+    title: "Nouveau dossier", name: "", folder: selectedFolder, folderLabel: "Dans", confirm: "Créer",
+    action: ({ name, folder }) => createFolder(joinPath(folder, name)),
+  });
+}
+
+$("newDrawing").addEventListener("click", askNewDrawing);
+$("newFolder").addEventListener("click", askNewFolder);
+
+function askRename({ kind, path }) {
+  const isFolder = kind === "folder";
+  openDialog({
+    title: isFolder ? "Renommer ou déplacer le dossier" : "Renommer ou déplacer le dessin",
+    name: isFolder ? baseName(path) : drawingName(path),
+    folder: folderOf(path),
+    folderLabel: "Dans",
+    excludeFolder: isFolder ? path : undefined,
+    confirm: "Enregistrer",
+    action: ({ name, folder }) => moveItem(path, isFolder ? joinPath(folder, name) : drawingPath(folder, name)),
+  });
+}
+
+function askDelete({ kind, path }) {
+  const isFolder = kind === "folder";
+  const inside = visibleDrawings().filter((d) => isInside(d.path, path)).length;
+  openDialog({
+    title: `Supprimer « ${isFolder ? baseName(path) : drawingName(path)} » ?`,
+    text: isFolder
+      ? `Le dossier et ses ${countLabel(inside)} disparaissent de Croquis. Ils restent récupérables dans l'historique du dépôt GitHub.`
+      : "Le dessin disparaît de Croquis. Il reste récupérable dans l'historique du dépôt GitHub.",
+    confirm: "Supprimer",
+    danger: true,
+    action: () => deleteItem(path),
+  });
+}
+
+// Every function below writes to the repo: only call it inside exclusive().
+
+async function createDrawing(path) {
+  await saveThenFetchListing();
+  if (pathExists(path)) throw new Error(`« ${drawingName(path)} » existe déjà dans ce dossier.`);
+  const sha = await gh.writeFile(path, serializeAsJSON([], {}, {}, "local"), undefined, `create ${path}`);
+  commitDates.set(dateKey(path, sha), new Date());
+  await fetchListing();
+}
+
+async function createFolder(path) {
+  await saveThenFetchListing();
+  if (pathExists(path)) throw new Error(`« ${path} » existe déjà.`);
+  // Git has no empty folders: a hidden .keep file makes the folder exist.
+  await gh.writeFile(`${path}/.keep`, "", undefined, `create folder ${path}`);
+  await fetchListing();
+}
+
+// Also follows the move in the selected folder and the open drawing.
+async function moveItem(from, to) {
+  if (from === to) return;
+  await saveThenFetchListing();
   const changes = movePaths(entries, from, to);
   await gh.commitChanges(
     changes.flatMap((c) => [{ path: c.to, sha: c.sha }, { path: c.from, sha: null }]),
     `move ${from} to ${to}`,
     base,
   );
-  if (current && (current.path === from || current.path.startsWith(`${from}/`))) {
-    current.path = to + current.path.slice(from.length);
-    setTitle();
-  }
-  openParents(isDrawing(to) ? to : `${to}/x`);
-  await refresh();
+  if (selectedFolder && isInside(selectedFolder, from)) selectedFolder = to + selectedFolder.slice(from.length);
+  if (current && isInside(current.path, from)) retargetOpenDrawing(to + current.path.slice(from.length));
+  await fetchListing();
 }
 
-function remove(path) {
-  return exclusive(async () => {
-    await refreshEntries();
-    const doomed = entries.filter((e) => e.type === "blob" && (e.path === path || e.path.startsWith(`${path}/`)));
-    if (!doomed.length) return refresh();
-    await gh.commitChanges(doomed.map((e) => ({ path: e.path, sha: null })), `delete ${path}`, base);
-    if (current && (current.path === path || current.path.startsWith(`${path}/`))) closeDrawing();
-    await refresh();
-  }).catch(handleError);
+// Also leaves the selected folder if it was deleted.
+async function deleteItem(path) {
+  await saveThenFetchListing();
+  const doomed = entries.filter((e) => e.type === "blob" && isInside(e.path, path));
+  if (doomed.length) await gh.commitChanges(doomed.map((e) => ({ path: e.path, sha: null })), `delete ${path}`, base);
+  if (selectedFolder && isInside(selectedFolder, path)) selectedFolder = "";
+  await fetchListing();
 }
 
 // ---------- editor ----------
 
-function setTitle() {
-  const name = current ? current.path.slice(0, -EXT.length) : "";
-  document.title = name ? `${name} — Croquis` : "Croquis";
-  $("mobileTitle").textContent = name;
+function hashPath() {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    throw new Error("Lien de dessin invalide : retour à l'accueil.");
+  }
 }
 
-function closeDrawing() {
-  current = null;
-  excalidraw = null;
-  root.render(null);
-  $("placeholder").hidden = false;
-  setTitle();
+function navigateToDrawing(path) {
+  location.hash = encodeURIComponent(path);
 }
 
-function openDrawing(path) {
-  return exclusive(() => loadDrawing(path)).catch(handleError);
+$("backHome").addEventListener("click", () => (location.hash = ""));
+$("drawingName").addEventListener("click", () => current && askRename({ kind: "drawing", path: current.path }));
+
+function showHome() {
+  showView("home");
+  renderHome();
+}
+
+// The URL hash names the open drawing: browser back returns home, a reload reopens the drawing.
+// Reads the hash inside the queue, so a quick Back/Forward is judged against the state left by the operation before it.
+async function followHash() {
+  try {
+    await exclusive(async () => {
+      const path = hashPath();
+      if (path && path !== current?.path) await mountDrawing(path);
+      else if (!path && current) await unmountDrawing();
+      else if (!path) showHome();
+      else showView("editorView"); // same drawing, e.g. back from the login form
+    });
+  } catch (err) {
+    if (current) history.pushState(null, "", `#${encodeURIComponent(current.path)}`); // stay on the unsaved drawing
+    else {
+      history.replaceState(null, "", location.pathname);
+      showHome();
+    }
+    showErrorOrLogin(err);
+  }
+}
+
+window.addEventListener("hashchange", () => gh && followHash());
+
+function showDrawingTitle() {
+  const name = drawingName(current.path);
+  const folder = folderOf(current.path);
+  document.title = `${name} — Croquis`;
+  $("drawingName").textContent = name;
+  $("drawingName").title = `${folder ? `${folder} / ` : ""}${name} — cliquer pour renommer ou déplacer`;
+}
+
+// Points the open drawing at its new path after a move, and updates the island, tab title and URL.
+function retargetOpenDrawing(path) {
+  current.path = path;
+  showDrawingTitle();
+  history.replaceState(null, "", `#${encodeURIComponent(path)}`);
 }
 
 // Only call inside exclusive().
-async function loadDrawing(path, preloaded) {
-  setStatus("Ouverture…");
-  if (!preloaded) await refreshEntries(); // fresh sha, or the first save would look like a conflict
-  const sha = preloaded?.sha ?? entries.find((e) => e.path === path)?.sha;
-  const json = preloaded?.json ?? (await gh.readBlob(sha));
+async function mountDrawing(path) {
+  await saveThenFetchListing(); // fresh sha, or the first save would look like a conflict
+  const entry = entries.find((e) => e.type === "blob" && e.path === path);
+  if (!entry || !isDrawing(path)) throw new Error(`Le dessin « ${drawingName(path)} » est introuvable.`);
+  const json = await gh.readBlob(entry.sha);
   const scene = await loadFromBlob(new Blob([json], { type: "application/json" }), null, null);
-  current = { path, sha, json, version: undefined, dirty: false };
-  $("placeholder").hidden = true;
+  current = { path, sha: entry.sha, json, fingerprint: undefined, dirty: false };
+  showView("editorView");
   // A fresh `key` remounts the editor, so undo history never leaks between drawings.
   root.render(
     React.createElement(Excalidraw, {
       key: `${path}:${Date.now()}`,
       langCode: "fr-FR",
+      theme,
+      UIOptions: { canvasActions: { toggleTheme: true } },
       initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true },
       excalidrawAPI: (api) => (excalidraw = api),
       onChange,
     }),
   );
-  setTitle();
-  renderTree();
-  setStatus("Enregistré");
-  $("side").classList.remove("open");
-  $("toggleSide").setAttribute("aria-expanded", "false");
+  showDrawingTitle();
+  showSync("saved");
+}
+
+// Only call inside exclusive(). Saves first, and stays on the drawing if that fails.
+async function unmountDrawing() {
+  await saveThenFetchListing();
+  current = null;
+  excalidraw = null;
+  root.render(null);
+  document.title = "Croquis";
+  showHome();
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so we skip serializing on scroll/zoom/selection.
-function fingerprint(elements, appState, files) {
+function sceneFingerprint(elements, appState, files) {
   let sum = 0;
   for (const el of elements) sum += el.version;
   return `${elements.length}:${sum}:${Object.keys(files).length}:${appState.viewBackgroundColor}`;
 }
 
+// Excalidraw's change callback: follows its theme switch, and schedules a save when the scene changed.
 function onChange(elements, appState, files) {
+  if (appState.theme !== theme) saveAndApplyTheme(appState.theme);
   if (!current) return;
-  const v = fingerprint(elements, appState, files);
-  if (current.version === undefined) return void (current.version = v); // first call = the scene just loaded
-  if (v === current.version) return;
-  current.version = v;
+  const fingerprint = sceneFingerprint(elements, appState, files);
+  if (current.fingerprint === undefined) return void (current.fingerprint = fingerprint); // first call = the scene just loaded
+  if (fingerprint === current.fingerprint) return;
+  current.fingerprint = fingerprint;
   current.dirty = true;
-  setStatus("Modifié");
+  showSync("dirty");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, SAVE_DELAY);
 }
@@ -352,27 +644,33 @@ function onChange(elements, appState, files) {
 function flush() {
   clearTimeout(saveTimer);
   saveTimer = null;
-  return exclusive(saveNow).catch(handleError);
+  return exclusive(saveNow).catch(showErrorOrLogin);
 }
 
+// Records the save time for the home grid, and shows it in the sync state and the island tooltip.
+function recordSave(doc) {
+  const now = new Date();
+  commitDates.set(dateKey(doc.path, doc.sha), now);
+  showSync("saved");
+  document.querySelector(".island .sync").title = `Enregistré à ${now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+// Only call inside exclusive(). Writes the open drawing if it changed; on a conflict it switches the open
+// drawing to a new "conflit" copy, on any other failure it schedules a retry.
 async function saveNow() {
   const doc = current;
   if (!doc?.dirty || !excalidraw) return;
   doc.dirty = false;
   const json = serializeAsJSON(excalidraw.getSceneElements(), excalidraw.getAppState(), excalidraw.getFiles(), "local");
-  if (json === doc.json) return setStatus("Enregistré");
-  setStatus("Enregistrement…");
+  if (json === doc.json) return showSync("saved");
+  showSync("saving", "Enregistrement…");
   try {
     doc.sha = await gh.writeFile(doc.path, json, doc.sha);
     doc.json = json;
-    setStatus("Enregistré");
+    recordSave(doc);
   } catch (err) {
     if (err instanceof ConflictError) return saveConflictCopy(doc, json);
-    doc.dirty = true;
-    if (err instanceof AuthError) return handleError(err);
-    console.error(err);
-    setStatus("Pas enregistré, nouvel essai…", true);
-    saveTimer = setTimeout(flush, RETRY_DELAY);
+    keepForRetry(doc, err);
   }
 }
 
@@ -381,18 +679,22 @@ async function saveConflictCopy(doc, json) {
   try {
     const path = conflictPath(doc.path);
     doc.sha = await gh.writeFile(path, json, undefined, `conflict copy of ${doc.path}`);
-    doc.path = path;
     doc.json = json;
-    setTitle();
-    await refresh();
-    setStatus("Modifié ailleurs : ta version est dans la copie « conflit ».", true);
+    retargetOpenDrawing(path);
+    recordSave(doc);
+    showSync("error", "Modifié ailleurs : ta version est dans la copie « conflit ».");
   } catch (err) {
-    doc.dirty = true;
-    if (err instanceof AuthError) return handleError(err);
-    console.error(err);
-    setStatus("Pas enregistré, nouvel essai…", true);
-    saveTimer = setTimeout(flush, RETRY_DELAY);
+    keepForRetry(doc, err);
   }
+}
+
+// Marks the drawing unsaved again and schedules another attempt (an expired token asks for a new one instead).
+function keepForRetry(doc, err) {
+  doc.dirty = true;
+  if (err instanceof AuthError) return showErrorOrLogin(err);
+  console.error(err);
+  showSync("error", "Pas enregistré, nouvel essai…");
+  saveTimer = setTimeout(flush, RETRY_DELAY);
 }
 
 window.addEventListener("beforeunload", (e) => {
@@ -405,13 +707,9 @@ window.addEventListener("beforeunload", (e) => {
 // Mobile browsers often skip beforeunload: save as soon as the tab is hidden.
 document.addEventListener("visibilitychange", () => document.hidden && (saveTimer || current?.dirty) && flush());
 
-$("toggleSide").addEventListener("click", () => {
-  const open = $("side").classList.toggle("open");
-  $("toggleSide").setAttribute("aria-expanded", String(open));
-});
-
 // ---------- start ----------
 
-const saved = JSON.parse(localStorage.getItem(STORE) || "null");
-if (saved) connect(saved).catch((err) => showLogin(err instanceof AuthError ? "Ton jeton a expiré : colle un nouveau jeton." : `Connexion impossible (${err.message}).`));
+saveAndApplyTheme(theme);
+const savedLogin = JSON.parse(localStorage.getItem(LOGIN_STORE) || "null");
+if (savedLogin) connect(savedLogin).catch((err) => showLogin(err instanceof AuthError ? TOKEN_EXPIRED : `Connexion impossible (${err.message}).`));
 else showLogin();
