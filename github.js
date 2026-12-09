@@ -9,21 +9,29 @@ const BRANCH = "main";
 
 const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
+// shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
+const DATES_PER_QUERY = 50;
+
 export function createClient({ owner, repo, token }) {
   const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
-  async function api(path, { method = "GET", body, raw = false } = {}) {
-    const res = await fetch(base + path, {
-      method,
-      cache: "no-store", // GitHub sends max-age=60: a cached read would undo a fresh save
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        ...(body && { "Content-Type": "application/json" }),
-      },
-      body: body && JSON.stringify(body),
-    });
+  async function request(url, { method = "GET", body, raw = false } = {}) {
+    let res;
+    try {
+      res = await fetch(url, {
+        method,
+        cache: "no-store", // GitHub sends max-age=60: a cached read would undo a fresh save
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(body && { "Content-Type": "application/json" }),
+        },
+        body: body && JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Pas de connexion à GitHub : vérifie ton réseau.");
+    }
     if (res.status === 401) throw new AuthError("Jeton invalide ou expiré.");
     if (!res.ok) {
       const err = new Error(`GitHub ${res.status} : ${(await res.text()).slice(0, 200)}`);
@@ -31,6 +39,36 @@ export function createClient({ owner, repo, token }) {
       throw err;
     }
     return raw ? res.text() : res.json();
+  }
+
+  const api = (path, options) => request(base + path, options);
+
+  async function graphql(query, variables) {
+    const data = await request("https://api.github.com/graphql", { method: "POST", body: { query, variables } });
+    if (data.errors) throw new Error(`GitHub : ${data.errors.map((e) => e.message).join(" ; ")}`);
+    return data.data;
+  }
+
+  // Date of the last commit that touched each path, as a Map path -> Date (absent when unknown).
+  async function lastCommitDates(paths) {
+    const variables = { owner, repo, branch: BRANCH };
+    const fields = paths.map((path, i) => {
+      variables[`p${i}`] = path;
+      return `f${i}: history(first: 1, path: $p${i}) { nodes { committedDate } }`;
+    });
+    const params = paths.map((_, i) => `$p${i}: String!`).join(", ");
+    const data = await graphql(
+      `query($owner: String!, $repo: String!, $branch: String!, ${params}) {
+        repository(owner: $owner, name: $repo) { object(expression: $branch) { ... on Commit { ${fields.join("\n")} } } }
+      }`,
+      variables,
+    );
+    const commit = data.repository?.object;
+    if (!commit) throw new Error(`GitHub : dépôt ou branche « ${BRANCH} » introuvable pour les dates.`);
+    return new Map(paths.flatMap((path, i) => {
+      const date = commit[`f${i}`].nodes[0]?.committedDate;
+      return date ? [[path, new Date(date)]] : [];
+    }));
   }
 
   // 409 = stale sha, 422 = sha missing for an existing file or non fast-forward ref update.
@@ -47,6 +85,14 @@ export function createClient({ owner, repo, token }) {
         entries: data.tree.map(({ path, type, sha }) => ({ path, type, sha })),
         base: { commit: ref.object.sha, tree: data.sha },
       };
+    },
+
+    async lastModified(paths) {
+      const dates = new Map();
+      for (let i = 0; i < paths.length; i += DATES_PER_QUERY) {
+        for (const [path, date] of await lastCommitDates(paths.slice(i, i + DATES_PER_QUERY))) dates.set(path, date);
+      }
+      return dates;
     },
 
     // Read by blob sha so the content always matches the sha the next save sends.
