@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob:; connect-src https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <title>Croquis</title>
+  <link rel="stylesheet" href="https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/index.css">
+  <style>
+    :root {
+      --ground: #ffffff; --side: #f4f4f6; --hover: #e8e8ee; --ink: #1b1b1f;
+      --accent: #5b57d1; --danger: #b42318; --radius: 4px;
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--ground); }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: none; padding: 4px 8px; border-radius: var(--radius); }
+    button:hover { background: var(--hover); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .primary { background: var(--accent); color: #fff; padding: 8px 14px; }
+    .primary:hover { background: #4a46b8; }
+    input { width: 100%; padding: 7px 9px; border: 1px solid #b9b9c6; border-radius: var(--radius); background: #fff; }
+    .error { color: var(--danger); margin: 4px 0 0; }
+
+    #loading { margin: 30vh auto 0; text-align: center; }
+
+    /* Login */
+    #login { max-width: 420px; margin: 12vh auto; padding: 0 20px; }
+    #login h1 { font-size: 2.4rem; letter-spacing: -0.03em; margin: 0 0 4px; }
+    #login p { margin: 0 0 20px; }
+    #login label { display: block; font-weight: 600; margin: 14px 0 4px; }
+    #login small { display: block; margin-top: 4px; }
+    #login .primary { margin-top: 20px; }
+
+    /* Workspace */
+    #app { display: grid; grid-template-columns: 270px 1fr; height: 100%; }
+    aside { background: var(--side); display: flex; flex-direction: column; min-height: 0; }
+    aside header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 14px 14px 6px; }
+    aside h1 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0; }
+    #status { font-size: 0.85rem; }
+    #status.err { color: var(--danger); }
+    .actions { display: flex; gap: 4px; padding: 4px 10px 8px; }
+    .actions button { font-weight: 600; }
+    #pathForm { padding: 0 14px 10px; }
+    #pathForm label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    #pathForm small { display: block; font-size: 0.8rem; margin-top: 3px; }
+    #tree { overflow: auto; flex: 1; padding: 0 6px 12px; }
+    #tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+    #tree > ul { padding-left: 0; }
+    .row { display: flex; align-items: center; border-radius: var(--radius); }
+    .row:hover, .row:focus-within { background: var(--hover); }
+    .row.active { background: #e3e2fa; }
+    .row .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 6px; }
+    .row .tools { display: none; }
+    .row:hover .tools, .row:focus-within .tools, .row.active .tools { display: flex; }
+    @media (hover: none) { .row .tools { display: flex; } }
+    .tools button { font-size: 0.8rem; padding: 2px 6px; }
+    .tools .confirm { color: #fff; background: var(--danger); }
+    summary { list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    summary .name::before { content: "▸ "; }
+    details[open] > summary .name::before { content: "▾ "; }
+    .empty-tree { padding: 6px 10px; }
+    aside footer { padding: 8px 14px 12px; font-size: 0.85rem; }
+
+    main { position: relative; min-width: 0; }
+    #editor { position: absolute; inset: 0; }
+    #placeholder { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: var(--ground); z-index: 5; padding: 20px; }
+    #placeholder p { font-size: 1.15rem; margin: 0 0 14px; }
+    #mobileBar { display: none; }
+
+    @media (max-width: 700px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      #mobileBar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--side); }
+      #mobileBar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      aside { position: fixed; inset: 0 15% 0 0; z-index: 20; box-shadow: 0 0 30px rgba(0, 0, 0, 0.25); }
+      aside:not(.open) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <p id="loading">Chargement de l'éditeur…</p>
+  <form id="login" hidden>
+    <h1>Croquis</h1>
+    <p>Tes dessins Excalidraw, rangés en dossiers et enregistrés tout seuls dans ton dépôt GitHub privé.</p>
+    <label for="owner">Compte GitHub</label>
+    <input id="owner" required autocomplete="username" placeholder="ton-pseudo">
+    <label for="repo">Dépôt des dessins</label>
+    <input id="repo" required placeholder="croquis-dessins">
+    <label for="token">Jeton d'accès</label>
+    <input id="token" type="password" required autocomplete="off" aria-describedby="tokenHelp">
+    <small id="tokenHelp">Jeton « fine-grained » avec l'accès <em>Contents : Read and write</em> sur ce seul dépôt.
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton</a>.
+      Il reste dans ce navigateur uniquement.</small>
+    <p class="error" id="loginError" role="alert"></p>
+    <button class="primary" type="submit">Ouvrir mes dessins</button>
+  </form>
+
+  <div id="app" hidden>
+    <div id="mobileBar">
+      <button id="toggleSide" aria-controls="side" aria-expanded="false">☰ Dossiers</button>
+      <span id="mobileTitle"></span>
+    </div>
+    <aside id="side">
+      <header>
+        <h1>Croquis</h1>
+        <span id="status" role="status" aria-live="polite"></span>
+      </header>
+      <div class="actions">
+        <button id="newDrawing">+ Dessin</button>
+        <button id="newFolder">+ Dossier</button>
+      </div>
+      <form id="pathForm" hidden>
+        <label for="pathInput" id="pathLabel"></label>
+        <input id="pathInput" aria-describedby="pathHelp pathError" autocomplete="off">
+        <small id="pathHelp">Utilise « / » pour ranger dans un dossier. Entrée pour valider, Échap pour annuler.</small>
+        <p class="error" id="pathError" role="alert"></p>
+      </form>
+      <nav id="tree" aria-label="Dossiers et dessins"></nav>
+      <footer><button id="logout">Déconnexion</button></footer>
+    </aside>
+    <main>
+      <div id="editor"></div>
+      <div id="placeholder">
+        <p>Choisis un dessin à gauche, ou commence-en un nouveau.</p>
+        <div><button class="primary" id="placeholderNew">Nouveau dessin</button></div>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
