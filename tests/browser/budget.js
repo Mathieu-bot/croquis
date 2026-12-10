@@ -43,7 +43,7 @@ for (let n = 1; n <= DRAWINGS; n++) files[`dossier ${n % 10}/dessin ${n}.excalid
 const { storage } = createFakeStorage(files);
 
 const editor = createEditor({
-  libraries: await loadEditorLibraries(),
+  libraries: loadEditorLibraries(),
   container: document.getElementById("editor"),
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,

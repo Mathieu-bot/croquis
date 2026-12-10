@@ -23,18 +23,22 @@ function sceneFingerprint(elements, appState, files) {
 
 /**
  * @param {object} deps
- * @param {Awaited<ReturnType<typeof loadEditorLibraries>>} deps.libraries
+ * @param {ReturnType<typeof loadEditorLibraries>} deps.libraries   still loading: the editor waits for it only
+ *   when a drawing is opened or previewed, so the home screen never does
  * @param {HTMLElement} deps.container
  * @param {() => "light" | "dark"} deps.getTheme
  * @param {(theme: "light" | "dark") => void} deps.onThemeChange   the editor's own theme switch was used
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
  */
 export function createEditor({ libraries, container, getTheme, onThemeChange, onSceneChange }) {
-  const { React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg } = libraries;
-  const root = createRoot(container);
+  let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
+  let root = null;
   let api = null; // editor API of the drawing currently mounted
 
-  const parse = (json) => loadFromBlob(new Blob([json], { type: "application/json" }), null, null);
+  async function parse(json) {
+    loaded = await libraries;
+    return loaded.loadFromBlob(new Blob([json], { type: "application/json" }), null, null);
+  }
 
   function onChange(elements, appState, files) {
     if (appState.theme !== getTheme()) onThemeChange(appState.theme);
@@ -45,6 +49,8 @@ export function createEditor({ libraries, container, getTheme, onThemeChange, on
     parse,
 
     mount(path, scene) {
+      const { React, createRoot, Excalidraw } = loaded;
+      root ??= createRoot(container);
       // A fresh `key` remounts the editor, so undo history never leaks between drawings.
       root.render(
         React.createElement(Excalidraw, {
@@ -61,23 +67,23 @@ export function createEditor({ libraries, container, getTheme, onThemeChange, on
 
     unmount() {
       api = null;
-      root.render(null);
+      root?.render(null);
     },
 
     get mounted() {
       return api !== null;
     },
 
-    serialize: () => serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local"),
+    serialize: () => loaded.serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local"),
 
-    emptyDrawing: () => serializeAsJSON([], {}, {}, "local"),
+    emptyDrawing: async () => (await libraries).serializeAsJSON([], {}, {}, "local"),
 
     // An SVG preview of a drawing's content, or null when it has nothing visible.
     async renderPreview(json) {
       const scene = await parse(json);
       const elements = scene.elements.filter((el) => !el.isDeleted);
       if (!elements.length) return null;
-      return exportToSvg({
+      return loaded.exportToSvg({
         elements,
         appState: { ...scene.appState, exportBackground: false },
         files: scene.files,
