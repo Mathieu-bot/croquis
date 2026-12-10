@@ -72,3 +72,17 @@ test("list reports an incomplete listing when GitHub truncates the tree", async 
   assert.deepEqual(base, { commit: "c1", tree: "t1" });
   assert.deepEqual(entries, [{ path: "a.excalidraw", type: "blob", sha: "s" }]);
 });
+
+test("history follows a drawing through a move made by Skizz", async () => {
+  const commit = (sha, message, parents = []) => ({ sha, parents, commit: { message, committer: { date: "2026-12-10T10:00:00Z" } } });
+  const asked = [];
+  const answers = [
+    [commit("c3", "save d/b.excalidraw"), commit("c2", "move a.excalidraw to d/b.excalidraw", [{ sha: "c1" }])],
+    { files: [{ filename: "d/b.excalidraw", previous_filename: "a.excalidraw" }] },
+    [commit("c1", "create a.excalidraw")],
+  ];
+  const storage = createGitHubStorage({ owner: "me", repo: "r", request: async (url) => (asked.push(url), answers.shift()) });
+  const versions = await storage.history("d/b.excalidraw");
+  assert.deepEqual(versions.map((v) => `${v.id} ${v.path}`), ["c3 d/b.excalidraw", "c2 d/b.excalidraw", "c1 a.excalidraw"]);
+  assert.match(asked[2], /path=a\.excalidraw&sha=c1/);
+});

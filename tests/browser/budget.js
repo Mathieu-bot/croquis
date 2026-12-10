@@ -11,6 +11,7 @@ import { showSync, saveAndApplyTheme, currentTheme, showAccount, showLanguages }
 import { showView } from "../../src/ui/screens.js";
 import { createDialog } from "../../src/ui/dialog.js";
 import { createHome } from "../../src/ui/home.js";
+import { createHistory } from "../../src/ui/history.js";
 import { translatePage, OWN_LANGUAGES } from "../../src/ui/i18n.js";
 
 const DRAWINGS = 200;
@@ -58,7 +59,8 @@ const workspace = createWorkspace({ storage, engine, editor });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
-const home = createHome({ workspace, dialog, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const history = createHistory({ workspace, engine, onChanged: () => home.render(), renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)) });
+const home = createHome({ workspace, dialog, showHistory: history.open, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await workspace.fetchListing();
 showAccount("budget");
 showView("home");

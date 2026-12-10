@@ -47,6 +47,7 @@ export default {
   "menu.themeLight": "Light theme",
   "menu.themeDark": "Dark theme",
   "menu.language": "Language",
+  "menu.history": "History",
   "menu.logout": "Sign out",
 
   "sync.synced": "Synced · private",
@@ -73,6 +74,12 @@ export default {
   "dialog.deleteTitle": "Delete “{name}”?",
   "dialog.deleteFolder": "The folder and its {count} disappear from Skizz. They can still be recovered from the GitHub repository's history.",
   "dialog.deleteDrawing": "The drawing disappears from Skizz. It can still be recovered from the GitHub repository's history.",
+
+  "history.title": "History of “{name}”",
+  "history.restore": "Restore this version",
+  "history.restoring": "Restoring…",
+  "history.close": "Close",
+  "history.loading": "Loading…",
 
   "editor.back": "Back to my drawings",
   "editor.myDrawings": "My drawings",

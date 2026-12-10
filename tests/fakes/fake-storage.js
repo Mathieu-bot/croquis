@@ -6,6 +6,7 @@ import { AuthError, ConflictError } from "../../src/ports/storage.js";
 export function createFakeStorage(initialFiles = {}) {
   const files = new Map(); // path -> { sha, text }
   const contents = new Map(); // sha -> text, every version ever stored (history)
+  const logs = new Map(); // path -> versions, newest first
   const failures = []; // queued failures for the next calls: "network" | "auth" | (() => void)
   const calls = [];
   let commit = 0;
@@ -18,7 +19,12 @@ export function createFakeStorage(initialFiles = {}) {
     contents.set(sha, text);
     return sha;
   };
-  for (const [path, text] of Object.entries(initialFiles)) files.set(path, { sha: store(text), text });
+  const record = (path, sha, previous = path) =>
+    logs.set(path, [{ id: sha, path, date: new Date(2026, 11, 1, 0, 0, nextSha) }, ...(logs.get(previous) ?? [])]);
+  for (const [path, text] of Object.entries(initialFiles)) {
+    files.set(path, { sha: store(text), text });
+    record(path, files.get(path).sha);
+  }
 
   // Every operation goes through here: counts overlap and plays the next queued failure, if any.
   async function operation(name, run) {
@@ -49,10 +55,14 @@ export function createFakeStorage(initialFiles = {}) {
   // What another device does: writes straight to the storage, with no check.
   function externalWrite(path, text) {
     files.set(path, { sha: store(text), text });
+    record(path, files.get(path).sha);
     commit++;
   }
 
   const storage = {
+    history: (path) => operation("history", () => logs.get(path) ?? []),
+    readAt: ({ id }) => operation("readAt", () => contents.get(id)),
+
     list: () => operation("list", () => ({
       entries: [
         ...folders().map((path) => ({ path, type: "tree", sha: `t:${path}` })),
@@ -73,15 +83,20 @@ export function createFakeStorage(initialFiles = {}) {
       if (files.get(path)?.sha !== expected) throw new ConflictError("Modifié ailleurs entre-temps.");
       const sha = store(text);
       files.set(path, { sha, text });
+      record(path, sha);
       commit++;
       return sha;
     }),
 
     apply: (changes, base, message) => operation("apply", () => {
       if (base.commit !== `c${commit}`) throw new ConflictError("Modifié ailleurs entre-temps.");
+      const before = new Map([...files].map(([path, file]) => [file.sha, path]));
       for (const { path, sha } of changes) {
         if (sha === null) files.delete(path);
-        else files.set(path, { sha, text: contents.get(sha) });
+        else {
+          files.set(path, { sha, text: contents.get(sha) });
+          record(path, sha, before.get(sha) ?? path); // a move carries the history along
+        }
       }
       commit++;
     }),
