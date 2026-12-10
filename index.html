@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-qcRr4SCZoCOkV2Cp7ILKjBsP5h18133YAxu3j0AA86s='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-ZyKS0xxA9dHdas9vcgiDrVeonymbF+LlSe8a+zfWNk0='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,7 +11,7 @@
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=5364f339b623",
+    "/src/main.js": "/src/main.js?v=0a508e9422db",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=1178473f2a7e",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=8f1a90bf0f81",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=f485672e1d28",
@@ -32,11 +32,11 @@
     "/src/ui/dom.js": "/src/ui/dom.js?v=4d22ce52a65f",
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=fb813e58b6c4",
     "/src/ui/home.js": "/src/ui/home.js?v=33d279d232ae",
-    "/src/ui/shell.js": "/src/ui/shell.js?v=7eb942ae8bd8"
+    "/src/ui/shell.js": "/src/ui/shell.js?v=bc26fbf6a344"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=5364f339b623">
+  <link rel="modulepreload" href="/src/main.js?v=0a508e9422db">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=1178473f2a7e">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=8f1a90bf0f81">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=f485672e1d28">
@@ -57,7 +57,7 @@
   <link rel="modulepreload" href="/src/ui/dom.js?v=4d22ce52a65f">
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=fb813e58b6c4">
   <link rel="modulepreload" href="/src/ui/home.js?v=33d279d232ae">
-  <link rel="modulepreload" href="/src/ui/shell.js?v=7eb942ae8bd8">
+  <link rel="modulepreload" href="/src/ui/shell.js?v=bc26fbf6a344">
   <!-- /modules -->
   <style>
     /* Excalidraw's own fonts, from the same pinned package as the editor. */
@@ -140,6 +140,7 @@
     .fine code { font-size: 12.5px; padding: 1px 5px; border-radius: 6px; background: var(--hover); color: var(--ink); }
     .signin .hint { color: var(--muted); }
     .signin .hint:empty { display: none; }
+    .signin .hint .actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
     .signin .hint button { color: var(--accent); font-weight: 600; text-decoration: underline; border-radius: 4px; }
     .signin:has(#signInGitHub[hidden]) .note { display: none; }
     @media (max-width: 820px) { .note { display: none; } }
@@ -397,6 +398,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=5364f339b623"></script>
+  <script type="module" src="/src/main.js?v=0a508e9422db"></script>
 </body>
 </html>

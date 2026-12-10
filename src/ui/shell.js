@@ -90,13 +90,17 @@ export function showSignInStep(step, hint = "", actions = []) {
 
 function showLoginStatus(message, actions = []) {
   $("loginStatus").textContent = message;
+  if (!actions.length) return;
+  const row = document.createElement("span");
+  row.className = "actions";
   for (const action of actions) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = action.label;
     button.addEventListener("click", action.run);
-    $("loginStatus").append(" ", button);
+    row.append(button);
   }
+  $("loginStatus").append(row);
 }
 
 /** Lists the repositories Skizz is installed on, and calls `pick` with the one the user clicks. */

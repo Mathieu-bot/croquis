@@ -36,13 +36,13 @@ function failSignIn(err) {
   else showLogin(SIGN_IN_FAILED(err));
 }
 const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
-const INSTALL_HINT = "Dans la fenêtre GitHub, choisis « All repositories » pour que Skizz crée lui-même ton dépôt de dessins, ou seulement ton dépôt de dessins s'il existe déjà, puis valide.";
+const INSTALL_HINT = "Termine dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt existant.";
 
 // The whole sign-in, from the click. A browser that never opened drawings starts with GitHub's
 // "Install & Authorize" screen, which does both in one; a returning one only authorizes, which
 // GitHub usually passes through without a screen.
 async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
-  showSignInStep("github", install ? INSTALL_HINT : "Continue dans la fenêtre GitHub qui vient de s'ouvrir.", [
+  showSignInStep("github", install ? INSTALL_HINT : "Termine dans la fenêtre GitHub.", [
     restart("Rouvrir la fenêtre GitHub", { install }),
     ...(install ? [restart("Skizz est déjà installé ?", { install: false })] : []),
   ]);
