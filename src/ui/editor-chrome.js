@@ -1,11 +1,13 @@
 // The editor's island: back button, the drawing's name, and when it was last saved.
 import { $ } from "./dom.js";
 import { drawingName, folderOf } from "../domain/paths.js";
-import { askRename } from "./dialog.js";
 import { navigateHome } from "./address.js";
 
-/** Wires the back button, and the name button that renames or moves the open drawing. */
-export function setupEditorChrome({ engine }) {
+/**
+ * Wires the back button, and the name button that renames or moves the open drawing.
+ * @param {{ engine: ReturnType<import("../app/sync-engine.js").createSyncEngine>, askRename: (item: { kind: "drawing", path: string }) => void }} deps
+ */
+export function setupEditorChrome({ engine, askRename }) {
   $("backHome").addEventListener("click", navigateHome);
   $("drawingName").addEventListener("click", () => engine.current && askRename({ kind: "drawing", path: engine.current.path }));
 }

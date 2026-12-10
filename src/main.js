@@ -14,8 +14,8 @@ import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
 import { showView, showLoading } from "./ui/screens.js";
 import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccount, setupShell } from "./ui/shell.js";
 import { showLogin, showWelcome, showSignInStep, showRepoChoices, setupSignIn, SIGN_IN_FAILED } from "./ui/sign-in-screen.js";
-import { setupDialog } from "./ui/dialog.js";
-import { setupHome, renderHome } from "./ui/home.js";
+import { createDialog } from "./ui/dialog.js";
+import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
 
@@ -104,7 +104,7 @@ const previews = createPreviewCache();
 function showHome() {
   resetTitle();
   showView("home");
-  renderHome();
+  home.render();
 }
 
 const navigation = createNavigation({
@@ -170,7 +170,7 @@ const signIn = createSignIn({
     showChoices: showRepoChoices,
     showWelcome,
     showOpeningDrawings: () => showLoading("Ouverture de tes dessins…"),
-    refreshHome: renderHome,
+    refreshHome: () => home.render(),
     showError: showErrorOrLogin,
     showFailure: failSignIn,
   },
@@ -186,9 +186,10 @@ setupShell({
   },
   engine,
 });
-setupDialog({ workspace, engine, onChanged: renderHome });
-setupHome({
+const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
+const home = createHome({
   workspace,
+  dialog,
   async renderPreview(sha) {
     const kept = await previews.get(sha).catch(() => undefined);
     if (kept !== undefined) return kept;
@@ -197,7 +198,7 @@ setupHome({
     return svg;
   },
 });
-setupEditorChrome({ engine });
+setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => github && followHash());
 
