@@ -140,7 +140,25 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     await fetchListing();
   }
 
+  // What was deleted and is not back since.
+  async function deletedItems() {
+    await saveThenFetchListing();
+    return (await storage.deletions()).filter((d) => !pathExists(d.path));
+  }
+
+  // Brings back every file the deleted drawing or folder held, in one change, overwriting nothing.
+  async function restoreDeleted({ path, parent }) {
+    await saveThenFetchListing();
+    const files = await storage.filesAt(parent, path);
+    const taken = files.find((f) => pathExists(f.path));
+    if (taken || pathExists(path)) throw new UserError("error.exists", { name: taken?.path ?? path });
+    await storage.apply(files, base, `restore ${path}`);
+    await fetchListing();
+  }
+
   return {
+    deletedItems,
+    restoreDeleted,
     versionsOf,
     restoreVersion,
     fetchListing,

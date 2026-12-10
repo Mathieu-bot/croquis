@@ -24,6 +24,7 @@ export default {
 
   "home.views": "Views",
   "home.all": "All drawings",
+  "home.trash": "Recently deleted",
   "home.folders": "Folders",
   "home.newFolder": "New folder",
   "home.account": "Account and settings",
@@ -80,6 +81,9 @@ export default {
   "history.restoring": "Restoring…",
   "history.close": "Close",
   "history.loading": "Loading…",
+
+  "trash.empty": "Nothing to restore.",
+  "trash.restore": "Restore",
 
   "editor.back": "Back to my drawings",
   "editor.myDrawings": "My drawings",

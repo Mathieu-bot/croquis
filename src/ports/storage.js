@@ -12,6 +12,8 @@ export class ConflictError extends Error {}
  *   `sha` is the storage's version id of that path (a git blob sha on GitHub).
  * @typedef {{ commit: string, tree: string }} Base   The state a listing was taken from.
  * @typedef {{ id: string, path: string, date: Date }} Version   A past state of a drawing, under the name it had.
+ * @typedef {{ path: string, date: Date, parent: string }} Deletion   A deleted drawing or folder; `parent` is the
+ *   state just before.
  * @typedef {{ path: string, sha: string | null }} Change   `sha: null` deletes the path.
  *
  * @typedef {object} Storage
@@ -27,4 +29,6 @@ export class ConflictError extends Error {}
  *   Applies every change or none, and only if the storage has not changed since `base` (else ConflictError).
  * @property {(path: string) => Promise<Version[]>} history   Versions of a drawing, newest first, through moves.
  * @property {(version: Version) => Promise<string>} readAt   Content of one past version.
+ * @property {() => Promise<Deletion[]>} deletions   What was deleted, newest first.
+ * @property {(commit: string, path: string) => Promise<Change[]>} filesAt   The files a path held in a past state.
  */

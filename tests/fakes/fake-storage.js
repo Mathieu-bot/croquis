@@ -7,6 +7,8 @@ export function createFakeStorage(initialFiles = {}) {
   const files = new Map(); // path -> { sha, text }
   const contents = new Map(); // sha -> text, every version ever stored (history)
   const logs = new Map(); // path -> versions, newest first
+  const deleted = []; // { path, date, parent }, newest first
+  const states = new Map(); // state id -> Map(path -> sha), kept before each deletion
   const failures = []; // queued failures for the next calls: "network" | "auth" | (() => void)
   const calls = [];
   let commit = 0;
@@ -60,6 +62,9 @@ export function createFakeStorage(initialFiles = {}) {
   }
 
   const storage = {
+    deletions: () => operation("deletions", () => [...deleted]),
+    filesAt: (state, path) => operation("filesAt", () =>
+      [...states.get(state)].filter(([p]) => p === path || p.startsWith(`${path}/`)).map(([p, sha]) => ({ path: p, sha }))),
     history: (path) => operation("history", () => logs.get(path) ?? []),
     readAt: ({ id }) => operation("readAt", () => contents.get(id)),
 
@@ -91,6 +96,10 @@ export function createFakeStorage(initialFiles = {}) {
     apply: (changes, base, message) => operation("apply", () => {
       if (base.commit !== `c${commit}`) throw new ConflictError("Modifié ailleurs entre-temps.");
       const before = new Map([...files].map(([path, file]) => [file.sha, path]));
+      if (message?.startsWith("delete ")) {
+        states.set(`c${commit}`, new Map([...files].map(([path, { sha }]) => [path, sha])));
+        deleted.unshift({ path: message.slice("delete ".length), date: new Date(2026, 11, 1), parent: `c${commit}` });
+      }
       for (const { path, sha } of changes) {
         if (sha === null) files.delete(path);
         else {

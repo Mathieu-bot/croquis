@@ -122,6 +122,22 @@ export function createGitHubStorage({ owner, repo, request }) {
 
     readAt: ({ path, id }) => api(`/contents/${encodePath(path)}?ref=${id}`, { raw: true }),
 
+    // Skizz names each deletion "delete <path>". shortcut: only the latest 100 commits are searched; page further if
+    // a deletion older than that must be restored from the app.
+    async deletions() {
+      const commits = await api(`/commits?sha=${BRANCH}&per_page=${HISTORY_PAGE}`);
+      return commits
+        .filter((c) => c.commit.message.startsWith("delete ") && c.parents.length)
+        .map((c) => ({ path: c.commit.message.slice("delete ".length), date: new Date(c.commit.committer.date), parent: c.parents[0].sha }));
+    },
+
+    async filesAt(commit, path) {
+      const { tree } = await api(`/git/trees/${commit}?recursive=1`);
+      return tree
+        .filter((e) => e.type === "blob" && (e.path === path || e.path.startsWith(`${path}/`)))
+        .map(({ path, sha }) => ({ path, sha }));
+    },
+
     // One atomic commit on top of `base` (from list): each change is { path, sha }, sha=null deletes.
     async apply(changes, base, message) {
       try {

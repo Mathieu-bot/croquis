@@ -20,6 +20,7 @@ import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccoun
 import { showLogin, showWelcome, showSignInStep, showRepoChoices, setupSignIn, SIGN_IN_FAILED } from "./ui/sign-in-screen.js";
 import { createDialog } from "./ui/dialog.js";
 import { createHistory } from "./ui/history.js";
+import { createTrash } from "./ui/trash.js";
 import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
@@ -65,7 +66,7 @@ editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
 let github = null;
-const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt"].map((op) => [op, (...args) => github[op](...args)]));
+const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt"].map((op) => [op, (...args) => github[op](...args)]));
 
 const editor = createEditor({
   libraries: editorLibraries,
@@ -229,6 +230,7 @@ const history = createHistory({
   renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)),
   onChanged: () => home.render(),
 });
+createTrash({ workspace, engine, onChanged: () => home.render() });
 const home = createHome({
   workspace,
   dialog,
