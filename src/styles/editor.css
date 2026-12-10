@@ -1,4 +1,6 @@
 /* Editor */
+/* The help window's links lead to Excalidraw's own docs, blog and bug reports: not Skizz's. */
+.excalidraw .HelpDialog__header.HelpDialog__header { display: none; }
 #editorView { position: fixed; inset: 0; }
 /* While a drawing loads: the paper and the pencil line, under the island that already names it. */
 #editorView .opening { display: none; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; background-color: var(--ground); }

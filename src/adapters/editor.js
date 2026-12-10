@@ -1,6 +1,8 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
 
 const XV = "0.18.1";
+const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
+const CODE_ICON = "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16";
 
 // Loads React and the editor. Throws when esm.sh cannot be reached; the caller says so on screen.
 export async function loadEditorLibraries() {
@@ -11,10 +13,10 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
-  const { Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg, languages } = await import(
+  const { Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, exportToSvg, languages } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
-  return { React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg, languages };
+  return { React, createRoot, Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, exportToSvg, languages };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -22,6 +24,23 @@ function sceneFingerprint(elements, appState, files) {
   let sum = 0;
   for (const el of elements) sum += el.version;
   return `${elements.length}:${sum}:${Object.keys(files).length}:${appState.viewBackgroundColor}`;
+}
+
+// The editor's own main menu, with Skizz's link in place of Excalidraw's.
+function mainMenu({ React, MainMenu }) {
+  const item = (type, props, ...children) => React.createElement(type, props, ...children);
+  const { LoadScene, SaveToActiveFile, Export, SaveAsImage, SearchMenu, Help, ClearCanvas, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
+  const icon = item("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, item("path", { d: CODE_ICON }));
+  const items = (...types) => types.map((type, i) => item(type, { key: i }));
+  return item(
+    MainMenu,
+    null,
+    ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage, SearchMenu, Help, ClearCanvas),
+    item(MainMenu.Separator),
+    item(MainMenu.ItemLink, { href: REPOSITORY, icon }, "Skizz · GitHub"),
+    item(MainMenu.Separator),
+    ...items(ToggleTheme, ChangeCanvasBackground),
+  );
 }
 
 /**
@@ -70,7 +89,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           excalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
-        }),
+        }, mainMenu(loaded)),
       );
     },
 
