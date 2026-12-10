@@ -1,7 +1,8 @@
 import {
-  isDrawing, isInside, joinPath, folderOf, baseName, drawingName, drawingPath, validName, folderColor,
-  listDrawings, listFolders, matchesSearch, relativeTime, groupByRecency, movePaths, conflictPath,
-} from "./lib.js";
+  isDrawing, isInside, joinPath, folderOf, baseName, drawingName, drawingPath, validName, movePaths, conflictPath,
+} from "./src/domain/paths.js";
+import { folderColor, listDrawings, listFolders, matchesSearch } from "./src/domain/listing.js";
+import { relativeTime, groupByRecency } from "./src/domain/time.js";
 import { createClient, AuthError, ConflictError } from "./github.js";
 
 const $ = (id) => document.getElementById(id);

@@ -55,7 +55,7 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 | [index.html](index.html) | page structure, styles, Content-Security-Policy |
 | [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/06-architecture.md](docs/06-architecture.md)) |
 | [github.js](github.js) | GitHub REST and GraphQL client |
-| [lib.js](lib.js), [lib.test.js](lib.test.js) | pure rules (paths, listing, search, dates) and their tests |
+| [src/domain/](src/domain) | pure rules (paths, listing, search, dates); tested in [tests/domain/](tests/domain) with examples and property tests |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 
 ## Development
@@ -64,7 +64,7 @@ No build step and no runtime dependency: plain HTML and JavaScript modules.
 
 ```sh
 python3 -m http.server 8137   # then open http://127.0.0.1:8137
-npm test                      # node --test
+npm install && npm test        # node --test, with fast-check for property tests (dev only)
 ```
 
 Before each merge, the scenario in [docs/e2e-checklist.md](docs/e2e-checklist.md) is replayed in a real browser.
