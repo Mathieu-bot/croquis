@@ -10,26 +10,38 @@ const dateKey = (path, sha) => `${path}\n${sha}`;
  * @param {import("../ports/storage.js").Storage} deps.storage
  * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
  * @param {import("../ports/editor.js").Editor} deps.editor
+ * @param {[string, string][]} [deps.savedDates]   dates kept from an earlier visit, as saveDates gave them
+ * @param {(dates: [string, string][]) => void} [deps.saveDates]   keeps the dates for the next visit: a file
+ *   version's date never changes, so a returning user does not wait for them again
  */
-export function createWorkspace({ storage, engine, editor }) {
+export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {} }) {
   let entries = [];
   let base = null; // commit + tree the current `entries` were listed from
   let complete = true; // false when the storage could not list everything
-  const commitDates = new Map(); // `${path}\n${sha}` -> Date of the last commit touching that file version
+  // `${path}\n${sha}` -> Date of the last commit touching that file version
+  const commitDates = new Map(savedDates.map(([key, iso]) => [key, new Date(iso)]));
+
+  // Keeps only the dates of the files listed now, so the kept dates never outgrow the repository.
+  function keepDates() {
+    const listed = new Set(entries.map((e) => dateKey(e.path, e.sha)));
+    saveDates([...commitDates].filter(([key]) => listed.has(key)).map(([key, date]) => [key, date.toISOString()]));
+  }
   let selectedFolder = ""; // "" = all drawings
 
   // Replaces the listing with the storage's current state, and fills in missing commit dates.
   async function fetchListing() {
     ({ entries, base, complete } = await storage.list());
     const missing = entries.filter((e) => e.type === "blob" && isDrawing(e.path) && !commitDates.has(dateKey(e.path, e.sha)));
-    if (!missing.length) return;
-    try {
-      const dates = await storage.lastModified(missing.map((e) => e.path));
-      for (const e of missing) if (dates.has(e.path)) commitDates.set(dateKey(e.path, e.sha), dates.get(e.path));
-    } catch (err) {
-      // Dates only sort the grid: a failed date query must never block a save, a move or opening a drawing.
-      console.error("Dates de modification indisponibles :", err);
+    if (missing.length) {
+      try {
+        const dates = await storage.lastModified(missing.map((e) => e.path));
+        for (const e of missing) if (dates.has(e.path)) commitDates.set(dateKey(e.path, e.sha), dates.get(e.path));
+      } catch (err) {
+        // Dates only sort the grid: a failed date query must never block a save, a move or opening a drawing.
+        console.error("Dates de modification indisponibles :", err);
+      }
     }
+    keepDates();
   }
 
   function visibleDrawings() {
@@ -43,7 +55,7 @@ export function createWorkspace({ storage, engine, editor }) {
   const drawingEntry = (path) => entries.find((e) => e.type === "blob" && e.path === path && isDrawing(path));
 
   function recordModified(path, sha, date) {
-    commitDates.set(dateKey(path, sha), date);
+    commitDates.set(dateKey(path, sha), date); // kept for the next visit by the next listing
   }
 
   // Only call inside the queue. Saves the open drawing first, so the listing has its fresh sha.
@@ -62,7 +74,7 @@ export function createWorkspace({ storage, engine, editor }) {
   async function createDrawing(path) {
     await saveThenFetchListing();
     if (pathExists(path)) throw new Error(`« ${drawingName(path)} » existe déjà dans ce dossier.`);
-    const sha = await storage.write(path, editor.emptyDrawing(), undefined, `create ${path}`);
+    const sha = await storage.write(path, await editor.emptyDrawing(), undefined, `create ${path}`);
     recordModified(path, sha, new Date());
     await fetchListing();
   }

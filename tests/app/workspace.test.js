@@ -109,3 +109,24 @@ test("property: a move or delete applies entirely, or not at all when another co
     assert.ok(fake.maxActive <= 1, "two storage operations ran at once");
   }), { numRuns: 300 });
 });
+
+test("dates kept from an earlier visit are not asked again, and only listed files keep theirs", async () => {
+  const fake = createFakeStorage({ "a.excalidraw": "x", "b.excalidraw": "y" });
+  const asked = [];
+  const storage = { ...fake.storage, lastModified: async (paths) => (asked.push(...paths), new Map(paths.map((p) => [p, new Date("2026-12-01")]))) };
+  const editor = createTextEditor("{}");
+  const { engine } = createTestEngine({ storage, clock: createManualClock(), editor });
+  let kept = [];
+  const first = createWorkspace({ storage, engine, editor, saveDates: (dates) => (kept = dates) });
+  await first.fetchListing();
+  assert.deepEqual(asked.sort(), ["a.excalidraw", "b.excalidraw"]);
+  assert.equal(kept.length, 2);
+
+  asked.length = 0;
+  const again = createWorkspace({ storage, engine, editor, savedDates: [...kept, ["gone.excalidraw\nsha", "2020-01-01T00:00:00.000Z"]], saveDates: (dates) => (kept = dates) });
+  await again.fetchListing();
+  assert.deepEqual(asked, [], "a returning visit asks GitHub for no date");
+  assert.equal(again.visibleDrawings().length, 2);
+  assert.ok(again.visibleDrawings().every((d) => d.modified?.toISOString() === "2026-12-01T00:00:00.000Z"));
+  assert.ok(kept.every(([key]) => !key.startsWith("gone.excalidraw")), "dates of files no longer listed are dropped");
+});

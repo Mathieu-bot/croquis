@@ -9,5 +9,5 @@
  * @property {() => void} unmount
  * @property {boolean} mounted
  * @property {() => string} serialize   The mounted drawing as file content.
- * @property {() => string} emptyDrawing   File content of a new, empty drawing.
+ * @property {() => Promise<string>} emptyDrawing   File content of a new, empty drawing.
  */
