@@ -69,22 +69,26 @@ export function showLanguages(languages) {
 }
 
 /**
- * Wires the language list, the theme switch and sign-out.
+ * Wires the language list, the theme switch and sign-out; returns the way to change language from elsewhere.
  * @param {object} deps
  * @param {() => void} deps.signOut   forgets the session
  * @param {() => Promise<boolean>} deps.hasDrafts   whether edits still wait on this device
  * @param {() => void} deps.onLanguageChange   redraws the texts written by script
  */
 export function setupShell({ signOut, engine, hasDrafts, onLanguageChange }) {
-  showLanguages(OWN_LANGUAGES);
-  $("language").addEventListener("change", () => {
-    chooseLanguage($("language").value, localStorage);
+  // The choice is stored, then everything written by script is redrawn.
+  function setLanguage(code) {
+    $("language").value = code;
+    chooseLanguage(code, localStorage);
     translatePage();
     showThemeLabel();
     if (document.querySelector(".sync").dataset.state === "saved") showSync("saved");
     // shortcut: an error or a pending message keeps its language until the next change of state; re-translate it if that ever bothers.
     onLanguageChange();
-  });
+  }
+
+  showLanguages(OWN_LANGUAGES);
+  $("language").addEventListener("change", () => setLanguage($("language").value));
 
   $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {
     await engine.flush();
@@ -98,4 +102,6 @@ export function setupShell({ signOut, engine, hasDrafts, onLanguageChange }) {
     saveAndApplyTheme(theme === "dark" ? "light" : "dark");
     $("accountMenu").hidePopover();
   });
+
+  return { setLanguage };
 }

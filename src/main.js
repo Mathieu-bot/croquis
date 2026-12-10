@@ -102,11 +102,7 @@ const editor = createEditor({
   language: {
     label: () => t("menu.language"),
     current: languageAmong,
-    // The account menu's list does the rest: stored choice, page texts, home.
-    select(code) {
-      $("language").value = code;
-      $("language").dispatchEvent(new Event("change"));
-    },
+    select: (code) => shell.setLanguage(code),
   },
 });
 
@@ -331,7 +327,7 @@ const signIn = createSignIn({
   },
 });
 
-setupShell({
+const shell = setupShell({
   async signOut() {
     session.signOut();
     // Drawing names and previews stay on this computer only while signed in.
