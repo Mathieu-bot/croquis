@@ -169,7 +169,9 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
   return reply(200, { version }, { ETag: etag(version) });
 }
 
-async function removeDoc({ db, request, space, now }, docId) {
+async function removeDoc({ db, request, space, rights, now }, docId) {
+  // A link lets people change a drawing, never delete it.
+  if (!rights.owner && !rights.member) refuse(403, "forbidden");
   const expected = expectedVersion(request);
   const current = await first(db, "SELECT version, blob FROM docs WHERE space_id = ? AND doc_id = ?", space.id, docId);
   if (!current?.blob || current.version !== expected) refuse(412, "stale");

@@ -68,6 +68,7 @@ test("an edit link writes with its secret only", async () => {
   const id = await create({ mode: "edit", writeToken: WRITE });
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": "x".repeat(43) } })).status, 401);
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": WRITE } })).status, 200);
+  assert.equal((await call("DELETE", `/${id}/docs/main`, { headers: { "X-Write": WRITE, "If-Match": "1" } })).status, 403, "a link never deletes");
 });
 
 test("revoking removes everything, and only the owner can", async () => {
