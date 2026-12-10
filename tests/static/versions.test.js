@@ -1,0 +1,50 @@
+// Pinned versions and the Content-Security-Policy (docs/06-architecture.md, version policy).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { ROOT, sourceFiles, read, rel } from "./source.js";
+
+// Every esm.sh URL, with ${NAME} replaced by the value of `const NAME = "..."` in the same file.
+function esmUrls() {
+  const urls = [];
+  for (const file of [...sourceFiles(), join(ROOT, "index.html")]) {
+    const code = read(file);
+    const constants = Object.fromEntries([...code.matchAll(/const (\w+) = "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    for (const [url] of code.matchAll(/https:\/\/esm\.sh\/[^"'`)\s]+/g)) {
+      urls.push({ file: rel(file), url: url.replace(/\$\{(\w+)\}/g, (_, name) => constants[name] ?? `\${${name}}`) });
+    }
+  }
+  return urls;
+}
+
+// "@excalidraw/excalidraw@0.18.1/dist" and "deps=react@18.3.1,react-dom@18.3.1" -> [name, version] pairs
+const packagesIn = (url) => [...url.matchAll(/(@?[a-z][\w.-]*(?:\/[a-z][\w.-]*)?)@([^/?,&]+)/g)].map((m) => [m[1].replace(/^\/|^=/, ""), m[2]]);
+
+test("every esm.sh URL names exact versions", () => {
+  const urls = esmUrls();
+  assert.ok(urls.length >= 4, "the esm.sh URLs were found");
+  for (const { file, url } of urls) {
+    const packages = packagesIn(url.replace(/^https:\/\/esm\.sh\//, ""));
+    assert.ok(packages.length, `${file}: ${url} names no version`);
+    for (const [name, version] of packages) assert.match(version, /^\d+\.\d+\.\d+$/, `${file}: ${name}@${version} is not an exact version`);
+  }
+});
+
+test("one version per package across the page", () => {
+  const versions = new Map();
+  for (const { file, url } of esmUrls()) {
+    for (const [name, version] of packagesIn(url.replace(/^https:\/\/esm\.sh\//, ""))) {
+      if (!versions.has(name)) versions.set(name, new Set());
+      versions.get(name).add(`${version} (${file})`);
+    }
+  }
+  for (const [name, seen] of versions) assert.equal(new Set([...seen].map((v) => v.split(" ")[0])).size, 1, `${name}: ${[...seen].join(", ")}`);
+});
+
+test("the Content-Security-Policy allows only this site, esm.sh and the GitHub API", () => {
+  const csp = read(join(ROOT, "index.html")).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  const hosts = new Set(csp.split(/[\s;]+/).filter((s) => /^https?:/.test(s)));
+  assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://esm.sh"]);
+  assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
+  assert.match(csp, /script-src 'self' https:\/\/esm\.sh;/);
+});
