@@ -33,3 +33,8 @@ test("the app secret lives only on the server, read from its environment", () =>
   assert.match(server, /client_secret: env\.GITHUB_CLIENT_SECRET/);
   assert.ok(!/console\./.test(server), "the server logs nothing");
 });
+
+test("only the server client talks to the spaces API", () => {
+  const talking = code.filter(({ text }) => text.includes("/api/spaces")).map(({ file }) => file);
+  assert.deepEqual(talking, ["src/adapters/server-client.js"]);
+});
