@@ -11,7 +11,7 @@ export default {
   "login.stepOpen": "Ouverture de tes dessins",
   "login.choices": "Skizz est installé sur plusieurs dépôts : lequel contient tes dessins ?",
   "login.fineStart": "Tes dessins vont dans un dépôt privé de ton compte GitHub,",
-  "login.fineEnd": "Skizz ne les garde nulle part ailleurs.",
+  "login.fineEnd": "Cet appareil n’en garde qu’une copie pour le hors ligne, effacée à la déconnexion.",
   "login.finishInWindow": "Termine dans la fenêtre GitHub.",
   "login.installHint": "Termine dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt existant.",
   "login.reopen": "Rouvrir la fenêtre GitHub",
@@ -53,6 +53,7 @@ export default {
 
   "sync.synced": "Synchronisé · privé",
   "sync.saving": "Enregistrement…",
+  "sync.device": "Gardé sur cet appareil, envoi au retour du réseau",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 

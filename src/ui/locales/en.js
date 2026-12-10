@@ -11,7 +11,7 @@ export default {
   "login.stepOpen": "Opening your drawings",
   "login.choices": "Skizz is installed on several repositories: which one holds your drawings?",
   "login.fineStart": "Your drawings go into a private repository of your GitHub account,",
-  "login.fineEnd": "Skizz keeps them nowhere else.",
+  "login.fineEnd": "This device only keeps a copy to work offline, erased when you sign out.",
   "login.finishInWindow": "Finish in the GitHub window.",
   "login.installHint": "Finish in the GitHub window. Choose “All repositories” so Skizz can create your drawings repository, or only your existing one.",
   "login.reopen": "Reopen the GitHub window",
@@ -53,6 +53,7 @@ export default {
 
   "sync.synced": "Synced · private",
   "sync.saving": "Saving…",
+  "sync.device": "Kept on this device, sent when back online",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

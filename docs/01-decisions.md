@@ -147,10 +147,13 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - The editor component exports its text-to-diagram dialog (`TTDDialog`, verified in 0.18.1). It calls our function with the prompt and expects Mermaid text back, so the user's provider plugs in there.
 
 ## D15 — Offline
-- **Choice:**
-  - The app shell is cached (service worker).
-  - Edits made without a network are kept as **local drafts** (IndexedDB) and sent on reconnect, under the same conflict rule as any save.
-  - Drafts are the only drawing data ever kept on the device, and only until they are stored.
+- **Choice** (revised 2026-12-10):
+  - The app and the editor are cached by a service worker (`sw.js`), so Skizz opens without a network.
+  - Drawings read or written are also kept on the device (Cache Storage), so they open offline. A drawing can be created and edited offline.
+  - What is written offline waits on the device and is sent on reconnect, under the same conflict rule as any save. Edits not yet saved are **local drafts** (IndexedDB).
+  - Folders, moves, deletions, the history and the library are changed only with a network.
+  - Sign-out erases every copy; it is refused while something still waits to be sent.
+- **Before:** drafts were the only drawing data ever kept on the device. Changed because offline work is worth a copy that lives only as long as the session.
 
 ## D16 — Interface languages
 - **The editor** is offered in every language the editor component itself offers (27 at 0.18.1). It loads only the chosen one.

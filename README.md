@@ -37,17 +37,18 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - Nested folders: create, rename, move, delete.
 - Nothing is lost: unsaved edits wait on the device if a tab closes or the network drops; every drawing has its history; deleted items can be restored.
 - Your shape library follows you on every device.
+- Works offline: open, draw and create drawings without a network; they are sent when it comes back, never overwriting.
 - A full-screen editor with only a back button, the drawing's name and a save dot.
 - Autosave about 2 seconds after each edit; every save is a commit.
 - If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
 - The editor in every language it offers; Skizz's own screens in French and English.
 - Light and dark themes, shared by the home screen and the editor.
 
-Planned, and specified before being built: full offline editing (next), Google Drive storage, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
+Planned, and specified before being built: Google Drive storage (next), share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
 ## Your account and your drawings
 
-Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. **Sign out** erases them. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
+Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
 
 ## Getting your drawings back without the app
 
