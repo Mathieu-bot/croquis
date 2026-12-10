@@ -4,6 +4,9 @@
 import { GITHUB_API } from "./github-api.js";
 
 export const NEW_REPO_NAME = "skizz-drawings";
+// Names a drawings repository goes by: Skizz's own, then the one it used under its former name, Croquis.
+const KNOWN_NAMES = [NEW_REPO_NAME, "croquis-dessins"];
+const PAGE = 100;
 
 /**
  * @param {ReturnType<import("./github-api.js").createGitHubApi>} request
@@ -16,30 +19,54 @@ export const NEW_REPO_NAME = "skizz-drawings";
  *   needsInstall: Skizz is installed nowhere yet, or on no repository it can use.
  */
 export async function findDrawingsRepo(request, remembered) {
-  const { installations } = await request(`${GITHUB_API}/user/installations?per_page=100`);
+  const { installations } = await request(`${GITHUB_API}/user/installations?per_page=${PAGE}`);
   if (!installations.length) return { needsInstall: true };
+
+  // Installed on all of the user's repositories: look up the known names directly, a user may own
+  // hundreds of repositories.
+  const own = installations.find((i) => i.repository_selection === "all" && i.account.type === "User");
+  if (own) {
+    const owner = own.account.login;
+    const found = (await Promise.all(KNOWN_NAMES.map((name) => existing(request, owner, name)))).filter(Boolean);
+    const chosen = found.find((r) => `${r.owner}/${r.name}` === remembered);
+    if (chosen || found.length === 1) return { repo: chosen ?? found[0] };
+    if (found.length > 1) return { choices: found };
+    const created = await createRepo(request);
+    return created ? { repo: created } : { needsInstall: true };
+  }
+
+  // Installed on chosen repositories.
   const repos = await reposOf(request, installations);
-  const known = repos.find((r) => `${r.owner}/${r.name}` === remembered) ?? repos.find((r) => r.name === NEW_REPO_NAME);
+  const known = repos.find((r) => `${r.owner}/${r.name}` === remembered) ?? repos.find((r) => KNOWN_NAMES.includes(r.name));
   if (known) return { repo: known };
-  const onAll = installations.some((i) => i.repository_selection === "all");
-  if (!onAll && repos.length === 1) return { repo: repos[0] };
-  if (!onAll && repos.length > 1) return { choices: repos };
-  // Installed on all repositories (new ones included), or on none: create the drawings repository,
-  // then check the installation reaches it.
+  if (repos.length === 1) return { repo: repos[0] };
+  if (repos.length > 1) return { choices: repos };
+  // Installed on no repository yet: GitHub gives Skizz the repository it creates with the user's token.
   const created = await createRepo(request);
-  // An installation on all of an organization's repositories does not cover the user's own account.
-  const coversAll = installations.some((i) => i.repository_selection === "all" && i.account?.login === created?.owner);
-  const reached = created && (coversAll || (await reposOf(request, installations)).some((r) => r.owner === created.owner && r.name === created.name));
+  const reached = created && (await reposOf(request, installations)).some((r) => r.owner === created.owner && r.name === created.name);
   return reached ? { repo: created } : { needsInstall: true };
 }
 
-// Every repository the given installations of Skizz can reach.
+// The repository owner/name if it exists and Skizz can reach it, else null.
+async function existing(request, owner, name) {
+  try {
+    const r = await request(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
+    return { owner: r.owner.login, name: r.name };
+  } catch (err) {
+    if (err.status === 404 || err.status === 403) return null;
+    throw err;
+  }
+}
+
+// Every repository the given installations of Skizz can reach, page after page.
 async function reposOf(request, installations) {
   const repos = [];
   for (const installation of installations) {
-    // shortcut: reads the first 100 repositories of each installation, page through them if a user installs Skizz on more.
-    const data = await request(`${GITHUB_API}/user/installations/${installation.id}/repositories?per_page=100`);
-    for (const r of data.repositories) repos.push({ owner: r.owner.login, name: r.name });
+    for (let page = 1; ; page++) {
+      const data = await request(`${GITHUB_API}/user/installations/${installation.id}/repositories?per_page=${PAGE}&page=${page}`);
+      for (const r of data.repositories) repos.push({ owner: r.owner.login, name: r.name });
+      if (data.repositories.length < PAGE) break;
+    }
   }
   return repos;
 }
@@ -54,7 +81,7 @@ async function createRepo(request) {
     });
     return { owner: r.owner.login, name: r.name };
   } catch (err) {
-    if (err.status === 403 || err.status === 404 || err.status === 422) return null; // not allowed, or the name is taken
-    throw err;
+    if (err.status === 403 || err.status === 404) return null; // not allowed
+    throw err; // 422 (the name is taken) cannot happen: the name was just looked up
   }
 }
