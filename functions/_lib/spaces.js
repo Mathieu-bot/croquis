@@ -10,6 +10,7 @@ export const LIMITS = {
   spaces: 100, // per account
   bytes: 100 * 1024 * 1024, // per account
   docs: 500, // per space
+  linkDocs: 20, // per space, added through an edit link: the owner's browser stores each one
   comment: 16 * 1024,
   comments: 500, // per space
   posts: 120, // per address and 10 minutes, without an account
@@ -170,7 +171,8 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
 
   const used = await first(db, "SELECT COALESCE(SUM(d.size), 0) AS bytes FROM docs d JOIN spaces s ON s.id = d.space_id WHERE s.owner_id = ?", space.owner_id);
   if (used.bytes - (current?.size ?? 0) + bytes.length > LIMITS.bytes) refuse(413, "quota_full");
-  if (!current && (await first(db, "SELECT COUNT(*) AS n FROM docs WHERE space_id = ?", space.id)).n >= LIMITS.docs) refuse(413, "too_many_docs");
+  const most = rights.owner || rights.member ? LIMITS.docs : LIMITS.linkDocs;
+  if (!current && (await first(db, "SELECT COUNT(*) AS n FROM docs WHERE space_id = ?", space.id)).n >= most) refuse(413, "too_many_docs");
 
   const blob = randomId();
   const chunks = [];

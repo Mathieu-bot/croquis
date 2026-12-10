@@ -80,6 +80,15 @@ test("an edit link writes with its secret only", async () => {
   assert.equal((await call("DELETE", `/${id}/docs/main`, { headers: { "X-Write": WRITE, "If-Match": "1" } })).status, 403, "a link never deletes");
 });
 
+test("an edit link adds only a few drawings: each one lands in the owner's storage", async () => {
+  const { call, create } = await server();
+  const id = await create({ mode: "edit", writeToken: WRITE });
+  const add = (n, options) => put(call, id, `d${n}`, Uint8Array.of(1), "*", options);
+  for (let n = 0; n < LIMITS.linkDocs; n++) assert.equal((await add(n, { headers: { "X-Write": WRITE } })).status, 200);
+  assert.equal((await add(LIMITS.linkDocs, { headers: { "X-Write": WRITE } })).status, 413);
+  assert.equal((await add(LIMITS.linkDocs, { as: "alice" })).status, 200);
+});
+
 test("revoking removes everything, and only the owner can", async () => {
   const { call, create } = await server();
   const id = await create();
