@@ -120,9 +120,26 @@ test("a folder is for its members: invited in, removed out", async () => {
   assert.equal((await call("GET", `/${id}/docs/d1`, { as: "bob" })).status, 403);
   assert.equal((await put(call, id, "d1", Uint8Array.of(3), "2", { as: "bob" })).status, 403);
   // The new key goes to those who remain.
-  assert.equal((await call("PATCH", `/${id}`, { as: "alice", body: { epoch: 2, wrappedKeys: { 1: "wrapped" } } })).status, 204);
+  assert.equal((await call("PATCH", `/${id}`, { as: "alice", body: { epoch: 2, wrappedKeys: { 1: "wrapped" }, keyProof: PROOF } })).status, 204);
   const meta = (await call("GET", `/${id}`, { as: "alice" })).data;
-  assert.deepEqual([meta.epoch, meta.wrappedKey, meta.members.length], [2, "wrapped", 1]);
+  assert.deepEqual([meta.epoch, meta.rotations, meta.members.length], [2, [{ epoch: 2, keyProof: PROOF, wrappedKey: "wrapped" }], 1]);
+});
+
+test("each key change is kept with its proof, and each member reads only the key wrapped for them", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  for (const as of ["alice", "bob"]) await call("POST", `/${id}/members`, { as, headers: { "X-Invite": INVITE }, body: { publicKey: "pk", proof: PROOF } });
+  const rotate = (body) => call("PATCH", `/${id}`, { as: "alice", body });
+  for (const body of [{ epoch: 2, wrappedKeys: { 1: "w" } }, { epoch: 2, wrappedKeys: { 1: "w" }, keyProof: "short" }, { epoch: 3, wrappedKeys: { 1: "w" }, keyProof: PROOF },
+    { epoch: 2, wrappedKeys: { x: "w" }, keyProof: PROOF }, { epoch: 2, wrappedKeys: { 1: "not wrapped" }, keyProof: PROOF }]) {
+    assert.equal((await rotate(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await call("PATCH", `/${id}`, { as: "bob", body: { epoch: 2, wrappedKeys: {}, keyProof: PROOF } })).status, 403);
+  assert.equal((await rotate({ epoch: 2, wrappedKeys: { 1: "a2", 2: "b2" }, keyProof: "k".repeat(43) })).status, 204);
+  assert.equal((await rotate({ epoch: 3, wrappedKeys: { 1: "a3" }, keyProof: "l".repeat(43) })).status, 204);
+  assert.deepEqual((await call("GET", `/${id}`, { as: "bob" })).data.rotations,
+    [{ epoch: 2, keyProof: "k".repeat(43), wrappedKey: "b2" }, { epoch: 3, keyProof: "l".repeat(43), wrappedKey: null }]);
+  assert.equal((await call("DELETE", `/${id}`, { as: "alice" })).status, 204);
 });
 
 test("a member's public key and its proof are stored as sent, if they look like one", async () => {

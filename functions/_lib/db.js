@@ -9,7 +9,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS comments (space_id TEXT NOT NULL, id TEXT NOT NULL, parent_id TEXT, login TEXT,
      resolved INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (space_id, id))`,
   `CREATE TABLE IF NOT EXISTS members (space_id TEXT NOT NULL, user_id INTEGER NOT NULL, login TEXT NOT NULL,
-     public_key TEXT NOT NULL, proof TEXT NOT NULL, wrapped_key TEXT, epoch INTEGER NOT NULL, PRIMARY KEY (space_id, user_id))`,
+     public_key TEXT NOT NULL, proof TEXT NOT NULL, PRIMARY KEY (space_id, user_id))`,
+  `CREATE TABLE IF NOT EXISTS rotations (space_id TEXT NOT NULL, epoch INTEGER NOT NULL, key_proof TEXT NOT NULL,
+     wrapped_keys TEXT NOT NULL, PRIMARY KEY (space_id, epoch))`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (key, window))`,
 ];
 

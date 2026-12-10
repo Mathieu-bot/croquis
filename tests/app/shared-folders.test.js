@@ -40,16 +40,14 @@ const link = (owner, record) => {
   return { id, key, invite, name: decodeURIComponent(name) };
 };
 
-// What a malicious server can tell the owner: other public keys, or proofs, for some members.
-function lying(server) {
-  const spaces = server.client("alice", 1);
-  const lies = new Map(); // member id -> what replaces part of it
-  const describe = async (id) => {
-    const meta = await spaces.describe(id);
-    return { ...meta, members: meta.members?.map((m) => ({ ...m, ...lies.get(m.id) })) };
-  };
-  return { ...spaces, describe, lies };
+// A malicious server: `tamper` changes what it tells this client about a folder.
+function lying(server, login = "alice", id = 1) {
+  const spaces = server.client(login, id);
+  const liar = { ...spaces, tamper: (meta) => meta };
+  liar.describe = async (spaceId) => liar.tamper(await spaces.describe(spaceId));
+  return liar;
 }
+const swapMember = (id, lie) => (meta) => ({ ...meta, members: meta.members.map((m) => (m.id === id ? { ...m, ...lie } : m)) });
 
 async function team(aliceSpaces) {
   const server = createSpaceServer();
@@ -138,7 +136,7 @@ test("a public key the server swaps gets no new key, and the owner is told to in
   await carol.folders.join(link(alice, record));
   await alice.sync(); // carol's key is pinned
   const mallory = await cipher.newIdentity();
-  alice.spaces.lies.set(carol.id, { publicKey: mallory.publicKey });
+  alice.spaces.tamper = swapMember(carol.id, { publicKey: mallory.publicKey });
   await alice.folders.remove(record, bob.id);
   assert.deepEqual(Object.keys(lastWrapped(server)), [String(alice.id)]);
   const members = (await alice.folders.describe(alice.folders.at("team"))).members;
@@ -155,7 +153,7 @@ test("a key the owner has not pinned yet counts only with its own proof, not one
   await carol.folders.join(link(alice, record));
   const { members } = await server.client("bob", 2).describe(record.id);
   const ofBob = members.find((m) => m.id === bob.id);
-  alice.spaces.lies.set(carol.id, { publicKey: ofBob.publicKey, proof: ofBob.proof });
+  alice.spaces.tamper = swapMember(carol.id, { publicKey: ofBob.publicKey, proof: ofBob.proof });
   await alice.sync();
   assert.deepEqual((await alice.folders.describe(alice.folders.at("team"))).members.map((m) => m.doubtful), [false, false, true]);
   await alice.folders.remove(record, bob.id);
@@ -184,4 +182,41 @@ test("a member back with a new key pair is trusted again once removed and invite
   await again.sync();
   assert.ok(Object.values(again.drawings()).includes("for the new bob"));
   assert.deepEqual([...alice.errors, ...again.errors], []);
+});
+
+test("a member who missed several key changes checks each one, and then reads on", async () => {
+  const { server, alice, bob, record } = await team();
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, record));
+  await alice.sync();
+  await alice.folders.remove(record, bob.id);
+  const dave = person(server, "dave", 4);
+  await dave.folders.join(link(alice, alice.folders.at("team")));
+  await alice.sync();
+  await alice.folders.remove(alice.folders.at("team"), dave.id);
+  await alice.sync();
+  alice.set("team/plan.excalidraw", "two keys later");
+  await alice.sync();
+  await carol.sync();
+  assert.equal(carol.drawings()["shared/team/plan.excalidraw"], "two keys later");
+  assert.equal(carol.folders.at("shared/team").epoch, 3);
+  assert.deepEqual([...alice.errors, ...carol.errors], []);
+});
+
+test("a new key the server forges for a member is refused, even with a real key proof", async () => {
+  const { server, alice, bob, record } = await team();
+  const carol = person(server, "carol", 3, {}, lying(server, "carol", 3));
+  await carol.folders.join(link(alice, record));
+  await alice.sync();
+  await alice.folders.remove(record, bob.id);
+  const { publicKey } = JSON.parse(carol.fake.textAt(".skizz/identity.json"));
+  const forged = await cipher.wrapKey(publicKey, cipher.newKey()); // the server knows every public key
+  carol.spaces.tamper = (meta) => ({ ...meta, rotations: meta.rotations.map((r) => ({ ...r, wrappedKey: forged })) });
+  await carol.sync();
+  assert.deepEqual(carol.errors.map((err) => err.key), ["error.keyRefused"]);
+  assert.equal(carol.folders.at("shared/team").key, record.key);
+  carol.spaces.tamper = (meta) => ({ ...meta, rotations: meta.rotations.map((r) => ({ ...r, keyProof: "p".repeat(43) })) });
+  await carol.sync();
+  assert.deepEqual(carol.errors.map((err) => err.key), ["error.keyRefused", "error.keyRefused"]);
+  assert.equal(carol.folders.at("shared/team").epoch, 1);
 });

@@ -85,6 +85,24 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     return pinned;
   }
 
+  // Made by the owner with the key it replaces: a member checks it before taking the new key.
+  const keyProofOf = async (oldKey, epoch, newKey) => cipher.mac(oldKey, "rotation", `${epoch}|${await cipher.fingerprint(newKey)}`);
+
+  // The newest key handed to us, taken only if every rotation since the key we hold carries a proof made
+  // with the key before it; a member who missed several rotations checks them one after the other.
+  async function provenKey(record, meta) {
+    const { privateKey } = await identity();
+    let { key } = record;
+    for (let epoch = record.epoch + 1; epoch <= meta.epoch; epoch++) {
+      const rotation = meta.rotations?.find((r) => r.epoch === epoch);
+      if (!rotation?.wrappedKey) return null; // not handed to us
+      const next = await cipher.unwrapKey(privateKey, rotation.wrappedKey);
+      if (rotation.keyProof !== (await keyProofOf(key, epoch, next))) throw new UserError("error.keyRefused");
+      key = next;
+    }
+    return key;
+  }
+
   // A hidden file marks the folder as there: without it nothing is synchronised, so a folder that
   // vanished here never deletes anything for the others.
   const marker = (record) => `${record.path}/.keep`;
@@ -110,7 +128,8 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
       for (const member of meta.members) {
         if (record.members?.[member.id] === (await cipher.fingerprint(member.publicKey))) wrappedKeys[member.id] = await cipher.wrapKey(member.publicKey, record.key);
       }
-      await spaces.update(record.id, { epoch: record.epoch, wrappedKeys, inviteToken: record.invite });
+      const keyProof = await keyProofOf(record.oldKey, record.epoch, record.key);
+      await spaces.update(record.id, { epoch: record.epoch, wrappedKeys, keyProof, inviteToken: record.invite });
     }
     const before = storeOf(record, record.oldKey);
     const after = storeOf(record);
@@ -126,8 +145,8 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     let current = record;
     if (record.owner) current = await pinMembers(record, meta.members);
     else if (meta.epoch > record.epoch) {
-      if (!meta.wrappedKey) return; // not handed to us yet
-      const key = await cipher.unwrapKey((await identity()).privateKey, meta.wrappedKey);
+      const key = await provenKey(record, meta);
+      if (!key) return; // not handed to us yet
       current = { ...record, key, epoch: meta.epoch };
       await save(current);
     }

@@ -98,6 +98,7 @@ export default {
   "comments.pin": "Comment by {name}",
   "comments.signIn": "Sign in to Skizz to comment.",
   "error.alreadyShared": "This folder, or one inside it, is already shared.",
+  "error.keyRefused": "The shared folder's new key could not be verified, so it was refused. Ask its owner to invite you again.",
   "menu.shareFolder": "Share folder…",
   "home.sharedFolder": "{name} (shared folder)",
   "members.title": "Folder “{name}”",

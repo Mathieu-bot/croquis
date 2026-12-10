@@ -10,7 +10,8 @@
  * @property {boolean} owner  whether the caller owns it
  * @property {{ docId: string, version: number, deleted: boolean, epoch: number }[]} docs
  * @property {{ id: number, login: string, publicKey: string, proof: string }[]} [members]   folders only
- * @property {string} [wrappedKey]   the current key, wrapped for the calling member
+ * @property {{ epoch: number, keyProof: string, wrappedKey: string | null }[]} [rotations]
+ *   to a member, every key change: its proof by the key before, and the new key wrapped for that member
  *
  * @typedef {{ writeToken?: string, epoch?: number }} WriteRights
  *

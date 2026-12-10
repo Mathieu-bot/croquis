@@ -98,6 +98,7 @@ export default {
   "comments.pin": "Commentaire de {name}",
   "comments.signIn": "Connecte-toi à Skizz pour commenter.",
   "error.alreadyShared": "Ce dossier, ou un dossier qu’il contient, est déjà partagé.",
+  "error.keyRefused": "La nouvelle clé du dossier partagé n’a pas pu être vérifiée : elle a été refusée. Demande à son propriétaire de t’inviter de nouveau.",
   "menu.shareFolder": "Partager le dossier…",
   "home.sharedFolder": "{name} (dossier partagé)",
   "members.title": "Dossier « {name} »",
