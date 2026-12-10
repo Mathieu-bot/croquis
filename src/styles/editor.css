@@ -21,6 +21,8 @@
 
 /* A visitor from a share link: nothing of the owner's to go to, share or rename. */
 #visitBadge:empty { display: none; }
+/* Sharing, top right, as on excalidraw.com. */
+.excalidraw .skizz-share { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.excalidraw .skizz-share:hover { background: var(--accent-hover); }
 #visitBadge { padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
-#editorView[data-visit] #shareDrawing { display: none; }
 #editorView[data-visit] #drawingName { pointer-events: none; }

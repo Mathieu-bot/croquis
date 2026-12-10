@@ -2,7 +2,9 @@
 
 const XV = "0.18.1";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
-const CODE_ICON = "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16";
+// GitHub's mark, as in the welcome screen's sign-in button.
+const GITHUB_ICON = "M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z";
+const SHARE_ICON = "M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4";
 
 // Loads React and the editor. Throws when esm.sh cannot be reached; the caller says so on screen.
 export async function loadEditorLibraries() {
@@ -26,18 +28,21 @@ function sceneFingerprint(elements, appState, files) {
   return `${elements.length}:${sum}:${Object.keys(files).length}:${appState.viewBackgroundColor}`;
 }
 
-// The editor's own main menu, with Skizz's link in place of Excalidraw's.
-function mainMenu({ React, MainMenu }) {
+// The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
+function mainMenu({ React, MainMenu }, share) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, SearchMenu, Help, ClearCanvas, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
-  const icon = item("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, item("path", { d: CODE_ICON }));
+  const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
+  const link = item("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, item("path", { d: SHARE_ICON }));
   const items = (...types) => types.map((type, i) => item(type, { key: i }));
   return item(
     MainMenu,
     null,
-    ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage, SearchMenu, Help, ClearCanvas),
+    ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage),
+    share && item(MainMenu.Item, { key: "share", icon: link, onSelect: share.open }, share.label()),
+    ...items(SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
-    item(MainMenu.ItemLink, { href: REPOSITORY, icon }, "Skizz · GitHub"),
+    item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
     item(MainMenu.Separator),
     ...items(ToggleTheme, ChangeCanvasBackground),
   );
@@ -53,8 +58,9 @@ function mainMenu({ React, MainMenu }) {
  * @param {(theme: "light" | "dark") => void} deps.onThemeChange   the editor's own theme switch was used
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
+ * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -89,12 +95,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
           viewModeEnabled: readOnly || undefined,
+          renderTopRightUI: share && (() => React.createElement("button", { type: "button", className: "skizz-share", onClick: share.open }, share.label())),
           UIOptions: { canvasActions: { toggleTheme: true } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           excalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
-        }, mainMenu(loaded)),
+        }, mainMenu(loaded, share)),
       );
     },
 

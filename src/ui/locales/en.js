@@ -63,7 +63,7 @@ export default {
   "error.shareUnavailable": "Sharing is unavailable for now. Your drawings are still saved.",
   "error.tooManyRequests": "Too many requests at once: try again in a few minutes.",
   "menu.share": "Share…",
-  "editor.share": "Share this drawing",
+  "share.button": "Share",
   "share.title": "Share “{name}”",
   "share.hint": "The link opens without an account. Our server only receives encrypted content.",
   "share.modeLabel": "With this link, people",
