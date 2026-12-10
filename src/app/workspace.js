@@ -124,8 +124,9 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     await fetchListing();
   }
 
+  // No listing needed: the storage reads the history itself.
   async function versionsOf(path) {
-    await saveThenFetchListing();
+    await engine.saveBeforeOperation();
     return storage.history(path);
   }
 
