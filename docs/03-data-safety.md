@@ -104,11 +104,11 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ∀ m ∈ server. m = encrypt(k, x) for a key k never sent to the server
 ∀ link. key(link) is only in the part after "#"
 ```
-- **Translation:** `src/adapters/crypto.js` (Web Crypto AES-GCM, a random IV per message). Every call to the server goes through `src/adapters/server-client.js`, which accepts only ciphertext.
+- **Translation:** `src/adapters/crypto.js` (Web Crypto AES-GCM, a random IV per message). Every call to the server goes through `src/adapters/server-client.js`, which accepts only ciphertext. Paths are inside the ciphertext.
 - **Checked by:**
   - A property test: every request body the server client sends decrypts with the key, and contains no plaintext field other than ids, sizes and policy flags.
   - A static test: nothing else calls the server.
-  - Review of `server/`.
+  - Review of `functions/`.
 - **Relies on:** A-CRYPTO-1.
 - **Does not hide:** who talks to whom, when, and how much (metadata, [05-threats.md](05-threats.md)).
 - **Milestone:** M4.
@@ -117,9 +117,18 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ```
 ∀ member m, shared drawing d. opened(m, d) → ◇ inOwnStorage(m, d)
 ```
-- **Translation:** the shared-folder sync in `src/app/shared-folders.js`. It writes a copy into the member's storage through the same sync engine (F1, F2).
+- **Translation:** `src/app/mirror.js` writes the member's copy into their storage, through the sync engine's queue and conditional writes (F2, F3).
 - **Checked by:** property tests with a server that vanishes at a random moment; checklist step 15.
 - **Milestone:** M5.
+
+## F9 — No edit made in a shared space is lost
+```
+∀e by an owner, member or guest. edit(e) → ◇(inSpaceAndStorage(e) ∨ conflictCopy(e))
+∀ write w to a space document d. applied(w) → version(d) = expected(w) when w applies
+```
+- **Translation:** `src/domain/plan-sync.js` decides, `src/app/mirror.js` applies, the server refuses a stale write (412).
+- **Checked by:** one test per rule of the plan; a property test with random changes on both sides and failures: both sides converge and no content disappears.
+- **Milestone:** M4.
 
 ## F8 — Credentials go only to their owner
 ```

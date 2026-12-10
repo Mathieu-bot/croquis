@@ -40,7 +40,8 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
     - Durable Objects: available on the free plan with SQLite storage; 100,000 requests a day, 5 GB per account. WebSocket messages count as requests, so room traffic is batched (D12).
   - **No R2.** Its free tier (10 GB) requires subscribing through a checkout. Encrypted content is stored in D1, split into chunks when it exceeds a row's size limit *(recheck)*.
 - **Plan B:** Neon, if a relational database bigger than D1 is ever needed.
-- **Consequence:** our server code is small JavaScript Workers, kept in this repository under `server/`.
+- **Consequence:** our server code is small JavaScript Pages Functions (Workers), kept in this repository under `functions/`. They are served from the app's own origin, so no cross-origin rule is needed (revised 2026-12-11; separate Workers were planned).
+- **One building block for M4 and M5 (2026-12-11):** an encrypted **space** on the server holds documents. A share link is a space with one drawing; a shared folder is a space with many. One API, one encryption, one sync function.
 
 ## D4 — Two storage providers, chosen at sign-in
 - **Choice:** the welcome screen offers **"Continue with Google"** (Drive) and **"Continue with GitHub"** side by side. Both sit behind one storage interface (see [06-architecture.md](06-architecture.md)).
@@ -100,12 +101,14 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 ## D9 — Share links
 - **Choice:** when sharing, the owner picks:
   - **Read-only**: the viewer sees an encrypted copy, updated each time the owner saves.
-  - **Can edit**: the link opens a live collaboration room (D12).
+  - Creating a link needs a sign-in; viewing or editing through one does not.
+  - **Can edit**: the guest edits the encrypted copy, with the app's own save engine. Two people changing it at the same moment get two versions. Live rooms come with M6 (D12).
 - **Revoking a link:** deletes the server copy, so the link stops working.
 - **Owner offline:** a guest with an "edit" link keeps editing the encrypted copy on our server. When the owner's app comes back, it saves those edits into the owner's storage under the conflict rule: if the owner also changed the drawing, both versions are kept.
 
 ## D10 — Comments
-- **Choice:** each share sets its own comment policy: **anyone with the link** (who types a name), or **signed-in people only** (Google or GitHub identity).
+- **Choice:** each share sets its own comment policy: **off**, **anyone with the link** (who types a name), or **signed-in people only** (GitHub identity now, Google with M2).
+  - The identity is proven by a **ticket** our server signs at sign-in: the provider's token is never sent to our other routes (F8).
   - Comments are pinned to a point on the drawing.
   - They are encrypted like the share (D8).
   - Spam is limited by a per-address rate limit in the Worker.
@@ -117,7 +120,9 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Each member's app keeps an **automatic copy** in their own storage, so nothing is lost if our server disappears.
   - Removing a member rotates the key for new content.
 - **Known limit:** a removed member keeps what they had already copied.
-- **Edits:** two members editing the same drawing at the same moment go through a live room (D12). Edits made offline at the same time follow the conflict rule: both versions are kept.
+- **In each member's storage** the shared folder is an ordinary folder (`shared/<name>/`), so editing, offline work, history and trash need nothing new.
+- **Key rotation:** each account has an ECDH key pair; the new folder key is wrapped for each remaining member.
+- **Edits:** two members editing the same drawing at the same moment get two versions, as everywhere. Live rooms come with M6 (D12).
 
 ## D12 — Live collaboration, voice and screen sharing
 - **Choice:**

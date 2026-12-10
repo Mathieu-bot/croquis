@@ -13,8 +13,7 @@ src/
   adapters/   github-storage, drive-storage, indexeddb-drafts, server-client, crypto, editor, previews
   ui/         views, dialogs, menus, i18n.js and one dictionary per language (locales/); call use cases, render their state
   main.js     composition root: picks the storage adapter after sign-in, wires everything
-functions/    Cloudflare Pages Functions: GitHub code exchange
-server/       Cloudflare Workers, from M4: shares, comments, shared folders, rooms
+functions/    Cloudflare Pages Functions: GitHub code exchange; from M4 the encrypted spaces (D1)
 index.html    stays at the root; loads src/main.js as an ES module and src/styles/*.css (no build)
 ```
 
@@ -27,7 +26,7 @@ index.html    stays at the root; loads src/main.js as an ES module and src/style
 | `adapters` | `domain`, `ports` |
 | `ui` | `domain`, `app`, `ports` |
 | `main.js` | everything |
-| `server/` | its own files only; it shares no code with the page except the message formats |
+| `functions/` | its own files only; it shares no code with the page except the message formats |
 
 `tests/static/dependencies.test.js` parses every `import` and fails on a forbidden direction.
 
@@ -35,7 +34,8 @@ index.html    stays at the root; loads src/main.js as an ES module and src/style
 
 - **Storage:** the contract in [03-data-safety.md](03-data-safety.md). GitHub and Drive implement it; `tests/fakes/fake-storage.js` implements it in memory and can fail, conflict or expire the session at a chosen call.
 - **Drafts:** `put`, `get`, `remove`, `list` (IndexedDB).
-- **Server:** sends and receives **ciphertext only** (F6).
+- **Spaces:** our server's encrypted spaces; sends and receives **ciphertext only** (F6).
+- **Cipher:** keys, sealing and opening, wrapping a key for a member.
 - **Clock:** `now`, timers (fake in tests).
 - **Session:** sign in through GitHub, go on to its install screen, close its window (`src/ports/session.js`).
 - **Editor:** mount, unmount, serialize, scene version.
