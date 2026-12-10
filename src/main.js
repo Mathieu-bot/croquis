@@ -15,6 +15,7 @@ import { createSyncEngine } from "./app/sync-engine.js";
 import { createLibrary } from "./app/library.js";
 import { createOfflineStorage } from "./app/offline-storage.js";
 import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
+import { installOffline } from "./ui/install-offline.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
@@ -64,6 +65,7 @@ const editorLibraries = loadEditorLibraries().catch((err) => {
   console.error(err);
   throw EDITOR_UNAVAILABLE;
 });
+installOffline(editorLibraries);
 // A failure is reported where a drawing or a preview needs the editor; the menu keeps French and English.
 editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 
