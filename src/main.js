@@ -35,7 +35,7 @@ import { createSpaceRecords } from "./app/space-records.js";
 import { createSharing } from "./app/sharing.js";
 import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
-import { takeJoinLink } from "./ui/address.js";
+import { createInvitations } from "./ui/invitations.js";
 import { createShare } from "./ui/share.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
@@ -102,11 +102,7 @@ const editor = createEditor({
   language: {
     label: () => t("menu.language"),
     current: languageAmong,
-    // The account menu's list does the rest: stored choice, page texts, home.
-    select(code) {
-      $("language").value = code;
-      $("language").dispatchEvent(new Event("change"));
-    },
+    select: (code) => shell.setLanguage(code),
   },
 });
 
@@ -158,24 +154,17 @@ const sharing = createSharing(shared);
 const folders = createSharedFolders(shared);
 const refreshShares = (all) => Promise.all([sharing.refresh({ all }), folders.refresh()]).catch(showShareError);
 
-// An invitation survives the sign-in it may need, whose return to this page drops the address.
-const JOIN_STORE = "skizz-invitation";
-function keepJoinLink() {
-  const link = takeJoinLink();
-  if (link) sessionStorage.setItem(JOIN_STORE, JSON.stringify(link));
-}
-keepJoinLink();
-
-function askToJoin() {
-  const link = JSON.parse(sessionStorage.getItem(JOIN_STORE) || "null");
-  if (!link || !github) return;
-  sessionStorage.removeItem(JOIN_STORE);
-  dialog.askJoin(link.name, async () => {
+const invitations = createInvitations({
+  store: sessionStorage,
+  signedIn: () => Boolean(github),
+  askJoin: (name, join) => dialog.askJoin(name, join),
+  async join(link) {
     const path = await folders.join(link);
     await workspace.fetchListing();
     workspace.selectFolder(path);
-  });
-}
+  },
+});
+invitations.keepFromAddress();
 
 // A guest changed a shared drawing: the home screen shows it, and the open drawing reloads unless edited.
 async function showPulled(paths) {
@@ -301,7 +290,7 @@ function useRepo(repo) {
   recover(); // queued before any drawing opens, so it opens with its recovered edits
   addLinkedLibrary();
   refreshShares(true).then(() => !engine.current && home.render()); // the shared folders' marks
-  askToJoin();
+  invitations.offer();
 }
 
 // Saves what closed tabs left behind and sends what was written offline, then shows it.
@@ -338,7 +327,7 @@ const signIn = createSignIn({
   },
 });
 
-setupShell({
+const shell = setupShell({
   async signOut() {
     session.signOut();
     // Drawing names and previews stay on this computer only while signed in.
@@ -397,8 +386,8 @@ setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => {
   if (visit || viewLink()) return location.reload();
-  keepJoinLink();
-  askToJoin();
+  invitations.keepFromAddress();
+  invitations.offer();
   const url = takeLibraryLink(engine.current?.path);
   if (url) {
     libraryLink = url;
