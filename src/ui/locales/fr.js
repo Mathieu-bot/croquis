@@ -114,6 +114,7 @@ export default {
   "members.stop": "Arrêter le partage",
   "members.leave": "Quitter le dossier",
   "members.keeps": "Les dessins déjà copiés restent chez chacun.",
+  "members.keyChanged": "Sa clé n’a pas pu être vérifiée : cette personne ne recevra pas la nouvelle clé du dossier. Retire-la, puis invite-la de nouveau.",
   "dialog.deleteForAll": "Il sera aussi supprimé chez les membres du dossier partagé.",
   "dialog.joinTitle": "Rejoindre « {name} » ?",
   "dialog.joinText": "Ce dossier partagé sera copié dans « shared » chez toi, puis tenu à jour.",

@@ -10,18 +10,18 @@ import { createSpaceServer } from "./space-server.js";
 
 const cipher = createCipher();
 
-function person(server, login, id, files = {}) {
+function person(server, login, id, files = {}, spaces = server.client(login, id)) {
   const fake = createFakeStorage(files);
   const { engine, settle } = createTestEngine({ storage: fake.storage, clock: createManualClock(), editor: createTextEditor("") });
   const bases = new Map();
   const errors = [];
   const folders = createSharedFolders({
-    storage: fake.storage, engine, cipher, spaces: server.client(login, id), records: createSpaceRecords({ storage: fake.storage }),
+    storage: fake.storage, engine, cipher, spaces, records: createSpaceRecords({ storage: fake.storage }),
     bases: { load: (key) => structuredClone(bases.get(key) ?? {}), save: (key, base) => bases.set(key, base), drop: (key) => bases.delete(key) },
     onPulled: () => {}, onError: (err) => errors.push(err),
   });
   return {
-    id, fake, folders, errors,
+    id, fake, folders, errors, spaces,
     drawings: () => Object.fromEntries(fake.paths().filter((p) => p.endsWith(".excalidraw")).map((p) => [p, fake.textAt(p)])),
     async sync() {
       await folders.refresh();
@@ -40,9 +40,20 @@ const link = (owner, record) => {
   return { id, key, invite, name: decodeURIComponent(name) };
 };
 
-async function team() {
+// What a malicious server can tell the owner: other public keys, or proofs, for some members.
+function lying(server) {
+  const spaces = server.client("alice", 1);
+  const lies = new Map(); // member id -> what replaces part of it
+  const describe = async (id) => {
+    const meta = await spaces.describe(id);
+    return { ...meta, members: meta.members?.map((m) => ({ ...m, ...lies.get(m.id) })) };
+  };
+  return { ...spaces, describe, lies };
+}
+
+async function team(aliceSpaces) {
   const server = createSpaceServer();
-  const alice = person(server, "alice", 1, { "team/plan.excalidraw": "v1", "private.excalidraw": "mine only" });
+  const alice = person(server, "alice", 1, { "team/plan.excalidraw": "v1", "private.excalidraw": "mine only" }, aliceSpaces?.(server));
   const bob = person(server, "bob", 2);
   const record = await alice.folders.share("team");
   const there = await bob.folders.join(link(alice, record));
@@ -103,4 +114,61 @@ test("a removed member reads nothing more; the others go on with a new key, even
   assert.equal(bob.drawings()["shared/team/plan.excalidraw"], "v1");
   assert.ok(bob.folders.isRefused(record.id));
   assert.deepEqual([...alice.errors, ...carol.errors], []);
+});
+
+// The new key for each member, as the owner sent it at the last rotation.
+const lastWrapped = (server) => server.sent.filter((body) => typeof body === "string").map((body) => JSON.parse(body)).findLast((body) => body.wrappedKeys).wrappedKeys;
+
+test("a public key the server swaps gets no new key, and the owner is told to invite that member again", async () => {
+  const { server, alice, bob, record } = await team(lying);
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, record));
+  await alice.sync(); // carol's key is pinned
+  const mallory = await cipher.newIdentity();
+  alice.spaces.lies.set(carol.id, { publicKey: mallory.publicKey });
+  await alice.folders.remove(record, bob.id);
+  assert.deepEqual(Object.keys(lastWrapped(server)), [String(alice.id)]);
+  const members = (await alice.folders.describe(alice.folders.at("team"))).members;
+  assert.deepEqual(members.map((m) => [m.login, m.doubtful]), [["alice", false], ["carol", true]]);
+  alice.set("team/plan.excalidraw", "after bob left");
+  await alice.sync();
+  await carol.sync();
+  assert.equal(carol.drawings()["shared/team/plan.excalidraw"], "v1");
+});
+
+test("a key the owner has not pinned yet counts only with its own proof, not one copied from another member", async () => {
+  const { server, alice, bob, record } = await team(lying);
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, record));
+  const { members } = await server.client("bob", 2).describe(record.id);
+  const ofBob = members.find((m) => m.id === bob.id);
+  alice.spaces.lies.set(carol.id, { publicKey: ofBob.publicKey, proof: ofBob.proof });
+  await alice.sync();
+  assert.deepEqual((await alice.folders.describe(alice.folders.at("team"))).members.map((m) => m.doubtful), [false, false, true]);
+  await alice.folders.remove(record, bob.id);
+  assert.deepEqual(Object.keys(lastWrapped(server)), [String(alice.id)]);
+});
+
+test("a member back with a new key pair is trusted again once removed and invited anew", async () => {
+  const { server, alice, bob, record } = await team();
+  await alice.sync(); // bob's first key is pinned
+  const again = person(server, "bob", bob.id); // another repository: another key pair
+  await again.folders.join(link(alice, record));
+  await alice.sync();
+  const doubtful = async () => (await alice.folders.describe(alice.folders.at("team"))).members.map((m) => m.doubtful);
+  assert.deepEqual(await doubtful(), [false, true]);
+  await alice.folders.remove(alice.folders.at("team"), bob.id);
+  await again.folders.join(link(alice, alice.folders.at("team")));
+  await alice.sync();
+  assert.deepEqual(await doubtful(), [false, false]);
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, alice.folders.at("team")));
+  await alice.sync();
+  await alice.folders.remove(alice.folders.at("team"), carol.id);
+  assert.deepEqual(Object.keys(lastWrapped(server)).sort(), [String(alice.id), String(bob.id)]);
+  alice.set("team/plan.excalidraw", "for the new bob");
+  await alice.sync();
+  await again.sync();
+  assert.ok(Object.values(again.drawings()).includes("for the new bob"));
+  assert.deepEqual([...alice.errors, ...again.errors], []);
 });

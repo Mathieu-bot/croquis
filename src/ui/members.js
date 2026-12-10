@@ -65,6 +65,7 @@ export function createMembers({ folders, onChanged }) {
   function memberRow(record, member, ownerId) {
     const text = element("div", "row-text");
     text.append(element("strong", "", member.login), element("small", "", t(member.id === ownerId ? "members.owner" : "members.member")));
+    if (member.doubtful) text.append(element("small", "error", t("members.keyChanged")));
     const row = element("li");
     row.append(element("span", "avatar", member.login.slice(0, 1).toUpperCase()), text);
     if (record.owner && member.id !== ownerId) {

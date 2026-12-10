@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-q97lL27bRMvG3Gk1ABLzUxDvvePHUDNkWC+Zh3tZe1o='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-mKCVLQwcHJ6P7z+W7tzmbw+Me44SCXU7gwNeftYP8yw='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/src/styles/base.css?v=fb88f2f09f24">
   <link rel="stylesheet" href="/src/styles/login.css?v=141157920329">
   <link rel="stylesheet" href="/src/styles/home.css?v=b78565e43857">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=06bea55eb867">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=047a93b2bc7b">
   <link rel="stylesheet" href="/src/styles/editor.css?v=ca6ef4e8002f">
   <link rel="stylesheet" href="/src/styles/comments.css?v=7cf35bd8b2eb">
   <script type="importmap">
@@ -28,14 +28,14 @@
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
-    "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=a3735002bdf1",
+    "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=d4082e6bc16d",
     "/src/app/comments.js": "/src/app/comments.js?v=dc22469035e5",
     "/src/app/library.js": "/src/app/library.js?v=bebaed0e2ce1",
     "/src/app/mirror.js": "/src/app/mirror.js?v=f66f178d2a78",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=7632aad23c8a",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
-    "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=3ea82c3ab831",
+    "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=8f35cad31ffc",
     "/src/app/sharing.js": "/src/app/sharing.js?v=0f8cf668d070",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
     "/src/app/space-records.js": "/src/app/space-records.js?v=b5c16897edff",
@@ -53,7 +53,7 @@
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
     "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
-    "/src/ports/spaces.js": "/src/ports/spaces.js?v=a8bef874e78c",
+    "/src/ports/spaces.js": "/src/ports/spaces.js?v=5482d623069d",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=440f16dbb391",
     "/src/ui/comments.js": "/src/ui/comments.js?v=c1d5cc4bf3b7",
@@ -64,9 +64,9 @@
     "/src/ui/home.js": "/src/ui/home.js?v=fddf2a5f0547",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=859f44ba80ef",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=7e46950a14de",
-    "/src/ui/members.js": "/src/ui/members.js?v=20c681d6e971",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=56839e782696",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=4719993b0e89",
+    "/src/ui/members.js": "/src/ui/members.js?v=8f928280d2b9",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
     "/src/ui/share.js": "/src/ui/share.js?v=bfa6e4d98149",
     "/src/ui/shell.js": "/src/ui/shell.js?v=9746c491050f",
@@ -87,14 +87,14 @@
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
-  <link rel="modulepreload" href="/src/adapters/server-client.js?v=a3735002bdf1">
+  <link rel="modulepreload" href="/src/adapters/server-client.js?v=d4082e6bc16d">
   <link rel="modulepreload" href="/src/app/comments.js?v=dc22469035e5">
   <link rel="modulepreload" href="/src/app/library.js?v=bebaed0e2ce1">
   <link rel="modulepreload" href="/src/app/mirror.js?v=f66f178d2a78">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/offline-storage.js?v=7632aad23c8a">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
-  <link rel="modulepreload" href="/src/app/shared-folders.js?v=3ea82c3ab831">
+  <link rel="modulepreload" href="/src/app/shared-folders.js?v=8f35cad31ffc">
   <link rel="modulepreload" href="/src/app/sharing.js?v=0f8cf668d070">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
   <link rel="modulepreload" href="/src/app/space-records.js?v=b5c16897edff">
@@ -112,7 +112,7 @@
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
   <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
-  <link rel="modulepreload" href="/src/ports/spaces.js?v=a8bef874e78c">
+  <link rel="modulepreload" href="/src/ports/spaces.js?v=5482d623069d">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=440f16dbb391">
   <link rel="modulepreload" href="/src/ui/comments.js?v=c1d5cc4bf3b7">
@@ -123,9 +123,9 @@
   <link rel="modulepreload" href="/src/ui/home.js?v=fddf2a5f0547">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=859f44ba80ef">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=7e46950a14de">
-  <link rel="modulepreload" href="/src/ui/members.js?v=20c681d6e971">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=56839e782696">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=4719993b0e89">
+  <link rel="modulepreload" href="/src/ui/members.js?v=8f928280d2b9">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
   <link rel="modulepreload" href="/src/ui/share.js?v=bfa6e4d98149">
   <link rel="modulepreload" href="/src/ui/shell.js?v=9746c491050f">

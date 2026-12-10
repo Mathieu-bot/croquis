@@ -18,6 +18,8 @@ export const LIMITS = {
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SECRET = /^[A-Za-z0-9_-]{20,128}$/;
+const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,200}$/;
+const PROOF = /^[A-Za-z0-9_-]{43}$/; // an HMAC-SHA-256, made and checked in the browser
 
 const randomId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const hash = async (text) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))));
@@ -55,18 +57,15 @@ async function limit(db, request, user, now) {
 async function createSpace({ db, request, user, now }) {
   if (!user) refuse(401, "sign_in_required");
   const body = await readJson(request);
-  const { kind, mode, comments, writeToken, inviteToken, publicKey } = body ?? {};
+  const { kind, mode, comments, writeToken, inviteToken } = body ?? {};
   if (!["share", "folder"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
   for (const secret of [writeToken, inviteToken]) if (secret !== undefined && !SECRET.test(secret)) refuse(400, "bad_request");
-  if (kind === "folder" && (typeof publicKey !== "string" || publicKey.length > 200)) refuse(400, "bad_request");
   await limit(db, request, user, now);
   const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?", user.id);
   if (n >= LIMITS.spaces) refuse(413, "too_many_spaces");
   const id = randomId();
   await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, invite_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, inviteToken ? await hash(inviteToken) : null, now);
-  // The owner of a folder is its first member, so that a key rotation reaches them like the others.
-  if (kind === "folder") await run(db, "INSERT INTO members (space_id, user_id, login, public_key, epoch) VALUES (?, ?, ?, ?, 1)", id, user.id, user.login, publicKey);
   return reply(201, { id });
 }
 
@@ -77,7 +76,7 @@ async function describeSpace({ db, space, rights }) {
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
   if (space.kind === "folder") {
-    body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey FROM members WHERE space_id = ?", space.id);
+    body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey, proof FROM members WHERE space_id = ?", space.id);
     if (rights.member) body.wrappedKey = rights.member.wrapped_key;
   }
   return reply(200, body);
@@ -225,9 +224,10 @@ async function join({ db, request, space, user, now }) {
   const body = await readJson(request);
   const invite = request.headers.get("X-Invite");
   if (!space.invite_hash || !invite || (await hash(invite)) !== space.invite_hash) refuse(403, "invitation_refused");
-  if (typeof body?.publicKey !== "string" || body.publicKey.length > 200) refuse(400, "bad_request");
-  await run(db, "INSERT INTO members (space_id, user_id, login, public_key, epoch) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET login = excluded.login, public_key = excluded.public_key",
-    space.id, user.id, user.login, body.publicKey, space.epoch);
+  if (!PUBLIC_KEY.test(body?.publicKey ?? "") || !PROOF.test(body?.proof ?? "")) refuse(400, "bad_request");
+  // Kept as sent: only the owner's browser can check the proof.
+  await run(db, "INSERT INTO members (space_id, user_id, login, public_key, proof, epoch) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET login = excluded.login, public_key = excluded.public_key, proof = excluded.proof",
+    space.id, user.id, user.login, body.publicKey, body.proof, space.epoch);
   return reply(204);
 }
 

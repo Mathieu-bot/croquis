@@ -9,6 +9,7 @@ const ORIGIN = "https://skizz.pages.dev";
 const SECRET = "ticket-secret";
 const WRITE = "w".repeat(43);
 const INVITE = "i".repeat(43);
+const PROOF = "p".repeat(43);
 
 async function server() {
   const env = { DB: createD1(), TICKET_SECRET: SECRET };
@@ -106,12 +107,14 @@ test("comments follow the link's policy", async () => {
 
 test("a folder is for its members: invited in, removed out", async () => {
   const { call, create } = await server();
-  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE, publicKey: "pa" });
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  const join = (as, body, invite = INVITE) => call("POST", `/${id}/members`, { as, headers: { "X-Invite": invite }, body });
+  assert.equal((await join("alice", { publicKey: "pa", proof: PROOF })).status, 204);
   await put(call, id, "d1", Uint8Array.of(1), "*", { as: "alice" });
   assert.equal((await call("GET", `/${id}`, { as: "bob" })).status, 403);
   assert.equal((await call("GET", `/${id}/docs/d1`)).status, 403);
-  assert.equal((await call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": "x".repeat(43) }, body: { publicKey: "pb" } })).status, 403);
-  assert.equal((await call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": INVITE }, body: { publicKey: "pb" } })).status, 204);
+  assert.equal((await join("bob", { publicKey: "pb", proof: PROOF }, "x".repeat(43))).status, 403);
+  assert.equal((await join("bob", { publicKey: "pb", proof: PROOF })).status, 204);
   assert.equal((await put(call, id, "d1", Uint8Array.of(2), "1", { as: "bob" })).status, 200);
   assert.equal((await call("DELETE", `/${id}/members/2`, { as: "alice" })).status, 204);
   assert.equal((await call("GET", `/${id}/docs/d1`, { as: "bob" })).status, 403);
@@ -120,6 +123,18 @@ test("a folder is for its members: invited in, removed out", async () => {
   assert.equal((await call("PATCH", `/${id}`, { as: "alice", body: { epoch: 2, wrappedKeys: { 1: "wrapped" } } })).status, 204);
   const meta = (await call("GET", `/${id}`, { as: "alice" })).data;
   assert.deepEqual([meta.epoch, meta.wrappedKey, meta.members.length], [2, "wrapped", 1]);
+});
+
+test("a member's public key and its proof are stored as sent, if they look like one", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  const join = (body) => call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": INVITE }, body });
+  for (const body of [{ publicKey: "pb" }, { publicKey: "pb", proof: "p".repeat(42) }, { publicKey: "pb", proof: `${"p".repeat(42)}=` },
+    { publicKey: "p b", proof: PROOF }, { publicKey: "p".repeat(201), proof: PROOF }]) {
+    assert.equal((await join(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await join({ publicKey: "pb", proof: PROOF })).status, 204);
+  assert.deepEqual((await call("GET", `/${id}`, { as: "alice" })).data.members, [{ id: 2, login: "bob", publicKey: "pb", proof: PROOF }]);
 });
 
 test("a deleted document stays marked, and its id is never used again", async () => {
