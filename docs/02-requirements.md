@@ -23,8 +23,8 @@ The answers give the check:
 - The welcome screen shows **Continue with Google** and **Continue with GitHub** (D4).
 - On first sign-in, the user's storage is prepared with nothing typed and no token pasted (D5, D6):
   - on Drive, Croquis creates its folder by itself;
-  - on GitHub, the user confirms two pre-filled GitHub screens (create the private repository, install Croquis on it).
-- Access is limited to that storage (Drive `drive.file`; GitHub App installed on one repository).
+  - on GitHub, the user authorizes Skizz, and installs it the first time; Skizz then finds or creates the private repository itself (D6).
+- Access is limited to that storage (Drive `drive.file`; GitHub App installed on the repositories the user chooses).
 - Sessions renew by themselves (D5, D6). If renewal fails, Croquis asks to sign in again **without closing the drawing**, then saves the pending edit.
 - Signing out never discards an unsaved edit: Croquis saves first, or refuses with a message.
 - **Checks:** Component (Google sign-in library, GitHub App, A-GD-1, A-GH-4), Formal (F1 for the expiry case), Review (checklist 1).
@@ -110,12 +110,12 @@ The answers give the check:
 - Nothing leaves the device for the AI provider except after an explicit action, and only the current selection or prompt (D14, A-AI-1).
 - **Checks:** Static (only the AI module talks to the AI endpoint), Tests, Review (checklist 18).
 
-## R13 — Works on every device, in two languages (done except languages, which come with M1)
+## R13 — Works on every device, in two languages (done except the tablet check)
 - Usable from 360 px wide. Pen and touch work on tablets.
-- French and English, following the browser (D16); no string left in the other language.
+- Skizz's screens in French and English, following the browser, with no string left in the other language. The editor in every language it offers. The account menu changes the language at once (D16).
 - Light and dark themes, identical on home and in the editor. The theme is remembered per device.
 - Every action is reachable with the keyboard, with a visible focus. Text contrast is at least 4.5:1.
-- **Checks:** Static (both dictionaries have the same keys), Review (checklist 2, 7, 8, 11).
+- **Checks:** Static (both dictionaries have the same keys, every key is used, no French text outside them), Review (checklist 2, 7, 8, 11).
 
 ## R14 — Light and free (all milestones)
 - **Light:** no build step, and the app installs nothing.
