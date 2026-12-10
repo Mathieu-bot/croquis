@@ -3,6 +3,7 @@
 import { ConflictError } from "../ports/storage.js";
 import { UserError } from "../domain/errors.js";
 import { isDrawing } from "../domain/paths.js";
+import { LIBRARY_PATH } from "./library.js";
 import { recoverDrafts } from "./recover-drafts.js";
 
 const LOCAL = "local:"; // the version id of a write not sent yet
@@ -72,6 +73,24 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
     for (const key of await store.keys("blob/")) if (!used.has(key.slice("blob/".length))) await store.delete(key);
   }
 
+  let keeping = false;
+
+  // Copies, one at a time, every listed drawing this device does not hold yet, so any of them opens offline.
+  async function keepAll(entries) {
+    if (keeping) return; // the next listing catches up
+    keeping = true;
+    try {
+      const held = new Set(await store.keys("blob/"));
+      for (const { type, path, sha } of entries) {
+        if (type === "blob" && (isDrawing(path) || path === LIBRARY_PATH) && !held.has(`blob/${sha}`)) await read(sha);
+      }
+    } catch (err) {
+      log(err); // offline, or refused: asked again with the next listing
+    } finally {
+      keeping = false;
+    }
+  }
+
   async function list() {
     try {
       await sync().catch((err) => {
@@ -133,6 +152,7 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
     read,
     write,
     sync,
+    keepAll,
     /** How many drawings wait to be sent. */
     waiting: async () => (await store.keys("pending/")).length,
   };
