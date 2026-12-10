@@ -60,7 +60,10 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
     }
     if (quiet) screen.showOpeningDrawings();
     if (found.choices) {
-      return screen.showChoices(found.choices, (repo) => connect(repo).catch(screen.showFailure));
+      return screen.showChoices(found.choices, (repo) => {
+        screen.showStep("open");
+        connect(repo).catch(screen.showFailure);
+      });
     }
     if (!quiet) screen.showStep("open");
     await connect(found.repo);

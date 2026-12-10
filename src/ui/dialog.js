@@ -1,5 +1,5 @@
 // The shared dialog, and the prompts built on it: new drawing, new folder, rename or move, delete.
-import { $ } from "./dom.js";
+import { $, runBusy } from "./dom.js";
 import { AuthError } from "../ports/storage.js";
 import { isInside, joinPath, folderOf, baseName, drawingName, drawingPath, validName } from "../domain/paths.js";
 import { describeError, showErrorOrLogin } from "./shell.js";
@@ -24,24 +24,25 @@ export function createDialog({ workspace, engine, onChanged }) {
       $("dialogError").textContent = "Nom invalide : il ne doit pas être vide, ni contenir « / », « \\ » ou « .. », ni commencer par un point.";
       return;
     }
-    const action = dialogAction; // the dialog may be reopened for another item while this waits in the queue
-    $("dialogConfirm").disabled = $("dialogCancel").disabled = true;
-    try {
-      const afterClose = await engine.exclusive(() => action({ name, folder: $("folderSelect").value }));
-      $("dialog").close();
-      onChanged();
-      afterClose?.();
-    } catch (err) {
-      if (err instanceof AuthError) {
+    const { action, busy } = dialogAction; // the dialog may be reopened for another item while this waits in the queue
+    $("dialogCancel").disabled = true;
+    await runBusy($("dialogConfirm"), busy, async () => {
+      try {
+        const afterClose = await engine.exclusive(() => action({ name, folder: $("folderSelect").value }));
         $("dialog").close();
-        showErrorOrLogin(err);
-      } else {
-        console.error(err);
-        $("dialogError").textContent = describeError(err);
+        onChanged();
+        afterClose?.();
+      } catch (err) {
+        if (err instanceof AuthError) {
+          $("dialog").close();
+          showErrorOrLogin(err);
+        } else {
+          console.error(err);
+          $("dialogError").textContent = describeError(err);
+        }
       }
-    } finally {
-      $("dialogConfirm").disabled = $("dialogCancel").disabled = false;
-    }
+    });
+    $("dialogCancel").disabled = false;
   });
 
   $("dialogCancel").addEventListener("click", () => $("dialog").close());
@@ -49,8 +50,9 @@ export function createDialog({ workspace, engine, onChanged }) {
   $("dialog").addEventListener("cancel", (e) => $("dialogConfirm").disabled && e.preventDefault());
 
   // Shows the shared dialog. `name` / `folder` left undefined hide their field; `action` gets { name, folder },
-  // runs inside the storage queue, and may return a function to run once the dialog is closed.
-  function openDialog({ title, text = "", name, folder, folderLabel = "Dossier", excludeFolder, confirm, danger = false, action }) {
+  // runs inside the storage queue, and may return a function to run once the dialog is closed. `busy`
+  // replaces the confirm label while it runs.
+  function openDialog({ title, text = "", name, folder, folderLabel = "Dossier", excludeFolder, confirm, busy, danger = false, action }) {
     $("dialogTitle").textContent = title;
     $("dialogText").textContent = text;
     $("dialogText").hidden = !text;
@@ -62,7 +64,7 @@ export function createDialog({ workspace, engine, onChanged }) {
     $("dialogError").textContent = "";
     $("dialogConfirm").textContent = confirm;
     $("dialogConfirm").classList.toggle("danger", danger);
-    dialogAction = action;
+    dialogAction = { action, busy };
     $("dialog").showModal();
     if (name !== undefined) $("nameInput").select();
   }
@@ -81,7 +83,7 @@ export function createDialog({ workspace, engine, onChanged }) {
 
   function askNewDrawing() {
     openDialog({
-      title: "Nouveau dessin", name: "", folder: workspace.selectedFolder, confirm: "Créer",
+      title: "Nouveau dessin", name: "", folder: workspace.selectedFolder, confirm: "Créer", busy: "Création…",
       action: async ({ name, folder }) => {
         const path = drawingPath(folder, name);
         await workspace.createDrawing(path);
@@ -92,7 +94,7 @@ export function createDialog({ workspace, engine, onChanged }) {
 
   function askNewFolder() {
     openDialog({
-      title: "Nouveau dossier", name: "", folder: workspace.selectedFolder, folderLabel: "Dans", confirm: "Créer",
+      title: "Nouveau dossier", name: "", folder: workspace.selectedFolder, folderLabel: "Dans", confirm: "Créer", busy: "Création…",
       action: ({ name, folder }) => workspace.createFolder(joinPath(folder, name)),
     });
   }
@@ -106,6 +108,7 @@ export function createDialog({ workspace, engine, onChanged }) {
       folderLabel: "Dans",
       excludeFolder: isFolder ? path : undefined,
       confirm: "Enregistrer",
+      busy: "Enregistrement…",
       action: ({ name, folder }) => workspace.moveItem(path, isFolder ? joinPath(folder, name) : drawingPath(folder, name)),
     });
   }
@@ -116,9 +119,10 @@ export function createDialog({ workspace, engine, onChanged }) {
     openDialog({
       title: `Supprimer « ${isFolder ? baseName(path) : drawingName(path)} » ?`,
       text: isFolder
-        ? `Le dossier et ses ${countLabel(inside)} disparaissent de Croquis. Ils restent récupérables dans l'historique du dépôt GitHub.`
-        : "Le dessin disparaît de Croquis. Il reste récupérable dans l'historique du dépôt GitHub.",
+        ? `Le dossier et ses ${countLabel(inside)} disparaissent de Skizz. Ils restent récupérables dans l'historique du dépôt GitHub.`
+        : "Le dessin disparaît de Skizz. Il reste récupérable dans l'historique du dépôt GitHub.",
       confirm: "Supprimer",
+      busy: "Suppression…",
       danger: true,
       action: () => workspace.deleteItem(path),
     });

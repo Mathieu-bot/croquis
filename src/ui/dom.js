@@ -12,3 +12,22 @@ export function svgIcon(d, attributes) {
   svg.append(path);
   return svg;
 }
+
+/**
+ * Shows `button` at work while `task` runs: a spinner, `busyLabel` in place of its label, and no
+ * second run on a second click. Restores the button afterwards, whatever the outcome.
+ */
+export async function runBusy(button, busyLabel, task) {
+  if (button.getAttribute("aria-busy") === "true") return;
+  const label = [...button.childNodes];
+  button.setAttribute("aria-busy", "true");
+  button.disabled = true;
+  if (busyLabel) button.textContent = busyLabel;
+  try {
+    return await task();
+  } finally {
+    button.removeAttribute("aria-busy");
+    button.disabled = false;
+    button.replaceChildren(...label);
+  }
+}

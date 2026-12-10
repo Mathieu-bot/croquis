@@ -1,5 +1,5 @@
 // The page frame: the theme, the save state, error messages, the account card and sign-out.
-import { $ } from "./dom.js";
+import { $, runBusy } from "./dom.js";
 import { AuthError } from "../ports/storage.js";
 import { showLogin } from "./sign-in-screen.js";
 
@@ -49,13 +49,13 @@ export function showAccount(owner) {
  * @param {() => void} deps.signOut   forgets the session
  */
 export function setupShell({ signOut, engine }) {
-  $("logout").addEventListener("click", async () => {
+  $("logout").addEventListener("click", () => runBusy($("logout"), "Enregistrement…", async () => {
     await engine.flush();
     if (engine.current?.dirty) return showSync("error", "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.");
     signOut();
     location.hash = "";
     location.reload();
-  });
+  }));
 
   $("toggleTheme").addEventListener("click", () => {
     saveAndApplyTheme(theme === "dark" ? "light" : "dark");

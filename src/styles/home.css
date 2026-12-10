@@ -46,6 +46,10 @@
 .thumb { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 4px; display: grid; place-items: center; padding: 12px 16px; border-radius: 14px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; overflow: hidden; }
 .thumb svg { width: 100%; height: 100%; pointer-events: none; } /* links inside a drawing must not hijack the card click */
 :root[data-theme="dark"] .thumb svg { filter: invert(93%) hue-rotate(180deg); }
+/* A preview on its way: the dotted paper, breathing. */
+.thumb:empty { background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 22px 22px; animation: thumb-wait 1.6s ease-in-out infinite; }
+@keyframes thumb-wait { 50% { background-color: var(--ground); } }
+@media (prefers-reduced-motion: reduce) { .thumb:empty { animation: none; } }
 .card:hover .thumb, .card .open:focus-visible .thumb { box-shadow: var(--ring); }
 .card-name { padding: 0 4px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-meta { padding: 0 4px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
