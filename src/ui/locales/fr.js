@@ -97,6 +97,7 @@ export default {
   "comments.anonymous": "Anonyme",
   "comments.pin": "Commentaire de {name}",
   "comments.signIn": "Connecte-toi à Skizz pour commenter.",
+  "error.alreadyShared": "Ce dossier, ou un dossier qu’il contient, est déjà partagé.",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 
