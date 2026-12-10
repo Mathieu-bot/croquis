@@ -6,14 +6,15 @@ Before M0 the save protocol, the part that must never lose data, was mixed with 
 
 ```
 src/
-  domain/     pure rules: paths, listing, order, search, slide order. No I/O, no DOM, time passed in
+  domain/     pure rules: paths, listing, order, search, slide order, errors the user reads. No I/O, no DOM, time passed in
   app/        use cases: sync engine (queue, autosave, conflicts, drafts), workspace, navigation,
               sharing, shared folders. Talk to ports, never to the DOM or fetch
   ports/      contracts the app needs: Storage, Drafts, Server, Clock, Editor
   adapters/   github-storage, drive-storage, indexeddb-drafts, server-client, crypto, editor, previews
-  ui/         views, dialogs, menus, i18n dictionaries; call use cases, render their state
+  ui/         views, dialogs, menus, i18n.js and one dictionary per language (locales/); call use cases, render their state
   main.js     composition root: picks the storage adapter after sign-in, wires everything
-server/       Cloudflare Workers: GitHub code exchange, shares, comments, shared folders, rooms
+functions/    Cloudflare Pages Functions: GitHub code exchange
+server/       Cloudflare Workers, from M4: shares, comments, shared folders, rooms
 index.html    stays at the root; loads src/main.js as an ES module and src/styles/*.css (no build)
 ```
 
@@ -53,5 +54,5 @@ Each review answers six questions, for our code and for generated code alike:
 Other rules:
 - No build step. At run time, only the editor component and Google's sign-in library are loaded, at pinned versions.
 - Pinned versions are the **latest stable releases**, checked at the start of each milestone. On 2026-12-10 the editor is at 0.18.1, its latest stable release. Daily `next` builds are not releases. React is at 19.3.1, its latest stable release (the editor supports React 17 to 19). Development tools (property-testing library, model checker) never ship.
-- User text goes through `textContent` and `t()` (R13). Never `innerHTML` with data.
+- User text goes through `textContent` and `t()` (R13). Never `innerHTML` with data. An error the user reads is a `UserError` carrying a dictionary key, translated when shown.
 - A shortcut with a known limit says so in a comment: `shortcut: <limit>, <when to upgrade>`.
