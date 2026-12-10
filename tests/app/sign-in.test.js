@@ -95,7 +95,7 @@ test("several repositories: the user picks one, and it opens once", async () => 
   assert.equal(w.seen.at(-1), "choices a,b");
   w.pick(me("b"));
   await settle();
-  assert.deepEqual(w.seen.slice(-2), ["repo me/b", "drawings"]);
+  assert.deepEqual(w.seen.slice(-3), ["step open", "repo me/b", "drawings"], "the pick shows at once that the drawings open");
   assert.equal(w.store.get(REPO_STORE), "me/b");
 });
 

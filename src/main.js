@@ -102,6 +102,7 @@ const workspace = createWorkspace({
 const previews = createPreviewCache();
 
 function showHome() {
+  $("backHome").removeAttribute("aria-busy");
   resetTitle();
   showView("home");
   home.render();
@@ -114,11 +115,11 @@ const navigation = createNavigation({
   editor,
   screen: {
     showHome,
-    showOpening(path) {
-      $("editorView").dataset.opening = "";
-      showView("editorView");
-      showDrawingTitle(path);
+    showPending: showOpening,
+    showLeaving() {
+      $("backHome").setAttribute("aria-busy", "true"); // the drawing saves before home shows
     },
+    showOpening,
     showOpenedDrawing(path) {
       showEditorReady();
       showDrawingTitle(path);
@@ -128,8 +129,15 @@ const navigation = createNavigation({
   },
 });
 
+function showOpening(path) {
+  $("editorView").dataset.opening = "";
+  showView("editorView");
+  showDrawingTitle(path);
+}
+
 function showEditorReady() {
   delete $("editorView").dataset.opening;
+  $("backHome").removeAttribute("aria-busy");
   showView("editorView");
 }
 

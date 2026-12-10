@@ -30,7 +30,6 @@
 .steps li[data-state="active"]::before { border-color: var(--accent); border-right-color: transparent; animation: spin .8s linear infinite; }
 .steps li[data-state="done"] { color: var(--ink); }
 .steps li[data-state="done"]::before { border: 0; background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 13px no-repeat; }
-@keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .scribble, .steps li::before { animation: none !important; } }
 .repo-choices ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .repo-choices button { width: 100%; text-align: left; }

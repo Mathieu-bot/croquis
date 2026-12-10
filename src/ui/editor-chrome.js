@@ -15,13 +15,13 @@ export function setupEditorChrome({ engine, askRename }) {
 export function showDrawingTitle(path) {
   const name = drawingName(path);
   const folder = folderOf(path);
-  document.title = `${name} — Croquis`;
+  document.title = `${name} — Skizz`;
   $("drawingName").textContent = name;
   $("drawingName").title = `${folder ? `${folder} / ` : ""}${name} — cliquer pour renommer ou déplacer`;
 }
 
 export function resetTitle() {
-  document.title = "Croquis";
+  document.title = "Skizz";
 }
 
 export function showSaveTime(date) {
