@@ -2,6 +2,7 @@
 // document is sealed as { path, content }: the server never sees a name. A version id is "docId:version".
 // No history, folders or multi-file changes here.
 import { ConflictError } from "../ports/storage.js";
+import { UserError } from "../domain/errors.js";
 import { isSafeDrawingPath } from "../domain/paths.js";
 
 const FIRST_DOC = "main"; // the drawing a share link opens
@@ -14,6 +15,7 @@ const FIRST_DOC = "main"; // the drawing a share link opens
  */
 export function createSpaceStorage({ spaces, cipher, space, newId = () => crypto.randomUUID() }) {
   const docs = new Map(); // docId -> { version, path, content }
+  let everUsed = false; // whether the space ever held a document: ids are not used twice
 
   const context = (docId) => `${space.id}/${docId}`;
   const sha = (docId, version) => `${docId}:${version}`;
@@ -25,12 +27,20 @@ export function createSpaceStorage({ spaces, cipher, space, newId = () => crypto
   async function fetchDoc(docId) {
     const answer = await spaces.readDoc(space.id, docId, docs.get(docId)?.version);
     if (!answer) return;
-    const { path, content } = JSON.parse(new TextDecoder().decode(await cipher.open(space.key, context(docId), answer.bytes)));
-    docs.set(docId, { version: answer.version, path, content });
+    try {
+      const { path, content } = JSON.parse(new TextDecoder().decode(await cipher.open(space.key, context(docId), answer.bytes)));
+      if (typeof content !== "string") throw new SyntaxError("Not a drawing.");
+      docs.set(docId, { version: answer.version, path, content });
+    } catch (err) {
+      // Anyone allowed to write could put anything here: one bad document does not hide the others.
+      if (!(err instanceof SyntaxError || (err instanceof UserError && err.key === "error.cannotDecrypt"))) throw err;
+      docs.delete(docId);
+    }
   }
 
   async function list() {
     const meta = await spaces.describe(space.id);
+    everUsed = meta.docs.length > 0;
     const live = meta.docs.filter((d) => !d.deleted);
     for (const { docId, version } of live) if (docs.get(docId)?.version !== version) await fetchDoc(docId);
     for (const docId of docs.keys()) if (!live.some((d) => d.docId === docId)) docs.delete(docId);
@@ -51,10 +61,11 @@ export function createSpaceStorage({ spaces, cipher, space, newId = () => crypto
 
   async function write(path, content, expected) {
     if (expected === undefined && [...docs.values()].some((d) => d.path === path)) throw new ConflictError("That name is taken.");
-    const { docId, version } = expected === undefined ? { docId: docs.size ? newId() : FIRST_DOC, version: null } : parse(expected);
+    const { docId, version } = expected === undefined ? { docId: everUsed || docs.size ? newId() : FIRST_DOC, version: null } : parse(expected);
     const sealed = await cipher.seal(space.key, context(docId), new TextEncoder().encode(JSON.stringify({ path, content })));
     const next = await spaces.writeDoc(space.id, docId, sealed, version, space);
     docs.set(docId, { version: next, path, content });
+    everUsed = true;
     return sha(docId, next);
   }
 
