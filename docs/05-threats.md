@@ -36,9 +36,9 @@ Each threat points to what covers it, or is declared **not covered**.
 
 ## Known limits (said plainly)
 
-1. **Shared `github.io` origin, until M1.**
+1. **Shared `github.io` origin, while that address is in use.**
    - Every Pages site of one GitHub account shares the same origin. Any other site of that account could read Croquis's sign-in tokens.
-   - Fixed by D18: Croquis moves to its own `pages.dev` origin.
+   - Fixed by D18 on the `pages.dev` address. The `github.io` address keeps this limit until the user retires it.
 2. **CDN supply chain.**
    - The editor loads from esm.sh at pinned versions. Dynamic ES module imports cannot carry integrity hashes, and esm.sh builds on demand (A-CDN-1).
    - Mitigation to evaluate: serve a fixed copy of the bundle from our own origin.
