@@ -7,29 +7,16 @@ import { systemClock } from "../../src/ports/clock.js";
 import { loadEditorLibraries, createEditor } from "../../src/adapters/editor.js";
 import { createSyncEngine } from "../../src/app/sync-engine.js";
 import { createWorkspace } from "../../src/app/workspace.js";
-import { showSync, saveAndApplyTheme, currentTheme, showAccount, showLanguages } from "../../src/ui/shell.js";
+import { showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../src/ui/shell.js";
 import { showView } from "../../src/ui/screens.js";
 import { createDialog } from "../../src/ui/dialog.js";
 import { createHome } from "../../src/ui/home.js";
 import { createHistory } from "../../src/ui/history.js";
 import { createTrash } from "../../src/ui/trash.js";
-import { setupDialogs } from "../../src/ui/dom.js";
-import { translatePage, OWN_LANGUAGES } from "../../src/ui/i18n.js";
+import { loadAppMarkup } from "./harness.js";
 
 const DRAWINGS = 200;
 const ELEMENTS_PER_DRAWING = 40;
-
-// The real page's markup and styles, so the grid is laid out exactly as in the app (its script is not run).
-async function loadAppMarkup() {
-  const index = new URL("../../index.html", import.meta.url);
-  const page = new DOMParser().parseFromString(await (await fetch(index)).text(), "text/html");
-  for (const node of page.head.querySelectorAll("style, link[rel=stylesheet]")) document.head.append(node);
-  for (const img of page.body.querySelectorAll("img[src]")) img.src = new URL(img.getAttribute("src"), index); // relative to index.html
-  document.body.replaceWith(document.adoptNode(page.body));
-  translatePage();
-  setupDialogs();
-  showLanguages(OWN_LANGUAGES);
-}
 
 // A drawing of boxes and labels, in the file format the editor reads (it fills in missing fields).
 function generatedDrawing(n) {
