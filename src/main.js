@@ -111,12 +111,18 @@ const failSignIn = (err) => {
   console.error(err);
   showLogin(SIGN_IN_FAILED(err));
 };
-const reopenGitHub = (options) => ({ label: "Rouvrir la fenêtre GitHub", run: () => signIn(options).catch(failSignIn) });
+const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
+const INSTALL_HINT = "Dans la fenêtre GitHub, choisis « All repositories » pour que Skizz crée lui-même ton dépôt de dessins, ou seulement ton dépôt de dessins s'il existe déjà, puis valide.";
 
-// The whole sign-in, from the click: GitHub's screens in one window, then the drawings repository.
-async function signIn(options = {}) {
-  showSignInStep("github", "Continue dans la fenêtre GitHub qui vient de s'ouvrir.", reopenGitHub(options));
-  await session.signIn(options);
+// The whole sign-in, from the click. A browser that never opened drawings starts with GitHub's
+// "Install & Authorize" screen, which does both in one; a returning one only authorizes, which
+// GitHub usually passes through without a screen.
+async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
+  showSignInStep("github", install ? INSTALL_HINT : "Continue dans la fenêtre GitHub qui vient de s'ouvrir.", [
+    restart("Rouvrir la fenêtre GitHub", { install }),
+    ...(install ? [restart("Skizz est déjà installé ?", { install: false })] : []),
+  ]);
+  await session.signIn({ install });
   await openDrawingsRepo();
 }
 
@@ -129,11 +135,7 @@ async function openDrawingsRepo({ quiet = false } = {}) {
   let found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
   if (found.needsInstall) {
     if (quiet) return showLogin();
-    showSignInStep(
-      "github",
-      "Dernière autorisation : installe Skizz dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt de dessins s'il existe déjà.",
-      reopenGitHub({ install: true }),
-    );
+    showSignInStep("github", INSTALL_HINT, [restart("Rouvrir la fenêtre GitHub", { install: true })]);
     await session.continueWithInstall();
     showSignInStep("repo");
     found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));

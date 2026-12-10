@@ -39,7 +39,7 @@ function world({ page = "https://skizz.pages.dev/" } = {}) {
     env, store, exchanges, opened, closed, leavePage,
     setAnswer: (fn) => (answer = fn),
     advance: (ms) => (clock += ms),
-    goToCallback: (code, state) => (url = new URL(`https://skizz.pages.dev/?code=${code}&state=${state}#cours%2Fplan.excalidraw`)),
+    goToCallback: (code, state) => (url = new URL(`https://skizz.pages.dev/?code=${code}${state ? `&state=${state}` : ""}#cours%2Fplan.excalidraw`)),
     get url() { return url; },
   };
 }
@@ -100,7 +100,7 @@ test("with no page waiting (popup blocked), the callback page signs in by itself
   const session = createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage }));
   session.signIn();
   assert.match(w.opened[0], /^page:https:\/\/github\.com\/login/);
-  const state = w.store.getItem("skizz-signin-state");
+  const state = JSON.parse(w.store.getItem("skizz-signin-state")).state;
   w.goToCallback("c0de", state);
   assert.equal(await createGitHubSession(w.env()).receiveCallback(), "signed-in");
   assert.equal(await createGitHubSession(w.env()).accessToken(), "a1");
@@ -114,11 +114,34 @@ test("a callback whose state this browser did not create is refused, and nothing
   assert.equal(w.url.search, "");
 });
 
+test("a return without state (GitHub drops it after an install) is accepted only during an install started here", async () => {
+  const refused = async (setup) => {
+    const w = world();
+    setup(w);
+    w.goToCallback("c", null);
+    await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /ne vient pas de cette page/);
+    assert.equal(w.exchanges.length, 0);
+  };
+  await refused(() => {}); // nothing started
+  await refused((w) => createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn()); // an authorization, which keeps its state
+  await refused((w) => {
+    createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn({ install: true });
+    w.advance(11 * 60 * 1000); // too old
+  });
+
+  const w = world();
+  createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn({ install: true });
+  w.goToCallback("c", null);
+  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "signed-in");
+  w.goToCallback("c", null);
+  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /ne vient pas/, "accepted once only");
+});
+
 test("a token close to expiry is renewed once, even when asked for twice at the same time", async () => {
   const w = world();
   const session = createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage }));
   session.signIn();
-  w.goToCallback("c", w.store.getItem("skizz-signin-state"));
+  w.goToCallback("c", JSON.parse(w.store.getItem("skizz-signin-state")).state);
   await session.receiveCallback();
   w.advance(8 * 3600 * 1000 - 60_000);
   const [a, b] = await Promise.all([session.accessToken(), session.accessToken()]);
@@ -131,7 +154,7 @@ test("a refused renewal ends the session with AuthError, a network failure keeps
   const w = world();
   const session = createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage }));
   session.signIn();
-  w.goToCallback("c", w.store.getItem("skizz-signin-state"));
+  w.goToCallback("c", JSON.parse(w.store.getItem("skizz-signin-state")).state);
   await session.receiveCallback();
   w.setAnswer(() => { throw new TypeError("offline"); });
   await assert.rejects(session.renew(), /Pas de connexion au serveur/);

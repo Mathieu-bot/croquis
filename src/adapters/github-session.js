@@ -9,7 +9,8 @@ const SESSION_STORE = "skizz-github-session";
 const STATE_STORE = "skizz-signin-state";
 const CHANNEL = "skizz-signin";
 const RENEW_BEFORE = 5 * 60 * 1000; // renew a token that expires within 5 minutes
-const HANDOFF_WAIT = 1500; // how long a callback page waits for the page that asked for the sign-in
+const HANDOFF_WAIT = 1500;
+const SIGN_IN_LIFETIME = 10 * 60 * 1000; // GitHub's codes expire after 10 minutes too // how long a callback page waits for the page that asked for the sign-in
 
 /**
  * @param {object} [env]   browser services, replaced in tests
@@ -60,10 +61,22 @@ export function createGitHubSession({
     return `${url.origin}${url.pathname}`;
   };
 
-  function newState() {
+  // Remembers the sign-in this browser is starting, so only its own return from GitHub is accepted.
+  function newState({ install }) {
     const state = [...random()].map((b) => b.toString(16).padStart(2, "0")).join("");
-    store.setItem(STATE_STORE, state);
+    store.setItem(STATE_STORE, JSON.stringify({ state, install, at: now() }));
     return state;
+  }
+
+  // The state of the sign-in a return from GitHub belongs to, or null if it cannot be trusted.
+  // After "Install & Authorize", GitHub sends the user through its own authorization redirect, which
+  // drops our state (GitHub docs, "Generating a user access token when a user installs your app"):
+  // a return without state is accepted only while an installation started here is under way.
+  function trustedState(returned) {
+    const pending = JSON.parse(store.getItem(STATE_STORE) || "null");
+    if (!pending || now() - pending.at > SIGN_IN_LIFETIME) return null;
+    if (returned ? returned !== pending.state : !pending.install) return null;
+    return pending.state;
   }
 
   const authorizeUrl = (state) =>
@@ -105,7 +118,7 @@ export function createGitHubSession({
   // once this page holds a session. Must run inside the click: browsers block popups opened later.
   // If popups are blocked anyway, the whole page goes to GitHub and comes back.
   async function signIn({ install = false } = {}) {
-    const state = newState();
+    const state = newState({ install });
     const code = codeFor(state);
     const url = install ? installUrl(state) : authorizeUrl(state);
     if (!openPopup(url)) goTo(url);
@@ -115,7 +128,7 @@ export function createGitHubSession({
   // Sends the sign-in window that is still open, just after authorizing, on to the installation
   // screen, so the user goes through GitHub's screens in one window. Without one, the whole page goes.
   async function continueWithInstall() {
-    const state = newState();
+    const state = newState({ install: true });
     const code = codeFor(state);
     const url = installUrl(state);
     if (!(await askWindows({ next: url, state }, "following"))) goTo(url);
@@ -146,10 +159,10 @@ export function createGitHubSession({
   async function receiveCallback() {
     const url = pageUrl();
     const code = url.searchParams.get("code");
-    const state = url.searchParams.get("state");
     if (!code) return "none";
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
-    if (!state || state !== store.getItem(STATE_STORE)) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
+    const state = trustedState(url.searchParams.get("state"));
+    if (!state) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
     store.removeItem(STATE_STORE);
     if (await askWindows({ code, state }, "received")) {
       followAskingPage();
