@@ -155,7 +155,12 @@ French and English, following the browser, French by default. All strings live i
 - Every requirement is classified with three questions: can it be written without ambiguity? Is it already solved by a proven component? Would a failure cost data or trust?
 
 ## D18 — Hosting: Cloudflare Pages, on its own origin
-- **Choice:** the app moves to a `*.pages.dev` address. The old `github.io` address redirects to it.
+- **Choice:** the new versions are built and served on a `*.pages.dev` address.
+- **The `github.io` address stays in use during development.**
+  - It keeps serving the current version until the user decides to retire it.
+  - To keep it stable, GitHub Pages will publish a frozen `stable` branch instead of `main`. That is a repository setting, changed only with the user's approval. `stable` receives only fixes the user asks for.
+  - Both addresses work on the same drawings repository. Conflicting saves keep both versions (D19, F2).
+  - A redirect to `pages.dev` comes only when the user retires `github.io`.
 - **Why:**
   - every GitHub Pages site of one account shares one origin, so any other site of the account could read Croquis's sign-in tokens;
   - `pages.dev` is on the Public Suffix List, so each project is its own site (A-CF-2);
