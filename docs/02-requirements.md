@@ -21,9 +21,11 @@ The answers give the check:
 
 ## R1 — Sign in with one click (M1)
 - The welcome screen shows **Continue with Google** and **Continue with GitHub** (D4).
-- On first sign-in, Croquis creates the user's storage by itself: a `Croquis` folder in Drive, or a private drawings repository on GitHub (D5, D6). Nothing is typed by hand, and no token is pasted.
+- On first sign-in, the user's storage is prepared with nothing typed and no token pasted (D5, D6):
+  - on Drive, Croquis creates its folder by itself;
+  - on GitHub, the user confirms two pre-filled GitHub screens (create the private repository, install Croquis on it).
 - Access is limited to that storage (Drive `drive.file`; GitHub App installed on one repository).
-- When a session expires, Croquis asks to sign in again **without closing the drawing**, then saves the pending edit.
+- Sessions renew by themselves (D5, D6). If renewal fails, Croquis asks to sign in again **without closing the drawing**, then saves the pending edit.
 - Signing out never discards an unsaved edit: Croquis saves first, or refuses with a message.
 - **Checks:** Component (Google sign-in library, GitHub App, A-GD-1, A-GH-4), Formal (F1 for the expiry case), Review (checklist 1).
 
@@ -48,7 +50,8 @@ The answers give the check:
   - It is retried every 10 seconds while saving fails.
 - The status shows **saved**, **saving**, **not saved** (with the reason) or **offline**.
   - It never shows "saved" before the storage has confirmed the write (F1).
-- If the drawing changed elsewhere since it was opened, **both versions are kept**.
+- A drawing with large images opens (up to 100 MB on GitHub, A-GH-7). A drawing too large to save shows a message, never a silent failure.
+- If the drawing changed elsewhere since it was opened, **both versions are kept**. On GitHub, the stale write is refused; on Drive, it is detected right after and repaired from the revisions (D19).
   - The new one is saved as "name (conflict DATE TIME)".
   - Nothing is ever overwritten silently (F2).
 - **Checks:** Formal (F1, F2, F3), Review (checklist 4, 10).
@@ -72,7 +75,7 @@ The answers give the check:
 ## R7 — Share a drawing (M4)
 - The owner creates a **read-only** link or a **can edit** link (D9). Each link has its own comment policy (R8).
 - **Read-only:** the visitor sees the drawing without an account, refreshed each time the owner saves.
-- **Can edit:** the link opens a live room (R10).
+- **Can edit:** the link opens a live room (R10). If the owner is offline, the guest's edits are kept and reach the owner's storage later, under the conflict rule (D9).
 - **Revoking** a link makes it stop working.
 - Our server never receives the drawing in readable form, nor the key (F6).
 - **Checks:** Formal (F6), Tests (revocation, refresh), Review (checklist 13).
@@ -91,7 +94,7 @@ The answers give the check:
 
 ## R10 — Draw together, talk, share a screen (M6)
 - Everyone in a room sees changes and pointers live.
-- Voice and screen sharing go directly between participants; our server only connects them (D12).
+- Voice and screen sharing go directly between participants; our server only connects them (D12). On a network that blocks direct connections, Croquis says voice is unavailable.
 - Room messages are end-to-end encrypted (F6).
 - Only members with access to the drawing's storage save it, under R4's rules.
 - **Checks:** Formal (F6), Component (WebRTC, A-RTC-1), Review (checklist 16).
@@ -120,7 +123,7 @@ The answers give the check:
   - Home with 200 drawings stays under 150 MB of page memory.
 - **Free:** it costs nothing to run.
   - Only free tiers are used (A-GH-6, A-CF-1). Their limits are rechecked before each milestone that depends on them (O4).
-  - When a limit is reached, the affected feature stops with a clear message. Saving to the user's own storage never depends on our server (D2).
+  - When a limit is reached, the affected feature stops with a clear message. Saving to the user's own storage never depends on our server's data; only renewing a session needs it, and edits wait as drafts meanwhile (D2).
 - **Checks:** Measured (memory, checklist 20), Review.
 
 ## R15 — Private and safe (all milestones)

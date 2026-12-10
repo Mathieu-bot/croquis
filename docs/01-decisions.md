@@ -2,7 +2,7 @@
 
 Each decision records the question, the options, the choice and its consequences. A decision changes only by editing this file first.
 
-Free-tier figures marked *(recheck)* change over time. They are rechecked against the provider's pricing page right before the milestone that depends on them.
+Facts marked *(verified 2026-12-09)* were read in the provider's official documentation on that date. Free-tier figures still change, so they are rechecked right before the milestone that depends on them.
 
 ## D1 — Audience
 - **Question:** for one person, a few people, or anyone?
@@ -22,17 +22,23 @@ Free-tier figures marked *(recheck)* change over time. They are rechecked agains
   - some pause after a week without visits;
   - we would be responsible for other people's drawings.
 - **Why not (b):** a person without an account can never read a private Drive or repository, so sharing, comments and shared folders would be impossible.
-- **Consequence:** if our server disappears, every user still has all their own drawings. Shared folders are also mirrored to each member's storage (D11).
+- **Consequence:**
+  - If our server disappears, every user still has all their own drawings. Shared folders are also mirrored to each member's storage (D11).
+  - Saving goes straight from the browser to the user's storage. Our server is needed only to **renew a sign-in session** (D5, D6). If it is down when a session expires, edits wait as local drafts (D15) until it is back. On Drive, the user can also reconnect through Google's own dialog.
 
 ## D3 — Server provider: Cloudflare
 - **Options:**
   - Supabase: all-in-one, but a free project pauses after about a week without visits;
   - Neon: Postgres only, sleeps after 5 minutes but wakes by itself;
-  - Cloudflare: Workers, D1, Durable Objects and R2.
-- **Choice: Cloudflare alone.**
-  - It never pauses.
-  - One provider covers sign-in code exchange, the database (D1), real-time rooms (Durable Objects) and file storage (R2).
-  - Free quotas fit a small app *(recheck)*: Workers 100,000 requests/day; D1 5 GB per account and 100,000 rows written/day; Durable Objects 100,000 requests/day; R2 about 10 GB.
+  - Cloudflare: Workers, D1 and Durable Objects.
+- **Choice: Cloudflare alone, without a payment method.**
+  - Its documentation mentions no pause for Workers.
+  - One provider covers the sign-in code exchange, the database (D1), the real-time rooms (Durable Objects) and the hosting of the app (D18).
+  - Free quotas *(verified 2026-12-09)*:
+    - Workers: 100,000 requests a day, 10 ms of CPU per request.
+    - D1: 500 MB per database, 10 databases, 5 GB per account, 5 million rows read and 100,000 rows written a day. Past a daily limit, queries fail until midnight UTC.
+    - Durable Objects: available on the free plan with SQLite storage; 100,000 requests a day, 5 GB per account. WebSocket messages count as requests, so room traffic is batched (D12).
+  - **No R2.** Its free tier (10 GB) requires subscribing through a checkout. Encrypted content is stored in D1, split into chunks when it exceeds a row's size limit *(recheck)*.
 - **Plan B:** Neon, if a relational database bigger than D1 is ever needed.
 - **Consequence:** our server code is small JavaScript Workers, kept in this repository under `server/`.
 
@@ -42,31 +48,41 @@ Free-tier figures marked *(recheck)* change over time. They are rechecked agains
 | | Google Drive | GitHub |
 |---|---|---|
 | Sign-in | one click | one click, plus "install on the drawings repository" the first time |
-| Server needed for sign-in | no | yes (code exchange needs a secret) |
+| Server needed for sign-in | yes, to renew the session (D5) | yes, to exchange the code and renew (D6) |
 | Access granted | only the files Croquis created | only the drawings repository |
 | History | Drive revisions: limited (D7) | full git history |
-| Conflict detection | to confirm (O2) | exact (compare-and-swap on the file's sha) |
+| Conflict detection | detect and repair, after the fact (D19) | exact: the write is refused if the file changed |
 | Moving a folder | one metadata change | one atomic commit |
 
 ## D5 — Google sign-in
-- **Choice:** Google's browser sign-in library with the `drive.file` permission. Croquis sees only the files it created or the user opened with it.
+- **Choice:** Google's sign-in in **code mode**, with the `drive.file` permission, which Google classes as non-sensitive and recommended *(verified 2026-12-09)*.
+- **Why code mode:** the browser-only mode gives an access token of about one hour, with no renewal token, and renews only through a dialog after a click (A-GD-5). A long drawing session would then stop saving until the user clicks.
 - **How it works:**
-  - no server is needed for Drive access;
-  - the server verifies the Google identity only for features that need one (comments by signed-in people, shared folders).
-  - Drive access tokens are short-lived and renewed with Google's library.
+  - Our Worker exchanges the code with the app's secret and returns the access and renewal tokens to the browser. **It stores neither.**
+  - The browser keeps the renewal token. It asks the Worker for a fresh access token before the old one expires.
+  - Drive calls go straight from the browser to Google.
+- **Limits:**
+  - Croquis sees only files it created or that the user opened with it. A file dropped into the Croquis folder from the Drive website stays invisible until it is imported through Google's file picker (a later improvement).
+  - Before anyone outside a list of test users can sign in, Google requires the app to pass basic verification (O7).
 
 ## D6 — GitHub sign-in: a GitHub App
 - **Options:** an OAuth app (one click, but access to **all** the user's repositories), or a GitHub App (access limited to the repositories it is installed on).
 - **Choice: GitHub App.**
-  - First run: create the private drawings repository, then install the app on it alone. The exact two-step flow is confirmed by a prototype (O1).
-  - Our Worker exchanges the sign-in code, because GitHub requires a secret that cannot live in the page.
-  - It also refreshes the short-lived user token.
+  - **First run, with documented steps only** *(verified 2026-12-09)*:
+    1. Croquis opens `github.com/new` with the name, owner (`@me`) and private visibility pre-filled. GitHub documents these query parameters. The user clicks "Create".
+    2. Croquis opens the app's installation page. The user selects that repository and authorizes, in one screen: the app is set to request authorization during installation.
+  - Our Worker exchanges the sign-in code, because GitHub still requires the client secret even with PKCE *(verified 2026-12-09)*. It also renews the user token: it lasts 8 hours, and the renewal token lasts 6 months and changes at each use.
+  - The browser keeps both tokens; the Worker stores neither.
+- **Possible improvement:** let the app create the repository itself. GitHub's documentation does not say that a repository created that way is reachable by an app limited to selected repositories. A prototype will tell (O1).
 - **Consequence:** the current "paste a token" screen goes away.
 
 ## D7 — History depends on the storage provider
 - **GitHub:** every save is a commit, so the history is complete and permanent.
-- **Drive:** keeps a file's old revisions for a limited time (about 30 days or 100 revisions) unless a revision is marked "keep forever", which is itself capped per file *(recheck)*.
-- **Choice:** on Drive, Croquis marks one revision per editing session "keep forever". The history screen says plainly how far back it goes.
+- **Drive** *(verified 2026-12-09)*:
+  - an unmarked revision is purged 30 days after newer content, or earlier once the file has 100 unmarked revisions;
+  - at most 200 revisions per file can be marked "keep forever";
+  - the latest revision is never purged.
+- **Choice:** on Drive, Croquis marks the last revision of each editing session "keep forever", up to the cap. Past it, the oldest marked revision is released. The history screen says plainly how far back it goes.
 - **Consequence:** the same feature, honestly different guarantees. Users who want full history pick GitHub.
 
 ## D8 — Everything on our server is end-to-end encrypted
@@ -84,7 +100,7 @@ Free-tier figures marked *(recheck)* change over time. They are rechecked agains
   - **Read-only**: the viewer sees an encrypted copy, updated each time the owner saves.
   - **Can edit**: the link opens a live collaboration room (D12).
 - **Revoking a link:** deletes the server copy, so the link stops working.
-- **Open:** what an "edit" link does while the owner is offline (O3).
+- **Owner offline:** a guest with an "edit" link keeps editing the encrypted copy on our server. When the owner's app comes back, it saves those edits into the owner's storage under the conflict rule: if the owner also changed the drawing, both versions are kept.
 
 ## D10 — Comments
 - **Choice:** each share sets its own comment policy: **anyone with the link** (who types a name), or **signed-in people only** (Google or GitHub identity).
@@ -104,8 +120,10 @@ Free-tier figures marked *(recheck)* change over time. They are rechecked agains
 ## D12 — Live collaboration, voice and screen sharing
 - **Choice:**
   - One Durable Object per room relays the encrypted messages.
+  - Room messages are batched, and pointer positions are sent at most 10 times a second, to stay within the Durable Objects quota.
   - Voice and screen go **peer to peer** with WebRTC, using the room only to exchange connection details.
-  - Strict networks need a relay for the media (TURN). A free TURN service is chosen at that milestone *(recheck)*.
+  - **STUN only**, with Cloudflare's free and unlimited STUN service *(verified 2026-12-09)*. There is no TURN relay: it costs $0.05/GB outside Cloudflare's video product.
+  - On a network that blocks direct connections (some schools and companies), Croquis says plainly that voice is unavailable. Drawing together still works.
 - **Who saves:** only members with access to the drawing's storage save it. A guest's changes reach storage through them.
 
 ## D13 — Presentation and PDF
@@ -136,13 +154,35 @@ French and English, following the browser, French by default. All strings live i
 - **Formal** only where a failure costs data ([03-data-safety.md](03-data-safety.md)): logic formulas, a TLA+ model checked by TLC, and property tests on the real code.
 - Every requirement is classified with three questions: can it be written without ambiguity? Is it already solved by a proven component? Would a failure cost data or trust?
 
+## D18 — Hosting: Cloudflare Pages, on its own origin
+- **Choice:** the app moves to a `*.pages.dev` address. The old `github.io` address redirects to it.
+- **Why:**
+  - every GitHub Pages site of one account shares one origin, so any other site of the account could read Croquis's sign-in tokens;
+  - `pages.dev` is on the Public Suffix List, so each project is its own site (A-CF-2);
+  - Cloudflare also lets us set real security headers and cache rules (GitHub Pages forces a 10-minute cache);
+  - one provider for the app and the server.
+- **Rejected:**
+  - staying on `github.io`, for the shared origin;
+  - a free domain such as `run.place`, which is not on the Public Suffix List (so it shares cookies with every other subdomain) and is scored as unsafe by reputation services;
+  - a paid domain, which is not free.
+- **Search engines:** neither address helps. Croquis is an app behind sign-in; only the welcome page is indexable.
+
+## D19 — Conflicts on Drive: detect and repair
+- **Fact** *(verified 2026-12-09)*: Drive API v3 cannot make a write conditional. There is no etag and no precondition on `files.update`, so the last writer wins.
+- **Choice:**
+  1. Before writing, the adapter notes the file's latest revision `R`.
+  2. Right after writing, it lists the revisions. If the one just before its own is not `R`, another device wrote in between.
+  3. It then reads that other revision (Drive still keeps it), marks it "keep forever", and saves it as a conflict copy.
+- **Consequence:** on Drive, a concurrent write can replace the file for a moment, but **no version is lost** and the user is told. GitHub keeps the stronger guarantee: a stale write is refused.
+
 ## Open questions (settled by a small prototype before the milestone that needs them)
 
 | # | Question | Needed by | Why it matters |
 |---|---|---|---|
-| O1 | Can a GitHub App create the user's repository and then be installed on it alone, in a two-screen flow? Or must the user create it from a template link first? | M1 | sign-in friction for GitHub users |
-| O2 | Does the Drive API reject an update when the file changed since we read it (a precondition on revision or ETag)? | M2 | without it, two devices saving at the same moment could overwrite each other on Drive; the fallback (check the revision just before writing) leaves a short race window |
-| O3 | An "edit" share link while the owner is offline: (a) refuse to edit, (b) edit the encrypted copy and merge into the owner's storage later, under the conflict rule? | M4 | collaboration without the owner online |
-| O4 | Current free quotas of Workers, D1, R2, Durable Objects and a TURN service | M4–M6 | cost must stay zero |
-| O5 | Which AI providers accept calls straight from a browser? | M8 | the key must not pass through our server |
-| O6 | Move the app from `<account>.github.io` (an origin shared with every other site of the account) to its own origin, for example a free Cloudflare Pages domain? | M1 | other sites on the same origin could read the sign-in tokens ([05-threats.md](05-threats.md)) |
+| O1 | Can the GitHub App create the drawings repository itself and still reach it? (The documented two-step flow of D6 works without this) | M1 | one screen less for GitHub users |
+| O2 | ~~Can Drive refuse a stale write?~~ **No** (verified). Remaining: does the revision list show a write immediately after it returns? D19 relies on it | M2 | if the list lags, an overwrite could go unnoticed |
+| O3 | ~~An edit link while the owner is offline~~ **Settled** in D9: the guest's edits are kept and saved later under the conflict rule | — | — |
+| O4 | Recheck of the free quotas of D3 and the row size limit of D1, just before use | M4–M6 | cost must stay zero |
+| O5 | Which AI providers accept calls straight from a browser? The official pages read do not say. The Anthropic and OpenAI SDKs have an explicit "allow browser" option, which suggests yes for them. A prototype checks each provider. Also: can the editor's text-to-diagram dialog be wired to the user's provider? | M8 | the key must not pass through our server |
+| O6 | ~~Own origin?~~ **Settled** in D18: Cloudflare Pages | — | — |
+| O7 | What exactly does Google's basic verification require for an app that uses only `drive.file` (homepage, privacy policy, domain proof on a `pages.dev` address), and how many users can sign in before it? | M2 | Google sign-in for anyone else depends on it |

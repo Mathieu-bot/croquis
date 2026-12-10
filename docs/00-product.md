@@ -34,7 +34,7 @@ The paid tier's feature list is taken from its public pricing, roadmap and chang
 | Comments | no | yes | **yes** | encrypted, per-share policy (anyone or signed-in only) |
 | Shared folders (team space) | no | yes | **yes** | encrypted space on our free server, mirrored to each member's storage |
 | Live collaboration | yes | yes | **yes** | encrypted rooms on our free server |
-| Voice and screen sharing | no | yes | **yes** | peer-to-peer (WebRTC) |
+| Voice and screen sharing | no | yes | **yes** | peer-to-peer (WebRTC); not on networks that block direct connections (D12) |
 | Presentation from frames | no | yes | **yes** | frames as slides; phone as remote |
 | PDF export | no | yes | **yes** | slides or whole drawing |
 | PPTX export | no | yes | later | not planned in the first version |
