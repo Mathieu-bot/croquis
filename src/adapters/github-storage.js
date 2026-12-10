@@ -1,4 +1,5 @@
-// Minimal GitHub REST client for the private drawings repo.
+// Storage adapter for a private GitHub repository (implements src/ports/storage.js).
+import { AuthError, ConflictError } from "../ports/storage.js";
 
 export function toBase64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -8,8 +9,6 @@ export function toBase64(text) {
   return btoa(bin);
 }
 
-export class AuthError extends Error {}
-export class ConflictError extends Error {}
 
 // shortcut: assumes the data repo's branch is "main" (created that way), make it configurable if a repo uses another name.
 const BRANCH = "main";
@@ -19,7 +18,7 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
 
-export function createClient({ owner, repo, token }) {
+export function createGitHubStorage({ owner, repo, token }) {
   const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   async function request(url, { method = "GET", body, raw = false } = {}) {
@@ -83,14 +82,15 @@ export function createClient({ owner, repo, token }) {
     err.status === 409 || err.status === 422 ? new ConflictError("Modifié ailleurs entre-temps.") : err;
 
   return {
-    // Lists one exact commit; commitChanges builds on that same commit, so a change pushed
+    // Lists one exact commit; apply builds on that same commit, so a change pushed
     // in between makes the ref update fail (ConflictError) instead of being silently undone.
-    async listEntries() {
+    async list() {
       const ref = await api(`/git/ref/heads/${BRANCH}`);
       const data = await api(`/git/trees/${ref.object.sha}?recursive=1`);
       return {
         entries: data.tree.map(({ path, type, sha }) => ({ path, type, sha })),
         base: { commit: ref.object.sha, tree: data.sha },
+        complete: !data.truncated, // GitHub stops at 100,000 entries or 7 MB
       };
     },
 
@@ -103,10 +103,10 @@ export function createClient({ owner, repo, token }) {
     },
 
     // Read by blob sha so the content always matches the sha the next save sends.
-    readBlob: (sha) => api(`/git/blobs/${sha}`, { raw: true }),
+    read: (sha) => api(`/git/blobs/${sha}`, { raw: true }),
 
     // Creates the file when sha is undefined; returns the new blob sha.
-    async writeFile(path, text, sha, message = `save ${path}`) {
+    async write(path, text, sha, message = `save ${path}`) {
       try {
         const data = await api(`/contents/${encodePath(path)}`, {
           method: "PUT",
@@ -118,8 +118,8 @@ export function createClient({ owner, repo, token }) {
       }
     },
 
-    // One atomic commit on top of `base` (from listEntries): each change is { path, sha }, sha=null deletes.
-    async commitChanges(changes, message, base) {
+    // One atomic commit on top of `base` (from list): each change is { path, sha }, sha=null deletes.
+    async apply(changes, base, message) {
       try {
         const tree = await api("/git/trees", {
           method: "POST",

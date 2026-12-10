@@ -54,7 +54,7 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 |---|---|
 | [index.html](index.html) | page structure, styles, Content-Security-Policy |
 | [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/06-architecture.md](docs/06-architecture.md)) |
-| [github.js](github.js) | GitHub REST and GraphQL client |
+| [src/ports/storage.js](src/ports/storage.js), [src/adapters/github-storage.js](src/adapters/github-storage.js) | the storage contract, and its GitHub REST and GraphQL implementation |
 | [src/domain/](src/domain) | pure rules (paths, listing, search, dates); tested in [tests/domain/](tests/domain) with examples and property tests |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 

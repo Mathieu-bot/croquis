@@ -1,0 +1,73 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AuthError, ConflictError } from "../../src/ports/storage.js";
+import { createGitHubStorage, toBase64 } from "../../src/adapters/github-storage.js";
+
+test("toBase64 encodes UTF-8 text", () => {
+  assert.equal(toBase64("é💡"), Buffer.from("é💡", "utf8").toString("base64"));
+  const big = "à".repeat(100000);
+  assert.equal(toBase64(big), Buffer.from(big, "utf8").toString("base64"));
+});
+
+// ---------- requests the adapter sends (the guarantees themselves are GitHub's: A-GH-1, A-GH-2) ----------
+
+
+// Replaces fetch with a script of responses, and records every request.
+function stubFetch(responses) {
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, method: init.method, body: init.body && JSON.parse(init.body), headers: init.headers });
+    const next = responses.shift();
+    if (next instanceof Error) throw next;
+    const { status = 200, json = {} } = next;
+    return { status, ok: status < 300, json: async () => json, text: async () => JSON.stringify(json) };
+  };
+  return requests;
+}
+
+const storage = () => createGitHubStorage({ owner: "me", repo: "dessins", token: "t0k" });
+
+test("write sends the expected sha on the main branch, with the token only in the header", async () => {
+  const requests = stubFetch([{ json: { content: { sha: "new" } } }]);
+  assert.equal(await storage().write("a b/c.excalidraw", "x", "old"), "new");
+  const [put] = requests;
+  assert.equal(put.method, "PUT");
+  assert.equal(put.url, "https://api.github.com/repos/me/dessins/contents/a%20b/c.excalidraw");
+  assert.equal(put.body.sha, "old");
+  assert.equal(put.body.branch, "main");
+  assert.equal(put.headers.Authorization, "Bearer t0k");
+  assert.ok(!put.url.includes("t0k"));
+});
+
+test("a stale sha (409 or 422) becomes ConflictError, 401 becomes AuthError, no network a plain message", async () => {
+  stubFetch([{ status: 409 }, { status: 422 }, { status: 401 }, new TypeError("Failed to fetch")]);
+  const s = storage();
+  await assert.rejects(s.write("a.excalidraw", "x", "old"), ConflictError);
+  await assert.rejects(s.write("a.excalidraw", "x", "old"), ConflictError);
+  await assert.rejects(s.write("a.excalidraw", "x", "old"), AuthError);
+  await assert.rejects(s.write("a.excalidraw", "x", "old"), /Pas de connexion à GitHub/);
+});
+
+test("apply builds one commit on the listed base and moves the branch without force", async () => {
+  const requests = stubFetch([{ json: { sha: "tree2" } }, { json: { sha: "commit2" } }, { json: {} }]);
+  await storage().apply([{ path: "b.excalidraw", sha: "s1" }, { path: "a.excalidraw", sha: null }], { commit: "c1", tree: "t1" }, "move a to b");
+  const [tree, commit, ref] = requests;
+  assert.equal(tree.body.base_tree, "t1");
+  assert.deepEqual(tree.body.tree.map((e) => [e.path, e.sha]), [["b.excalidraw", "s1"], ["a.excalidraw", null]]);
+  assert.deepEqual(commit.body.parents, ["c1"]);
+  assert.equal(ref.method, "PATCH");
+  assert.equal(ref.body.force, undefined, "a non-fast-forward update must be refused, never forced");
+});
+
+test("a branch that moved since the listing makes apply fail with ConflictError", async () => {
+  stubFetch([{ json: { sha: "tree2" } }, { json: { sha: "commit2" } }, { status: 422 }]);
+  await assert.rejects(storage().apply([{ path: "a.excalidraw", sha: null }], { commit: "c1", tree: "t1" }, "delete a"), ConflictError);
+});
+
+test("list reports an incomplete listing when GitHub truncates the tree", async () => {
+  stubFetch([{ json: { object: { sha: "c1" } } }, { json: { sha: "t1", truncated: true, tree: [{ path: "a.excalidraw", type: "blob", sha: "s" }] } }]);
+  const { entries, base, complete } = await storage().list();
+  assert.equal(complete, false);
+  assert.deepEqual(base, { commit: "c1", tree: "t1" });
+  assert.deepEqual(entries, [{ path: "a.excalidraw", type: "blob", sha: "s" }]);
+});
