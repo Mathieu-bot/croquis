@@ -3,27 +3,26 @@ import { $, svgIcon } from "./dom.js";
 import { isInside, baseName } from "../domain/paths.js";
 import { folderColor, matchesSearch } from "../domain/listing.js";
 import { relativeTime, groupByRecency } from "../domain/time.js";
-import { askNewDrawing, askNewFolder, askRename, askDelete, countLabel } from "./dialog.js";
+import { countLabel } from "./dialog.js";
 import { navigateToDrawing } from "./address.js";
 
 const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
 
-let workspace = null;
-let renderPreviewOf = null; // sha -> Promise<SVGSVGElement | null>
-let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
-
 /**
  * @param {object} deps
  * @param {ReturnType<import("../app/workspace.js").createWorkspace>} deps.workspace
  * @param {(sha: string) => Promise<SVGSVGElement | null>} deps.renderPreview   preview of one stored version
+ * @param {ReturnType<import("./dialog.js").createDialog>} deps.dialog   the prompts for new, rename, delete
+ * @returns {{ render: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function setupHome({ workspace: ws, renderPreview }) {
-  workspace = ws;
-  renderPreviewOf = renderPreview;
+export function createHome({ workspace, renderPreview, dialog }) {
+  const { askNewDrawing, askNewFolder, askRename, askDelete } = dialog;
+  let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
+  const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
 
   $("allDrawings").addEventListener("click", () => selectFolder(""));
-  $("search").addEventListener("input", renderHome);
+  $("search").addEventListener("input", render);
   $("newDrawing").addEventListener("click", askNewDrawing);
   $("newFolder").addEventListener("click", askNewFolder);
   $("itemRename").addEventListener("click", () => {
@@ -41,150 +40,150 @@ export function setupHome({ workspace: ws, renderPreview }) {
       $("search").focus();
     }
   });
-}
 
-// ---------- sidebar ----------
+  // ---------- sidebar ----------
 
-function moreButton(label, item) {
-  const button = document.createElement("button");
-  button.className = "icon-button more";
-  button.setAttribute("aria-label", label);
-  button.append(svgIcon(MORE_ICON, { fill: "none", stroke: "currentColor", "stroke-width": "2.4", "stroke-linecap": "round" }));
-  button.addEventListener("click", () => openItemMenu(button, item));
-  return button;
-}
+  function moreButton(label, item) {
+    const button = document.createElement("button");
+    button.className = "icon-button more";
+    button.setAttribute("aria-label", label);
+    button.append(svgIcon(MORE_ICON, { fill: "none", stroke: "currentColor", "stroke-width": "2.4", "stroke-linecap": "round" }));
+    button.addEventListener("click", () => openItemMenu(button, item));
+    return button;
+  }
 
-function renderSidebar(drawingCount) {
-  const selectedFolder = workspace.selectedFolder;
-  $("allCount").textContent = drawingCount;
-  if (selectedFolder) $("allDrawings").removeAttribute("aria-current");
-  else $("allDrawings").setAttribute("aria-current", "page");
-  const rows = workspace.folders().map((folder) => {
+  function renderSidebar(drawingCount) {
+    const selectedFolder = workspace.selectedFolder;
+    $("allCount").textContent = drawingCount;
+    if (selectedFolder) $("allDrawings").removeAttribute("aria-current");
+    else $("allDrawings").setAttribute("aria-current", "page");
+    const rows = workspace.folders().map((folder) => {
+      const open = document.createElement("button");
+      open.className = "nav-item";
+      open.style.paddingLeft = `${10 + folder.depth * 16}px`;
+      open.style.setProperty("--folder", folderColor(folder.name));
+      if (folder.path === selectedFolder) open.setAttribute("aria-current", "page");
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = folder.name;
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = folder.count;
+      open.append(svgIcon(FOLDER_ICON, { class: "folder-icon" }), label, count);
+      open.addEventListener("click", () => selectFolder(folder.path));
+      const row = document.createElement("li");
+      row.className = "folder-row";
+      row.append(open, moreButton(`Actions pour le dossier ${folder.name}`, { kind: "folder", path: folder.path }));
+      return row;
+    });
+    $("folders").replaceChildren(...rows);
+  }
+
+  function selectFolder(path) {
+    workspace.selectFolder(path);
+    render();
+  }
+
+  // ---------- drawings grid ----------
+
+  function render() {
+    thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
+    const selectedFolder = workspace.selectedFolder;
+    const drawings = workspace.visibleDrawings();
+    renderSidebar(drawings.length);
+    const query = $("search").value;
+    const shown = drawings.filter((d) => (!selectedFolder || isInside(d.folder, selectedFolder)) && matchesSearch(d, query));
+    $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : "Tous les dessins";
+    $("drawingCount").textContent = countLabel(shown.length);
+    const now = new Date();
+    const groups = groupByRecency(shown, now).map(({ label, drawings: list }) => {
+      const heading = document.createElement("h2");
+      heading.textContent = label;
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      grid.append(...list.map((d) => drawingCard(d, now)));
+      const section = document.createElement("section");
+      section.className = "group";
+      section.append(heading, grid);
+      return section;
+    });
+    $("drawings").replaceChildren(...(groups.length ? groups : [emptyState(query.trim())]));
+  }
+
+  function emptyState(query) {
+    const message = document.createElement("p");
+    message.textContent = query ? `Aucun dessin ne correspond à « ${query} ».`
+      : workspace.selectedFolder ? "Ce dossier est vide." : "Aucun dessin pour l'instant.";
+    const box = document.createElement("div");
+    box.className = "empty";
+    box.append(message);
+    if (!query) {
+      const create = document.createElement("button");
+      create.className = "primary";
+      create.textContent = "Nouveau dessin";
+      create.addEventListener("click", askNewDrawing);
+      box.append(create);
+    }
+    return box;
+  }
+
+  function drawingCard(drawing, now) {
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    thumb.dataset.sha = drawing.sha;
+    thumb.setAttribute("aria-hidden", "true"); // the drawing's own text would garble the card's name
+    thumbnailObserver.observe(thumb);
+    const name = document.createElement("span");
+    name.className = "card-name";
+    name.textContent = drawing.name;
+    const meta = document.createElement("span");
+    meta.className = "card-meta";
+    const folder = drawing.folder === workspace.selectedFolder ? "" : drawing.folder;
+    meta.textContent = [folder, relativeTime(drawing.modified, now)].filter(Boolean).join(" · ");
     const open = document.createElement("button");
-    open.className = "nav-item";
-    open.style.paddingLeft = `${10 + folder.depth * 16}px`;
-    open.style.setProperty("--folder", folderColor(folder.name));
-    if (folder.path === selectedFolder) open.setAttribute("aria-current", "page");
-    const label = document.createElement("span");
-    label.className = "label";
-    label.textContent = folder.name;
-    const count = document.createElement("span");
-    count.className = "count";
-    count.textContent = folder.count;
-    open.append(svgIcon(FOLDER_ICON, { class: "folder-icon" }), label, count);
-    open.addEventListener("click", () => selectFolder(folder.path));
-    const row = document.createElement("li");
-    row.className = "folder-row";
-    row.append(open, moreButton(`Actions pour le dossier ${folder.name}`, { kind: "folder", path: folder.path }));
-    return row;
-  });
-  $("folders").replaceChildren(...rows);
-}
-
-function selectFolder(path) {
-  workspace.selectFolder(path);
-  renderHome();
-}
-
-// ---------- drawings grid ----------
-
-export function renderHome() {
-  thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
-  const selectedFolder = workspace.selectedFolder;
-  const drawings = workspace.visibleDrawings();
-  renderSidebar(drawings.length);
-  const query = $("search").value;
-  const shown = drawings.filter((d) => (!selectedFolder || isInside(d.folder, selectedFolder)) && matchesSearch(d, query));
-  $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : "Tous les dessins";
-  $("drawingCount").textContent = countLabel(shown.length);
-  const now = new Date();
-  const groups = groupByRecency(shown, now).map(({ label, drawings: list }) => {
-    const heading = document.createElement("h2");
-    heading.textContent = label;
-    const grid = document.createElement("div");
-    grid.className = "grid";
-    grid.append(...list.map((d) => drawingCard(d, now)));
-    const section = document.createElement("section");
-    section.className = "group";
-    section.append(heading, grid);
-    return section;
-  });
-  $("drawings").replaceChildren(...(groups.length ? groups : [emptyState(query.trim())]));
-}
-
-function emptyState(query) {
-  const message = document.createElement("p");
-  message.textContent = query ? `Aucun dessin ne correspond à « ${query} ».`
-    : workspace.selectedFolder ? "Ce dossier est vide." : "Aucun dessin pour l'instant.";
-  const box = document.createElement("div");
-  box.className = "empty";
-  box.append(message);
-  if (!query) {
-    const create = document.createElement("button");
-    create.className = "primary";
-    create.textContent = "Nouveau dessin";
-    create.addEventListener("click", askNewDrawing);
-    box.append(create);
+    open.className = "open";
+    open.append(thumb, name, meta);
+    open.addEventListener("click", () => navigateToDrawing(drawing.path));
+    const card = document.createElement("article");
+    card.className = "card";
+    card.append(open, moreButton(`Actions pour ${drawing.name}`, { kind: "drawing", path: drawing.path }));
+    return card;
   }
-  return box;
-}
 
-function drawingCard(drawing, now) {
-  const thumb = document.createElement("div");
-  thumb.className = "thumb";
-  thumb.dataset.sha = drawing.sha;
-  thumb.setAttribute("aria-hidden", "true"); // the drawing's own text would garble the card's name
-  thumbnailObserver.observe(thumb);
-  const name = document.createElement("span");
-  name.className = "card-name";
-  name.textContent = drawing.name;
-  const meta = document.createElement("span");
-  meta.className = "card-meta";
-  const folder = drawing.folder === workspace.selectedFolder ? "" : drawing.folder;
-  meta.textContent = [folder, relativeTime(drawing.modified, now)].filter(Boolean).join(" · ");
-  const open = document.createElement("button");
-  open.className = "open";
-  open.append(thumb, name, meta);
-  open.addEventListener("click", () => navigateToDrawing(drawing.path));
-  const card = document.createElement("article");
-  card.className = "card";
-  card.append(open, moreButton(`Actions pour ${drawing.name}`, { kind: "drawing", path: drawing.path }));
-  return card;
-}
+  // ---------- thumbnails ----------
 
-// ---------- thumbnails ----------
-
-const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
-
-function fillThumbnail(box) {
-  const sha = box.dataset.sha;
-  if (!thumbnails.has(sha)) thumbnails.set(sha, renderPreviewOf(sha));
-  thumbnails.get(sha).then(
-    (svg) => box.replaceChildren(svg ? svg.cloneNode(true) : "Vide"),
-    (err) => {
-      console.error(err);
-      thumbnails.delete(sha); // retried on the next render
-      box.textContent = "Aperçu indisponible";
-    },
-  );
-}
-
-// Only previews cards near the screen: each one costs a storage request.
-const thumbnailObserver = new IntersectionObserver((seen) => {
-  for (const { isIntersecting, target } of seen) {
-    if (!isIntersecting) continue;
-    thumbnailObserver.unobserve(target);
-    fillThumbnail(target);
+  function fillThumbnail(box) {
+    const sha = box.dataset.sha;
+    if (!thumbnails.has(sha)) thumbnails.set(sha, renderPreview(sha));
+    thumbnails.get(sha).then(
+      (svg) => box.replaceChildren(svg ? svg.cloneNode(true) : "Vide"),
+      (err) => {
+        console.error(err);
+        thumbnails.delete(sha); // retried on the next render
+        box.textContent = "Aperçu indisponible";
+      },
+    );
   }
-}, { rootMargin: "200px" });
 
-// ---------- item menu ----------
+  // Only previews cards near the screen: each one costs a storage request.
+  const thumbnailObserver = new IntersectionObserver((seen) => {
+    for (const { isIntersecting, target } of seen) {
+      if (!isIntersecting) continue;
+      thumbnailObserver.unobserve(target);
+      fillThumbnail(target);
+    }
+  }, { rootMargin: "200px" });
 
-function openItemMenu(button, item) {
-  menuItem = item;
-  const menu = $("itemMenu");
-  menu.showPopover();
-  const rect = button.getBoundingClientRect();
-  menu.style.top = `${Math.min(rect.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
-  menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+  // ---------- item menu ----------
+
+  function openItemMenu(button, item) {
+    menuItem = item;
+    const menu = $("itemMenu");
+    menu.showPopover();
+    const rect = button.getBoundingClientRect();
+    menu.style.top = `${Math.min(rect.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+    menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+  }
+
+  return { render };
 }

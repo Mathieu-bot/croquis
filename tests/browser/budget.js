@@ -9,8 +9,8 @@ import { createSyncEngine } from "../../src/app/sync-engine.js";
 import { createWorkspace } from "../../src/app/workspace.js";
 import { showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../src/ui/shell.js";
 import { showView } from "../../src/ui/screens.js";
-import { setupDialog } from "../../src/ui/dialog.js";
-import { setupHome, renderHome } from "../../src/ui/home.js";
+import { createDialog } from "../../src/ui/dialog.js";
+import { createHome } from "../../src/ui/home.js";
 
 const DRAWINGS = 200;
 const ELEMENTS_PER_DRAWING = 40;
@@ -54,12 +54,12 @@ const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus:
 const workspace = createWorkspace({ storage, engine, editor });
 
 saveAndApplyTheme(currentTheme());
-setupDialog({ workspace, engine, onChanged: renderHome });
-setupHome({ workspace, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
+const home = createHome({ workspace, dialog, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await workspace.fetchListing();
 showAccount("budget");
 showView("home");
-renderHome();
+home.render();
 showSync("saved", "Mesure mémoire · stockage en mémoire");
 
 /** JS heap in MB (Chrome only), logged for the record. */
