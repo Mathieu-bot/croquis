@@ -45,3 +45,17 @@ test("two devices adding shapes keep both", async () => {
   assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "b"]);
   assert.deepEqual(two.errors, []);
 });
+
+test("a shape removed here stays removed when another device wrote meanwhile", async () => {
+  const fake = createFakeStorage();
+  const one = device(fake);
+  one.library.changed([shape("a"), shape("b")]);
+  await one.settle();
+  const two = device(fake);
+  await two.library.load();
+  one.library.changed([shape("a"), shape("b"), shape("c")]);
+  await one.settle();
+  two.library.changed([shape("a")]); // removes b, without having seen c
+  await two.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "c"]);
+});

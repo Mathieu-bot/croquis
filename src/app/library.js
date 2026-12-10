@@ -17,28 +17,35 @@ export function createLibrary({ storage, engine, onError }) {
   let loading = null; // the items as stored, once asked for
   let sha; // the version they came from
   let stored = ""; // their signature
+  let known = []; // their ids, to tell a shape removed here from one added elsewhere
 
   async function read() {
     const { entries } = await storage.list();
     sha = entries.find((e) => e.type === "blob" && e.path === LIBRARY_PATH)?.sha;
     const items = sha ? (JSON.parse(await storage.read(sha)).libraryItems ?? []) : [];
-    stored = signature(items);
+    remember(items);
     return items;
   }
 
   async function write(items) {
     sha = await storage.write(LIBRARY_PATH, fileOf(items), sha, "update library");
-    stored = signature(items);
+    remember(items);
   }
 
-  // Another device changed the library meanwhile: both sets of shapes are kept (a removed one may come back).
+  function remember(items) {
+    stored = signature(items);
+    known = items.map((i) => i.id);
+  }
+
+  // Another device changed the library meanwhile: its new shapes are kept, and what was removed here stays removed.
   async function save(items) {
     try {
       await write(items);
     } catch (err) {
       if (!(err instanceof ConflictError)) throw err;
-      const ids = new Set(items.map((i) => i.id));
-      await write([...items, ...(await read()).filter((i) => !ids.has(i.id))]);
+      const mine = new Set(items.map((i) => i.id));
+      const removed = new Set(known.filter((id) => !mine.has(id)));
+      await write([...items, ...(await read()).filter((i) => !mine.has(i.id) && !removed.has(i.id))]);
     }
   }
 
@@ -64,6 +71,7 @@ export function createLibrary({ storage, engine, onError }) {
       loading = null;
       sha = undefined;
       stored = "";
+      known = [];
     },
   };
 }
