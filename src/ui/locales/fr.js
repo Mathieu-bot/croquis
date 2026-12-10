@@ -54,6 +54,7 @@ export default {
   "sync.synced": "Synchronisé · privé",
   "sync.saving": "Enregistrement…",
   "sync.device": "Gardé sur cet appareil, envoi au retour du réseau",
+  "library.added": "Formes ajoutées à ta bibliothèque",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 

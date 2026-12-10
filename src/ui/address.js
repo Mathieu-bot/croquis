@@ -9,6 +9,16 @@ export function hashPath() {
   }
 }
 
+/**
+ * The library catalog comes back with "#addLibrary=<url>" in place of a drawing: returns that url and puts
+ * the address back on `openPath` (or home). Null for any other address.
+ */
+export function takeLibraryLink(openPath) {
+  const url = new URLSearchParams(location.hash.slice(1)).get("addLibrary");
+  if (url) history.replaceState(null, "", openPath ? `#${encodeURIComponent(openPath)}` : location.pathname);
+  return url;
+}
+
 export function navigateToDrawing(path) {
   location.hash = encodeURIComponent(path);
 }

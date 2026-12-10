@@ -54,6 +54,7 @@ export default {
   "sync.synced": "Synced · private",
   "sync.saving": "Saving…",
   "sync.device": "Kept on this device, sent when back online",
+  "library.added": "Shapes added to your library",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

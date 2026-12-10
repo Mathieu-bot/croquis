@@ -36,7 +36,7 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - A home screen with a preview of every drawing, newest first, grouped by recency, with accent-insensitive search (press `/`).
 - Nested folders: create, rename, move, delete.
 - Nothing is lost: unsaved edits wait on the device if a tab closes or the network drops; every drawing has its history; deleted items can be restored.
-- Your shape library follows you on every device.
+- Your shape library follows you on every device, and shapes picked in Excalidraw's public catalog are added to it.
 - Works offline: open, draw and create drawings without a network; they are sent when it comes back, never overwriting.
 - A full-screen editor with only a back button, the drawing's name and a save dot.
 - Autosave about 2 seconds after each edit; every save is a commit.
