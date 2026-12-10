@@ -13,6 +13,7 @@ export const LIMITS = {
   linkDocs: 20, // per space, added through an edit link: the owner's browser stores each one
   comment: 16 * 1024,
   comments: 500, // per space
+  commentBytes: 4 * 1024 * 1024, // per account, whoever posted them
   posts: 120, // per address and 10 minutes, without an account
   ownerPosts: 600,
 };
@@ -224,6 +225,8 @@ async function addComment({ db, request, space, user, now }) {
   const bytes = await readBytes(request, LIMITS.comment);
   if (!bytes?.length) refuse(413, "too_large");
   if ((await first(db, "SELECT COUNT(*) AS n FROM comments WHERE space_id = ?", space.id)).n >= LIMITS.comments) refuse(413, "too_many_comments");
+  const used = await first(db, "SELECT COALESCE(SUM(LENGTH(c.data)), 0) AS bytes FROM comments c JOIN spaces s ON s.id = c.space_id WHERE s.owner_id = ?", space.owner_id);
+  if (used.bytes + bytes.length > LIMITS.commentBytes) refuse(413, "quota_full");
   // The login is stored only when our server checked it: a typed name stays inside the encrypted text.
   const added = await run(db, "INSERT OR IGNORE INTO comments (space_id, id, parent_id, login, created, data) VALUES (?, ?, ?, ?, ?, ?)",
     space.id, id, parentId, user?.login ?? null, now, bytes);

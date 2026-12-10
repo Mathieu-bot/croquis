@@ -108,6 +108,18 @@ test("too large a drawing is refused, and so is a flood of posts", async () => {
   assert.equal(last.status, 429);
 });
 
+test("comments count against their owner's account, across all of its spaces", async () => {
+  const { call, create } = await server();
+  const spaces = [await create({ comments: "anyone" }), await create({ comments: "anyone" })];
+  const bytes = new Uint8Array(LIMITS.comment);
+  const allowed = LIMITS.commentBytes / LIMITS.comment;
+  for (let n = 0; n < allowed; n++) {
+    assert.equal((await call("POST", `/${spaces[n % 2]}/comments`, { as: "bob", headers: { "X-Comment-Id": `c${n}` }, body: bytes })).status, 201);
+  }
+  const over = await call("POST", `/${spaces[0]}/comments`, { as: "bob", headers: { "X-Comment-Id": "over" }, body: bytes });
+  assert.deepEqual([over.status, over.data.error], [413, "quota_full"]);
+});
+
 test("comments follow the link's policy", async () => {
   const { call, create } = await server();
   const off = await create();
