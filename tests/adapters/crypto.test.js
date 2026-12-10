@@ -39,3 +39,14 @@ test("only the member a key is wrapped for can unwrap it", async () => {
   assert.equal(await cipher.unwrapKey(member.privateKey, wrapped), key);
   await assert.rejects(cipher.unwrapKey(other.privateKey, wrapped), /error\.cannotDecrypt/);
 });
+
+test("a MAC depends on the key, the purpose and the text; a fingerprint on the text only", async () => {
+  const key = cipher.newKey();
+  const mac = await cipher.mac(key, "member", "a|b");
+  assert.match(mac, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(await cipher.mac(key, "member", "a|b"), mac);
+  for (const other of [await cipher.mac(cipher.newKey(), "member", "a|b"), await cipher.mac(key, "rotation", "a|b"), await cipher.mac(key, "member", "a|c")]) {
+    assert.notEqual(other, mac);
+  }
+  assert.equal(await cipher.fingerprint("abc"), "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
+});
