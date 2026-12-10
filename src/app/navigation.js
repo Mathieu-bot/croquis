@@ -1,5 +1,6 @@
 // Which screen shows which drawing. The address names the open drawing: Back returns home, a reload reopens it.
 import { drawingName } from "../domain/paths.js";
+import { UserError } from "../domain/errors.js";
 
 /**
  * @param {object} deps
@@ -47,7 +48,7 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
     screen.showOpening(path);
     await workspace.saveThenFetchListing(); // fresh sha, or the first save would look like a conflict
     const entry = workspace.drawingEntry(path);
-    if (!entry) throw new Error(`Le dessin « ${drawingName(path)} » est introuvable.`);
+    if (!entry) throw new UserError("error.missing", { name: drawingName(path) });
     const json = await storage.read(entry.sha);
     const scene = await editor.parse(json);
     if (readPath() !== path) return;
