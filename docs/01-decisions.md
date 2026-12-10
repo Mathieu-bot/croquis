@@ -68,14 +68,14 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 ## D6 — GitHub sign-in: a GitHub App
 - **Options:** an OAuth app (one click, but access to **all** the user's repositories), or a GitHub App (access limited to the repositories it is installed on).
 - **Choice: GitHub App.**
-  - **First run, with documented steps only** *(verified 2026-12-09)*:
-    1. Croquis opens `github.com/new` with the name, owner (`@me`) and private visibility pre-filled. GitHub documents these query parameters. The user clicks "Create".
-    2. Croquis opens the app's installation page. The user selects that repository and authorizes, in one screen: the app is set to request authorization during installation.
-  - Our Worker exchanges the sign-in code, because GitHub still requires the client secret even with PKCE *(verified 2026-12-09)*. It also renews the user token: it lasts 8 hours, and the renewal token lasts 6 months and changes at each use.
-  - The browser keeps both tokens; the Worker stores neither.
+  - **Sign-in (shipped in M1):**
+    1. Skizz opens GitHub's authorization screen in a popup. A returning user needs nothing else.
+    2. If Skizz is installed nowhere, the same window goes on to the app's installation screen. GitHub drops the `state` value on the way back from an installation, so such a return is accepted only while an installation started in this browser is under way ([05-threats.md](05-threats.md)).
+    3. Skizz then looks for the drawings repository (`skizz-drawings`, or `croquis-dessins` from the former name). If there are several candidates, the user picks one. If there is none, Skizz creates a private `skizz-drawings`.
+  - Our server (a Cloudflare Pages Function) exchanges the sign-in code, because GitHub still requires the client secret even with PKCE *(verified 2026-12-09)*. It also renews the user token: it lasts 8 hours, and the renewal token lasts 6 months and changes at each use.
+  - The browser keeps both tokens; the server stores neither.
 - **Goal: no manual repository creation** (the user's requirement).
-  - GitHub's documentation on installed apps says that repositories the app creates later are granted to it automatically. Target flow: one screen to sign in and install, after which the app creates the private repository itself.
-  - A prototype confirms it at the start of M1 (O1). Only if it fails do we fall back to the two pre-filled screens above.
+  - **O1 settled by design:** with an "All repositories" installation, Skizz creates the repository and reaches it. With an installation on chosen repositories that holds none, Skizz creates one, checks that the installation reaches it, and otherwise asks to install again.
 - **Consequence:** the current "paste a token" screen goes away.
 
 ## D7 — History depends on the storage provider
@@ -153,7 +153,10 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Drafts are the only drawing data ever kept on the device, and only until they are stored.
 
 ## D16 — Interface languages
-French and English, following the browser, French by default. All strings live in one dictionary per language.
+- **The editor** is offered in every language the editor component itself offers (27 at 0.18.1). It loads only the chosen one.
+- **Skizz's own screens** are in French and English, in one dictionary per language. Any other language shows them in English. Dates and times use the browser's own formats.
+- **The choice:** the browser's language, French if the browser names none. The account menu changes it at once, without a reload, and the device remembers it.
+- **Rejected:** translating Skizz's screens into every language of the editor: nobody could check them, and each new sentence would need all of them.
 
 ## D17 — How the specification is written
 - **Lean:** product journeys with acceptance criteria ([02-requirements.md](02-requirements.md)).
@@ -161,7 +164,7 @@ French and English, following the browser, French by default. All strings live i
 - Every requirement is classified with three questions: can it be written without ambiguity? Is it already solved by a proven component? Would a failure cost data or trust?
 
 ## D18 — Hosting: Cloudflare Pages, on its own origin
-- **Choice:** the new versions are built and served on a `*.pages.dev` address.
+- **Choice:** the new versions are built and served on `skizz.pages.dev`.
 - **The `github.io` address stays in use during development.**
   - It keeps serving the current version until the user decides to retire it.
   - To keep it stable, GitHub Pages will publish a frozen `stable` branch instead of `main`. That is a repository setting, changed only with the user's approval. `stable` receives only fixes the user asks for.
@@ -190,7 +193,7 @@ French and English, following the browser, French by default. All strings live i
 
 | # | Question | Needed by | Why it matters |
 |---|---|---|---|
-| O1 | Does the GitHub App reach the repository it creates for the user when installed with "only select repositories", and can it be installed before the user has any repository? | M1 | the user requires no manual repository creation (D6) |
+| O1 | ~~Does the app reach the repository it creates?~~ **Settled** in D6: Skizz checks, and asks to install again if it does not. A first run with a brand-new account has not been replayed | — | — |
 | O2 | ~~Can Drive refuse a stale write?~~ **No** (verified). Remaining: does the revision list show a write immediately after it returns? D19 relies on it | M2 | if the list lags, an overwrite could go unnoticed |
 | O3 | ~~An edit link while the owner is offline~~ **Settled** in D9: the guest's edits are kept and saved later under the conflict rule | — | — |
 | O4 | Recheck, just before use, of the free quotas: Cloudflare Workers, D1 and Durable Objects (D3), the D1 row size limit, the GitHub REST quota (A-GH-6), and the Drive API per-user quota (not yet read) | M2–M6 | cost must stay zero, and a quota error must never look like a save |
