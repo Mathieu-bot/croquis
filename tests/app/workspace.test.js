@@ -1,0 +1,111 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fc from "fast-check";
+import { ConflictError } from "../../src/ports/storage.js";
+import { createWorkspace } from "../../src/app/workspace.js";
+import { movePaths } from "../../src/domain/paths.js";
+import { createFakeStorage } from "../fakes/fake-storage.js";
+import { createManualClock, createTextEditor, createTestEngine } from "./helpers.js";
+
+// A workspace on the home screen (no open drawing). `storage` lets a test wrap the fake's operations.
+async function home(files, wrap = (storage) => storage) {
+  const fake = createFakeStorage(files);
+  const storage = wrap(fake.storage, fake);
+  const editor = createTextEditor("{}");
+  const { engine } = createTestEngine({ storage, clock: createManualClock(), editor });
+  const workspace = createWorkspace({ storage, engine, editor });
+  await workspace.fetchListing();
+  const run = (fn) => engine.exclusive(fn);
+  return { fake, workspace, run };
+}
+
+test("creating a drawing or folder that already exists fails and changes nothing", async () => {
+  const { fake, workspace, run } = await home({ "a.excalidraw": "x", "d/.keep": "" });
+  await assert.rejects(run(() => workspace.createDrawing("a.excalidraw")), /existe déjà/);
+  await assert.rejects(run(() => workspace.createFolder("d")), /existe déjà/);
+  assert.deepEqual(fake.paths(), ["a.excalidraw", "d/.keep"]);
+});
+
+test("an incomplete listing refuses move and delete", async () => {
+  const incomplete = (storage) => ({ ...storage, list: async () => ({ ...(await storage.list()), complete: false }) });
+  const { fake, workspace, run } = await home({ "d/a.excalidraw": "a" }, incomplete);
+  await assert.rejects(run(() => workspace.moveItem("d", "e")), /trop grand/);
+  await assert.rejects(run(() => workspace.deleteItem("d")), /trop grand/);
+  assert.deepEqual(fake.paths(), ["d/a.excalidraw"]);
+});
+
+test("moving a folder follows it in the selected folder", async () => {
+  const { workspace, run } = await home({ "d/s/a.excalidraw": "a" });
+  workspace.selectFolder("d/s");
+  await run(() => workspace.moveItem("d", "e"));
+  assert.equal(workspace.selectedFolder, "e/s");
+});
+
+test("moving the folder of the open drawing saves its edit first, then follows it", async () => {
+  const fake = createFakeStorage({ "d/a.excalidraw": "v0" });
+  const editor = createTextEditor("v0");
+  const { engine } = createTestEngine({ storage: fake.storage, clock: createManualClock(), editor });
+  const workspace = createWorkspace({ storage: fake.storage, engine, editor });
+  await workspace.fetchListing();
+  engine.open({ path: "d/a.excalidraw", sha: workspace.drawingEntry("d/a.excalidraw").sha, json: "v0" });
+  engine.noteChange("loaded");
+  engine.noteChange(editor.edit()); // unsaved when the move starts
+  await engine.exclusive(() => workspace.moveItem("d", "e"));
+  assert.equal(engine.current.path, "e/a.excalidraw");
+  assert.equal(fake.textAt("e/a.excalidraw"), editor.scene);
+  assert.deepEqual(fake.paths(), ["e/a.excalidraw"]);
+});
+
+// ---------- property: F4 of docs/03-data-safety.md ----------
+
+const segment = fc.constantFrom("a", "b", "c");
+const filePath = fc.tuple(fc.array(segment, { maxLength: 2 }), fc.constantFrom("x.excalidraw", "y.excalidraw", ".keep"))
+  .map(([folders, name]) => [...folders, name].join("/"));
+const scenario = fc.record({
+  files: fc.uniqueArray(filePath, { minLength: 1, maxLength: 8 }),
+  op: fc.constantFrom("move", "delete"),
+  from: fc.array(segment, { minLength: 1, maxLength: 2 }).map((s) => s.join("/")),
+  to: fc.array(segment, { minLength: 1, maxLength: 2 }).map((s) => `${s.join("/")}z`),
+  concurrent: fc.boolean(),
+});
+
+test("property: a move or delete applies entirely, or not at all when another commit landed first", async () => {
+  await fc.assert(fc.asyncProperty(scenario, async ({ files, op, from, to, concurrent }) => {
+    const initial = Object.fromEntries(files.map((p) => [p, `text of ${p}`]));
+    // The other device commits just after the operation read its listing, before its change reaches storage.
+    let armed = false;
+    const racing = (storage, fake) => ({
+      ...storage,
+      list: async () => {
+        const listing = await storage.list();
+        if (armed) fake.externalWrite("other.excalidraw", "other device");
+        armed = false;
+        return listing;
+      },
+    });
+    const { fake, workspace, run } = await home(initial, racing);
+    armed = concurrent;
+    const before = Object.fromEntries(fake.paths().map((p) => [p, fake.textAt(p)]));
+    let expected;
+    try {
+      expected = op === "move" ? movePaths((await fake.storage.list()).entries, from, to) : null;
+    } catch {
+      return; // movePaths refuses this move (target exists or inside source): not what F4 is about
+    }
+    const touched = files.some((p) => p === from || p.startsWith(`${from}/`));
+    const result = run(() => (op === "move" ? workspace.moveItem(from, to) : workspace.deleteItem(from)));
+    if (concurrent && touched) {
+      await assert.rejects(result, ConflictError);
+      const after = Object.fromEntries(fake.paths().filter((p) => p !== "other.excalidraw").map((p) => [p, fake.textAt(p)]));
+      assert.deepEqual(after, before, "nothing changed");
+      return;
+    }
+    await result;
+    const paths = fake.paths().filter((p) => p !== "other.excalidraw");
+    const gone = op === "move" ? expected.map((c) => c.from) : files.filter((p) => p === from || p.startsWith(`${from}/`));
+    for (const p of gone) assert.ok(!paths.includes(p), `${p} still there`);
+    if (op === "move") for (const c of expected) assert.equal(fake.textAt(c.to), before[c.from], `${c.to} moved`);
+    for (const p of files.filter((q) => !gone.includes(q))) assert.equal(fake.textAt(p), before[p], `${p} untouched`);
+    assert.ok(fake.maxActive <= 1, "two storage operations ran at once");
+  }), { numRuns: 300 });
+});

@@ -1,11 +1,6 @@
 # Croquis — architecture and code rules
 
-Today the app is three files:
-- `app.js` holds the screens, the navigation and the save queue;
-- `github.js` is the GitHub client;
-- `lib.js` holds the pure rules.
-
-The save protocol, the part that must never lose data, is mixed with DOM code, so it cannot be tested without a browser. Milestone M0 moves the code into the layers below **without changing behavior**. Each later milestone adds to them.
+Before M0 the save protocol, the part that must never lose data, was mixed with DOM code in one `app.js`, so it could not be tested without a browser. Milestone M0 moved the code into the layers below without changing behavior; the save engine now runs in `node --test` against an in-memory fake storage. Each later milestone adds to them.
 
 ## Layers
 

@@ -53,7 +53,10 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 | Path | Role |
 |---|---|
 | [index.html](index.html) | page structure, styles, Content-Security-Policy |
-| [app.js](app.js) | screens, navigation, save queue (to be split into layers, see [docs/06-architecture.md](docs/06-architecture.md)) |
+| [src/main.js](src/main.js) | composition root: builds the adapters and wires the layers ([docs/06-architecture.md](docs/06-architecture.md)) |
+| [src/app/](src/app) | save queue and autosave, drawings and folders, navigation; tested in [tests/app/](tests/app) on an in-memory fake storage |
+| [src/ui/](src/ui) | screens: shell and login, home grid, dialogs, editor island |
+| [src/adapters/editor.js](src/adapters/editor.js) | the embedded editor, loaded from esm.sh at pinned versions |
 | [src/ports/storage.js](src/ports/storage.js), [src/adapters/github-storage.js](src/adapters/github-storage.js) | the storage contract, and its GitHub REST and GraphQL implementation |
 | [src/domain/](src/domain) | pure rules (paths, listing, search, dates); tested in [tests/domain/](tests/domain) with examples and property tests |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
