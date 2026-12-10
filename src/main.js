@@ -48,15 +48,16 @@ async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
 }
 
 // Once signed in: finds the drawings repository (Skizz creates it if needed) and opens it. `quiet`
-// is for a returning user at start-up: one loading screen, no sign-in steps.
+// is for a returning user at start-up: the plain loading screen, which names what it opens only
+// once there is a repository to open.
 async function openDrawingsRepo({ quiet = false } = {}) {
-  if (quiet) showLoading("Ouverture de tes dessins…");
-  else showSignInStep("repo");
+  if (!quiet) showSignInStep("repo");
   const found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
   if (found.needsInstall) {
     localStorage.removeItem(REPO_STORE); // the next click goes to GitHub's install screen
     return showLogin(quiet ? "" : "Skizz n'est installé sur aucun dépôt où ranger tes dessins : continue avec GitHub pour l'installer.");
   }
+  if (quiet) showLoading("Ouverture de tes dessins…");
   await appReady;
   if (found.choices) return showRepoChoices(found.choices, (repo) => connect(repo).catch(failSignIn));
   if (!quiet) showSignInStep("open");
