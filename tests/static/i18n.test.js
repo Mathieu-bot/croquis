@@ -41,6 +41,7 @@ test("every key of the dictionaries is used", () => {
 });
 
 test("no French text is left outside the dictionaries", () => {
-  const accented = /(["'`])(?:(?!\1)[^\\\n]|\\.)*?[À-ÖØ-öø-ÿ](?:(?!\1)[^\\\n]|\\.)*?\1/g;
+  // shortcut: spots French by its accents and guillemets; a plain sentence without any would pass.
+  const accented = /(["'`])(?:(?!\1)[^\\\n]|\\.)*?[«»À-ÖØ-öø-ÿ](?:(?!\1)[^\\\n]|\\.)*?\1/g;
   assert.deepEqual(files.flatMap((path) => [...withoutComments(read(path)).matchAll(accented)].map((m) => `${rel(path)}: ${m[0]}`)).filter((line) => !line.endsWith(': "Français"')), []);
 });
