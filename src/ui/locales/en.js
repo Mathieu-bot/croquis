@@ -45,8 +45,8 @@ export default {
 
   "menu.rename": "Rename or move",
   "menu.delete": "Delete",
-  "menu.themeLight": "Light theme",
-  "menu.themeDark": "Dark theme",
+  "menu.themeLight": "Light mode",
+  "menu.themeDark": "Dark mode",
   "menu.language": "Language",
   "menu.history": "History",
   "menu.logout": "Sign out",
@@ -82,6 +82,8 @@ export default {
   "history.close": "Close",
   "history.loading": "Loading…",
 
+  "trash.hint": "Deleted from Skizz. Nothing is ever erased from your repository.",
+  "trash.deletedOn": "Deleted on {date}",
   "trash.empty": "Nothing to restore.",
   "trash.restore": "Restore",
 

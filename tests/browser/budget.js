@@ -13,6 +13,7 @@ import { createDialog } from "../../src/ui/dialog.js";
 import { createHome } from "../../src/ui/home.js";
 import { createHistory } from "../../src/ui/history.js";
 import { createTrash } from "../../src/ui/trash.js";
+import { setupDialogs } from "../../src/ui/dom.js";
 import { translatePage, OWN_LANGUAGES } from "../../src/ui/i18n.js";
 
 const DRAWINGS = 200;
@@ -26,6 +27,7 @@ async function loadAppMarkup() {
   for (const img of page.body.querySelectorAll("img[src]")) img.src = new URL(img.getAttribute("src"), index); // relative to index.html
   document.body.replaceWith(document.adoptNode(page.body));
   translatePage();
+  setupDialogs();
   showLanguages(OWN_LANGUAGES);
 }
 

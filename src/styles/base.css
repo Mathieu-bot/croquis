@@ -40,6 +40,21 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; flex: non
 .icon-button[aria-busy="true"] svg { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before { animation: none; border-right-color: currentColor; opacity: .5; } }
+/* A line icon, drawn with the current colour. */
+.glyph { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .menu:popover-open, dialog[open] { animation: none !important; } }
+
+/* Waiting: three hand-drawn shapes, each drawing itself in turn. */
+.loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px 0; color: var(--muted); font-size: 13px; }
+.loader svg { width: 108px; height: 34px; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.loader path { stroke-dasharray: 100; animation: draw-hop 1.5s ease-in-out infinite; }
+.loader path:nth-child(1) { stroke: #4dabf7; }
+.loader path:nth-child(2) { stroke: #ff8787; animation-delay: .18s; }
+.loader path:nth-child(3) { stroke: #fcc419; animation-delay: .36s; }
+@keyframes draw-hop { 0% { stroke-dashoffset: 100; transform: translateY(0); } 40% { stroke-dashoffset: 0; transform: translateY(-3px); } 70% { stroke-dashoffset: 0; transform: translateY(0); } 100% { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .loader path { animation: none; stroke-dasharray: none; } }
+
 .error { color: var(--danger); margin: 0; }
 .error:empty { display: none; }
 

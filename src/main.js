@@ -1,5 +1,5 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
-import { $ } from "./ui/dom.js";
+import { $, setupDialogs } from "./ui/dom.js";
 import { UserError } from "./domain/errors.js";
 import { t, translatePage, initLanguage, languageAmong } from "./ui/i18n.js";
 import { systemClock } from "./ports/clock.js";
@@ -29,6 +29,7 @@ import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/add
 initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
 saveAndApplyTheme(currentTheme());
+setupDialogs();
 const session = createGitHubSession();
 const request = createGitHubApi(() => session.accessToken());
 const DATES_STORE = "skizz-commit-dates";

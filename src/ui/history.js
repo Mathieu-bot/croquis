@@ -1,5 +1,5 @@
 // The history of a drawing (R5): its versions, a preview of the one picked, and restoring it.
-import { $, runBusy } from "./dom.js";
+import { $, runBusy, loader } from "./dom.js";
 import { drawingName } from "../domain/paths.js";
 import { describeError, showErrorOrLogin } from "./shell.js";
 import { AuthError } from "../ports/storage.js";
@@ -31,7 +31,7 @@ export function createHistory({ workspace, engine, renderPreview, onChanged }) {
     for (const other of $("versions").querySelectorAll("button")) other.removeAttribute("aria-current");
     button.setAttribute("aria-current", "true");
     $("historyRestore").disabled = false;
-    $("versionPreview").replaceChildren(t("history.loading"));
+    $("versionPreview").replaceChildren(loader(t("history.loading")));
     try {
       const svg = await renderPreview(version);
       if (picked === version) $("versionPreview").replaceChildren(svg ?? t("home.thumbEmpty"));
@@ -58,7 +58,7 @@ export function createHistory({ workspace, engine, renderPreview, onChanged }) {
     $("historyError").textContent = "";
     $("historyRestore").disabled = true;
     $("versions").replaceChildren();
-    $("versionPreview").replaceChildren(t("history.loading"));
+    $("versionPreview").replaceChildren(loader(t("history.loading")));
     $("history").showModal();
     try {
       const versions = await engine.exclusive(() => workspace.versionsOf(drawing));
@@ -71,7 +71,6 @@ export function createHistory({ workspace, engine, renderPreview, onChanged }) {
     }
   }
 
-  $("historyClose").addEventListener("click", () => $("history").close());
   $("historyRestore").addEventListener("click", () => runBusy($("historyRestore"), t("history.restoring"), async () => {
     try {
       await engine.exclusive(() => workspace.restoreVersion(path, picked));

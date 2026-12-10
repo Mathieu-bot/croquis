@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-bdC21UNYYncrZMo1g9N3XIsJzTmuKuspzzzGUF10taY='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-XvW2vi8cj0epdnuOrLUA/aWntRVqBtpTQmL714pQNro='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- versioned files: written by npm run stamp -->
-  <link rel="stylesheet" href="/src/styles/base.css?v=9b076ae9b7d6">
+  <link rel="stylesheet" href="/src/styles/base.css?v=b9dabb768a03">
   <link rel="stylesheet" href="/src/styles/login.css?v=141157920329">
-  <link rel="stylesheet" href="/src/styles/home.css?v=f7eb4d240394">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=63e257af545f">
+  <link rel="stylesheet" href="/src/styles/home.css?v=0003023904b2">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=17cb4094cd9a">
   <link rel="stylesheet" href="/src/styles/editor.css?v=7b4ce9ab0d2f">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=058b68fe68db",
+    "/src/main.js": "/src/main.js?v=bc5f4cbba069",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=77c867369861",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=9c9d41ccc99d",
@@ -41,21 +41,21 @@
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=683e715bbbb4",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=ffd59aae4e5c",
-    "/src/ui/dom.js": "/src/ui/dom.js?v=585e9f0f6bee",
+    "/src/ui/dom.js": "/src/ui/dom.js?v=696394b58503",
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
-    "/src/ui/history.js": "/src/ui/history.js?v=1c0dcbf9fc1f",
+    "/src/ui/history.js": "/src/ui/history.js?v=1089ff6f88c1",
     "/src/ui/home.js": "/src/ui/home.js?v=87ab6b9ec143",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=3dbe8e5700e7",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=dd15844d9aa3",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=f87b79872dee",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=89e023a711a4",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
-    "/src/ui/shell.js": "/src/ui/shell.js?v=86cf8fedce2f",
+    "/src/ui/shell.js": "/src/ui/shell.js?v=e508608997fb",
     "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
-    "/src/ui/trash.js": "/src/ui/trash.js?v=56d22eb91594"
+    "/src/ui/trash.js": "/src/ui/trash.js?v=edc6c2fd2387"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=058b68fe68db">
+  <link rel="modulepreload" href="/src/main.js?v=bc5f4cbba069">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=77c867369861">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=9c9d41ccc99d">
@@ -80,17 +80,17 @@
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=683e715bbbb4">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=ffd59aae4e5c">
-  <link rel="modulepreload" href="/src/ui/dom.js?v=585e9f0f6bee">
+  <link rel="modulepreload" href="/src/ui/dom.js?v=696394b58503">
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
-  <link rel="modulepreload" href="/src/ui/history.js?v=1c0dcbf9fc1f">
+  <link rel="modulepreload" href="/src/ui/history.js?v=1089ff6f88c1">
   <link rel="modulepreload" href="/src/ui/home.js?v=87ab6b9ec143">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=3dbe8e5700e7">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=dd15844d9aa3">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=f87b79872dee">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=89e023a711a4">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
-  <link rel="modulepreload" href="/src/ui/shell.js?v=86cf8fedce2f">
+  <link rel="modulepreload" href="/src/ui/shell.js?v=e508608997fb">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
-  <link rel="modulepreload" href="/src/ui/trash.js?v=56d22eb91594">
+  <link rel="modulepreload" href="/src/ui/trash.js?v=edc6c2fd2387">
   <!-- /modules -->
 </head>
 <body>
@@ -167,9 +167,10 @@
         </button>
       </div>
       <div class="menu" id="accountMenu" popover>
-        <label><span data-t="menu.language"></span><select id="language"></select></label>
-        <button id="toggleTheme"></button>
-        <button id="logout" data-t="menu.logout"></button>
+        <label class="menu-item"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/></svg><select id="language" data-t-label="menu.language"></select></label>
+        <button class="menu-item" id="toggleTheme"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6.5 6.5 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span></span></button>
+        <hr>
+        <button class="menu-item" id="logout"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M9 12h12m-3-3 3 3-3 3"/></svg><span data-t="menu.logout"></span></button>
       </div>
     </aside>
     <main>
@@ -190,11 +191,11 @@
   </div>
 
   <div class="menu" id="itemMenu" popover>
-    <button id="itemRename" data-t="menu.rename"></button>
-    <button id="itemHistory" data-t="menu.history"></button>
-    <button id="itemDelete" class="danger-text" data-t="menu.delete"></button>
+    <button class="menu-item" id="itemRename"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg><span data-t="menu.rename"></span></button>
+    <button class="menu-item" id="itemHistory"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 4v5h-5"/></svg><span data-t="menu.history"></span></button>
+    <hr>
+    <button class="menu-item danger-text" id="itemDelete"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span data-t="menu.delete"></span></button>
   </div>
-
   <dialog id="dialog">
     <form id="dialogForm">
       <h2 id="dialogTitle"></h2>
@@ -213,24 +214,28 @@
     </form>
   </dialog>
 
-  <dialog id="history" aria-labelledby="historyTitle">
-    <h2 id="historyTitle"></h2>
+  <dialog id="history" class="panel" aria-labelledby="historyTitle">
+    <header class="dialog-head">
+      <span class="dialog-icon violet"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 4v5h-5"/></svg></span>
+      <div><h2 id="historyTitle"></h2></div>
+      <button class="icon-button" type="button" data-close data-t-label="history.close"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
     <div class="version-preview thumb" id="versionPreview"></div>
-    <ul class="versions" id="versions"></ul>
+    <ul class="rows versions" id="versions"></ul>
     <p class="error" id="historyError" role="alert"></p>
     <div class="dialog-actions">
-      <button class="secondary" type="button" id="historyClose" data-t="history.close"></button>
       <button class="primary" type="button" id="historyRestore" data-t="history.restore"></button>
     </div>
   </dialog>
-  <dialog id="trash" aria-labelledby="trashTitle">
-    <h2 id="trashTitle" data-t="home.trash"></h2>
-    <p id="trashStatus" role="status"></p>
-    <ul class="versions" id="trashList"></ul>
+  <dialog id="trash" class="panel" aria-labelledby="trashTitle">
+    <header class="dialog-head">
+      <span class="dialog-icon red"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></span>
+      <div><h2 id="trashTitle" data-t="home.trash"></h2><p data-t="trash.hint"></p></div>
+      <button class="icon-button" type="button" data-close data-t-label="history.close"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="dialog-status" id="trashStatus"></div>
+    <ul class="rows" id="trashList"></ul>
     <p class="error" id="trashError" role="alert"></p>
-    <div class="dialog-actions">
-      <button class="secondary" type="button" id="trashClose" data-t="history.close"></button>
-    </div>
   </dialog>
   <div id="editorView" hidden>
     <div id="editor"></div>
@@ -245,6 +250,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=058b68fe68db"></script>
+  <script type="module" src="/src/main.js?v=bc5f4cbba069"></script>
 </body>
 </html>
