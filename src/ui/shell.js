@@ -2,7 +2,7 @@
 import { $, runBusy } from "./dom.js";
 import { AuthError, ConflictError } from "../ports/storage.js";
 import { UserError } from "../domain/errors.js";
-import { t } from "./i18n.js";
+import { t, chooseLanguage, translatePage, languageAmong, OWN_LANGUAGES } from "./i18n.js";
 import { showLogin } from "./sign-in-screen.js";
 
 const THEME_STORE = "croquis-theme";
@@ -55,12 +55,29 @@ export function showAccount(owner) {
   picture.src = `https://avatars.githubusercontent.com/${encodeURIComponent(owner)}?s=64`;
 }
 
+/** Fills the account menu's language list, with each language named in itself. */
+export function showLanguages(languages) {
+  $("language").replaceChildren(...languages.map(({ code, label }) => new Option(label, code)));
+  $("language").value = languageAmong(languages.map((l) => l.code));
+}
+
 /**
- * Wires the theme switch and sign-out.
+ * Wires the language list, the theme switch and sign-out.
  * @param {object} deps
  * @param {() => void} deps.signOut   forgets the session
+ * @param {() => void} deps.onLanguageChange   redraws the texts written by script
  */
-export function setupShell({ signOut, engine }) {
+export function setupShell({ signOut, engine, onLanguageChange }) {
+  showLanguages(OWN_LANGUAGES);
+  $("language").addEventListener("change", () => {
+    chooseLanguage($("language").value, localStorage);
+    translatePage();
+    showThemeLabel();
+    if (document.querySelector(".sync").dataset.state === "saved") showSync("saved");
+    // shortcut: an error or a pending message keeps its language until the next change of state; re-translate it if that ever bothers.
+    onLanguageChange();
+  });
+
   $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {
     await engine.flush();
     if (engine.current?.dirty) return showSync("error", "error.logoutUnsaved");

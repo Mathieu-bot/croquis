@@ -11,10 +11,10 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
-  const { Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg } = await import(
+  const { Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg, languages } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
-  return { React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg };
+  return { React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg, languages };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -29,11 +29,12 @@ function sceneFingerprint(elements, appState, files) {
  * @param {ReturnType<typeof loadEditorLibraries>} deps.libraries   still loading: the editor waits for it only
  *   when a drawing is opened or previewed, so the home screen never does
  * @param {HTMLElement} deps.container
+ * @param {(codes: string[]) => string} deps.getLanguage   the user's language among the editor's
  * @param {() => "light" | "dark"} deps.getTheme
  * @param {(theme: "light" | "dark") => void} deps.onThemeChange   the editor's own theme switch was used
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
  */
-export function createEditor({ libraries, container, getTheme, onThemeChange, onSceneChange }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -58,7 +59,7 @@ export function createEditor({ libraries, container, getTheme, onThemeChange, on
       root.render(
         React.createElement(Excalidraw, {
           key: `${path}:${Date.now()}`,
-          langCode: "fr-FR",
+          langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
           UIOptions: { canvasActions: { toggleTheme: true } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true },

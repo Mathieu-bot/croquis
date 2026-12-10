@@ -6,6 +6,7 @@ import en from "../../src/ui/locales/en.js";
 import { join } from "node:path";
 import { sourceFiles, read, rel, withoutComments, ROOT } from "./source.js";
 
+// i18n.js names each language in itself ("Français").
 const files = sourceFiles().filter((path) => !rel(path).startsWith("src/ui/locales/"));
 const code = files.map((path) => withoutComments(read(path))).join("\n");
 const page = read(join(ROOT, "index.html"));
@@ -41,5 +42,5 @@ test("every key of the dictionaries is used", () => {
 
 test("no French text is left outside the dictionaries", () => {
   const accented = /(["'`])(?:(?!\1)[^\\\n]|\\.)*?[À-ÖØ-öø-ÿ](?:(?!\1)[^\\\n]|\\.)*?\1/g;
-  assert.deepEqual(files.flatMap((path) => [...withoutComments(read(path)).matchAll(accented)].map((m) => `${rel(path)}: ${m[0]}`)), []);
+  assert.deepEqual(files.flatMap((path) => [...withoutComments(read(path)).matchAll(accented)].map((m) => `${rel(path)}: ${m[0]}`)).filter((line) => !line.endsWith(': "Français"')), []);
 });

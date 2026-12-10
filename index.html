@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-9ClfWlHmNLEibbRBQf6IY2FsRJ0Dm91qPO0xoe/d+OI='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-anS9YLO0XaOz85WKRBHHbiW5aPbFSQrl3G/0Ln9V2pI='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- versioned files: written by npm run stamp -->
   <link rel="stylesheet" href="/src/styles/base.css?v=9b076ae9b7d6">
   <link rel="stylesheet" href="/src/styles/login.css?v=141157920329">
-  <link rel="stylesheet" href="/src/styles/home.css?v=f6dbf66124cd">
+  <link rel="stylesheet" href="/src/styles/home.css?v=f7eb4d240394">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=96921d6025a2">
   <link rel="stylesheet" href="/src/styles/editor.css?v=ca01d560a5e7">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=ef0f615fae22",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=1178473f2a7e",
+    "/src/main.js": "/src/main.js?v=3bc224214f5f",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=ccb899a8ec2b",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=9c9d41ccc99d",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -40,17 +40,17 @@
     "/src/ui/dom.js": "/src/ui/dom.js?v=585e9f0f6bee",
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
     "/src/ui/home.js": "/src/ui/home.js?v=526e51dc30b8",
-    "/src/ui/i18n.js": "/src/ui/i18n.js?v=2f7de63d2358",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=7baf7723c8a3",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=a27b60401b74",
+    "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=6bd2303aed8c",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=d75210fe2a21",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
-    "/src/ui/shell.js": "/src/ui/shell.js?v=65a48ec992da",
+    "/src/ui/shell.js": "/src/ui/shell.js?v=90a3043b70b2",
     "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=ef0f615fae22">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=1178473f2a7e">
+  <link rel="modulepreload" href="/src/main.js?v=3bc224214f5f">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=ccb899a8ec2b">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=9c9d41ccc99d">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -73,11 +73,11 @@
   <link rel="modulepreload" href="/src/ui/dom.js?v=585e9f0f6bee">
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
   <link rel="modulepreload" href="/src/ui/home.js?v=526e51dc30b8">
-  <link rel="modulepreload" href="/src/ui/i18n.js?v=2f7de63d2358">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=7baf7723c8a3">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=a27b60401b74">
+  <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=6bd2303aed8c">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=d75210fe2a21">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
-  <link rel="modulepreload" href="/src/ui/shell.js?v=65a48ec992da">
+  <link rel="modulepreload" href="/src/ui/shell.js?v=90a3043b70b2">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
   <!-- /modules -->
 </head>
@@ -151,6 +151,7 @@
         </button>
       </div>
       <div class="menu" id="accountMenu" popover>
+        <label><span data-t="menu.language"></span><select id="language"></select></label>
         <button id="toggleTheme"></button>
         <button id="logout" data-t="menu.logout"></button>
       </div>
@@ -208,6 +209,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=ef0f615fae22"></script>
+  <script type="module" src="/src/main.js?v=3bc224214f5f"></script>
 </body>
 </html>

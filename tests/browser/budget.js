@@ -7,11 +7,11 @@ import { systemClock } from "../../src/ports/clock.js";
 import { loadEditorLibraries, createEditor } from "../../src/adapters/editor.js";
 import { createSyncEngine } from "../../src/app/sync-engine.js";
 import { createWorkspace } from "../../src/app/workspace.js";
-import { showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../src/ui/shell.js";
+import { showSync, saveAndApplyTheme, currentTheme, showAccount, showLanguages } from "../../src/ui/shell.js";
 import { showView } from "../../src/ui/screens.js";
 import { createDialog } from "../../src/ui/dialog.js";
 import { createHome } from "../../src/ui/home.js";
-import { translatePage } from "../../src/ui/i18n.js";
+import { translatePage, OWN_LANGUAGES } from "../../src/ui/i18n.js";
 
 const DRAWINGS = 200;
 const ELEMENTS_PER_DRAWING = 40;
@@ -24,6 +24,7 @@ async function loadAppMarkup() {
   for (const img of page.body.querySelectorAll("img[src]")) img.src = new URL(img.getAttribute("src"), index); // relative to index.html
   document.body.replaceWith(document.adoptNode(page.body));
   translatePage();
+  showLanguages(OWN_LANGUAGES);
 }
 
 // A drawing of boxes and labels, in the file format the editor reads (it fills in missing fields).

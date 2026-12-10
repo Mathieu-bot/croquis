@@ -46,6 +46,7 @@ export default {
   "menu.delete": "Supprimer",
   "menu.themeLight": "Thème clair",
   "menu.themeDark": "Thème sombre",
+  "menu.language": "Langue",
   "menu.logout": "Se déconnecter",
 
   "sync.synced": "Synchronisé · privé",

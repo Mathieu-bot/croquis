@@ -1,7 +1,7 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $ } from "./ui/dom.js";
 import { UserError } from "./domain/errors.js";
-import { t, translatePage } from "./ui/i18n.js";
+import { t, translatePage, initLanguage, languageAmong } from "./ui/i18n.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
@@ -14,13 +14,14 @@ import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
 import { showView, showLoading } from "./ui/screens.js";
-import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccount, setupShell } from "./ui/shell.js";
+import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccount, setupShell, showLanguages } from "./ui/shell.js";
 import { showLogin, showWelcome, showSignInStep, showRepoChoices, setupSignIn, SIGN_IN_FAILED } from "./ui/sign-in-screen.js";
 import { createDialog } from "./ui/dialog.js";
 import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
 
+initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
 saveAndApplyTheme(currentTheme());
 const session = createGitHubSession();
@@ -55,7 +56,8 @@ const editorLibraries = loadEditorLibraries().catch((err) => {
   console.error(err);
   throw EDITOR_UNAVAILABLE;
 });
-editorLibraries.catch(() => {}); // reported where a drawing or a preview needs the editor
+// A failure is reported where a drawing or a preview needs the editor; the menu keeps French and English.
+editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
@@ -65,6 +67,7 @@ const storage = Object.fromEntries(["list", "lastModified", "read", "write", "ap
 const editor = createEditor({
   libraries: editorLibraries,
   container: $("editor"),
+  getLanguage: languageAmong,
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
@@ -192,6 +195,7 @@ setupShell({
     previews.clear();
   },
   engine,
+  onLanguageChange: () => home.render(),
 });
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
 const home = createHome({

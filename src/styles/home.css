@@ -64,6 +64,8 @@
 .menu button { width: 100%; display: block; padding: 8px 10px; border-radius: 8px; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
 .menu .danger-text { color: var(--danger); }
+.menu label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 10px; }
+.menu select { max-width: 130px; padding: 4px 6px; border: 1px solid var(--hover); border-radius: 8px; background: var(--ground); color: var(--ink); }
 #accountMenu { position: fixed; inset: auto auto 78px 12px; }
 #itemMenu { position: fixed; inset: auto; }
 
