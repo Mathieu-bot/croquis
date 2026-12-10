@@ -86,3 +86,10 @@ test("history follows a drawing through a move made by Skizz", async () => {
   assert.deepEqual(versions.map((v) => `${v.id} ${v.path}`), ["c3 d/b.excalidraw", "c2 d/b.excalidraw", "c1 a.excalidraw"]);
   assert.match(asked[2], /path=a\.excalidraw&sha=c1/);
 });
+
+test("history reads past the first page of commits", async () => {
+  const commit = (i) => ({ sha: `c${i}`, parents: [], commit: { message: "save a.excalidraw", committer: { date: "2026-12-10T10:00:00Z" } } });
+  const answers = [Array.from({ length: 100 }, (_, i) => commit(i)), [commit(100)]];
+  const storage = createGitHubStorage({ owner: "me", repo: "r", request: async () => answers.shift() });
+  assert.equal((await storage.history("a.excalidraw")).length, 101);
+});

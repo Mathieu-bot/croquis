@@ -19,8 +19,10 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
 
-// shortcut: the history lists the latest 100 versions of each name a drawing had, page further if someone needs older ones.
-const HISTORY_PAGE = 100;
+const COMMITS_PER_PAGE = 100;
+// shortcut: "recently deleted" searches the latest 500 commits (five pages asked at once, as slow as one); search
+// further if an older deletion must be restored from the app.
+const DELETION_PAGES = 5;
 
 /**
  * @param {object} config
@@ -108,7 +110,12 @@ export function createGitHubStorage({ owner, repo, request }) {
       let name = path;
       let from = BRANCH;
       for (;;) {
-        const commits = await api(`/commits?path=${encodeURIComponent(name)}&sha=${from}&per_page=${HISTORY_PAGE}`);
+        const commits = [];
+        for (let page = 1, got = COMMITS_PER_PAGE; got === COMMITS_PER_PAGE; page++) {
+          const next = await api(`/commits?path=${encodeURIComponent(name)}&sha=${from}&per_page=${COMMITS_PER_PAGE}&page=${page}`);
+          commits.push(...next);
+          got = next.length;
+        }
         versions.push(...commits.map((c) => ({ id: c.sha, path: name, date: new Date(c.commit.committer.date) })));
         const oldest = commits.at(-1);
         if (!oldest?.commit.message.startsWith("move ")) return versions;
@@ -122,10 +129,11 @@ export function createGitHubStorage({ owner, repo, request }) {
 
     readAt: ({ path, id }) => api(`/contents/${encodePath(path)}?ref=${id}`, { raw: true }),
 
-    // Skizz names each deletion "delete <path>". shortcut: only the latest 100 commits are searched; page further if
-    // a deletion older than that must be restored from the app.
+    // Skizz names each deletion "delete <path>".
     async deletions() {
-      const commits = await api(`/commits?sha=${BRANCH}&per_page=${HISTORY_PAGE}`);
+      const pages = await Promise.all(Array.from({ length: DELETION_PAGES }, (_, i) =>
+        api(`/commits?sha=${BRANCH}&per_page=${COMMITS_PER_PAGE}&page=${i + 1}`)));
+      const commits = pages.flat();
       return commits
         .filter((c) => c.commit.message.startsWith("delete ") && c.parents.length)
         .map((c) => ({ path: c.commit.message.slice("delete ".length), date: new Date(c.commit.committer.date), parent: c.parents[0].sha }));
