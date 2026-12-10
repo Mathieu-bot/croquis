@@ -55,6 +55,7 @@ export default {
   "sync.saving": "Saving…",
   "sync.device": "Kept on this device, sent when back online",
   "library.added": "Shapes added to your library",
+  "error.cannotDecrypt": "This content cannot be read: the link is incomplete or has changed.",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

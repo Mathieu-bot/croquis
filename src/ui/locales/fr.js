@@ -55,6 +55,7 @@ export default {
   "sync.saving": "Enregistrement…",
   "sync.device": "Gardé sur cet appareil, envoi au retour du réseau",
   "library.added": "Formes ajoutées à ta bibliothèque",
+  "error.cannotDecrypt": "Impossible de lire ce contenu : le lien est incomplet ou il a changé.",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 
