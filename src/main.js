@@ -98,6 +98,16 @@ const editor = createEditor({
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
   share: { label: () => t("share.button"), open: () => engine.current && share.open(engine.current.path) },
+  welcome: { heading: () => t("welcome.heading") },
+  language: {
+    label: () => t("menu.language"),
+    current: languageAmong,
+    // The account menu's list does the rest: stored choice, page texts, home.
+    select(code) {
+      $("language").value = code;
+      $("language").dispatchEvent(new Event("change"));
+    },
+  },
 });
 
 // A drawing saved without a network is on this device only: say so instead of "Synced".
@@ -343,7 +353,10 @@ setupShell({
     await recover();
     return (await drafts.orphans().catch(() => [])).length > 0 || (await github.waiting()) > 0;
   },
-  onLanguageChange: () => home.render(),
+  onLanguageChange: () => {
+    home.render();
+    editor.relanguage();
+  },
 });
 const dialog = createDialog({
   workspace,

@@ -111,14 +111,17 @@ for (const upTo of [2, 5, DRAWINGS[REWORKED].length]) {
   await storage.write(`${REWORKED}.excalidraw`, drawingOf(DRAWINGS[REWORKED].slice(0, upTo)), sha);
 }
 
+let demoLanguage = "en";
 const editor = createEditor({
   libraries: loadEditorLibraries(),
   container: document.getElementById("editor"),
-  getLanguage: () => "en",
+  getLanguage: () => demoLanguage,
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
   share: { label: () => "Share", open: () => engine.current && share.open(engine.current.path) },
+  welcome: { heading: () => "Your drawings are saved in your GitHub repository." },
+  language: { label: () => "Language", current: () => demoLanguage, select: (next) => { demoLanguage = next; editor.relanguage(); } },
 });
 const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus: showSync, onSaved: (path) => sharing.saved(path), onRetarget: () => {}, onError: console.error });
 const workspace = createWorkspace({ storage, engine, editor });

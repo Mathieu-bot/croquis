@@ -119,6 +119,7 @@ export default {
   "dialog.joinText": "This shared folder will be copied under “shared” in your drawings, then kept up to date.",
   "dialog.join": "Join",
   "dialog.joining": "One moment…",
+  "welcome.heading": "Your drawings are saved in your GitHub repository.",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

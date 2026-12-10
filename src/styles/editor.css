@@ -6,8 +6,10 @@
 #editorView .opening { display: none; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; background-color: var(--ground); }
 #editorView[data-opening] .opening { display: flex; }
 #editor { position: absolute; inset: 0; }
-.island { position: absolute; z-index: 4; top: 16px; left: 64px; display: flex; align-items: center; gap: 2px; height: 40px; max-width: calc(50vw - 300px); padding: 0 12px 0 4px; border-radius: 10px; background: var(--island); box-shadow: var(--shadow); }
-.island .name { min-width: 0; height: 32px; padding: 0 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* As high and as round as the editor's own side buttons; only its toolbar in the middle is bigger. */
+.island { position: absolute; z-index: 4; top: 15px; left: 58px; display: flex; align-items: center; gap: 2px; height: 34px; max-width: calc(50vw - 300px); padding: 0 12px 0 2px; border-radius: 7.5px; background: var(--island); box-shadow: var(--shadow); }
+.island .icon-button { width: 30px; height: 30px; border-radius: 6px; }
+.island .name { min-width: 0; height: 30px; padding: 0 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .island .name:hover { background: var(--hover); }
 .island .sync { margin-left: 4px; white-space: nowrap; }
 .island .sync-text:empty { display: none; }
@@ -22,7 +24,11 @@
 /* A visitor from a share link: nothing of the owner's to go to, share or rename. */
 #visitBadge:empty { display: none; }
 /* Sharing, top right, as on excalidraw.com. */
-.excalidraw .skizz-share { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.excalidraw .skizz-share { height: 34px; padding: 0 16px; border: 0; border-radius: 7.5px; background: var(--accent); color: var(--on-accent); font: 600 14px system-ui, sans-serif; cursor: pointer; }
 .excalidraw .skizz-share:hover { background: var(--accent-hover); }
 #visitBadge { padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
 #editorView[data-visit] #drawingName { pointer-events: none; }
+/* The empty canvas's logo, and the language list in the main menu. */
+.excalidraw .skizz-welcome { display: flex; align-items: center; gap: 12px; font: 48px/1 Excalifont, cursive; color: var(--ink); }
+.excalidraw .skizz-welcome img { width: 46px; height: 46px; }
+.excalidraw .skizz-language { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--hover); border-radius: 7.5px; background: var(--island); color: var(--ink); font: inherit; }

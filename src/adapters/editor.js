@@ -6,6 +6,20 @@ const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
 const GITHUB_ICON = "M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z";
 const SHARE_ICON = "M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4";
 
+// What an empty drawing shows, as on excalidraw.com: the logo, where drawings are kept, first steps.
+function welcomeScreen({ React, WelcomeScreen }, welcome) {
+  const item = (type, props, ...children) => React.createElement(type, props, ...children);
+  const { Center, Hints } = WelcomeScreen;
+  return item(WelcomeScreen, { key: "welcome" },
+    item(Hints.MenuHint, { key: "menu" }),
+    item(Hints.ToolbarHint, { key: "toolbar" }),
+    item(Hints.HelpHint, { key: "help" }),
+    item(Center, { key: "center" },
+      item(Center.Logo, null, item("div", { className: "skizz-welcome" }, item("img", { src: "/logo.png", alt: "" }), "Skizz")),
+      item(Center.Heading, null, welcome.heading()),
+      item(Center.Menu, null, item(Center.MenuItemLoadScene), item(Center.MenuItemHelp))));
+}
+
 // Loads React and the editor. Throws when esm.sh cannot be reached; the caller says so on screen.
 export async function loadEditorLibraries() {
   // Fonts and lazy chunks must come from esm.sh: it is the only CDN the CSP allows.
@@ -15,10 +29,10 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
-  const { Excalidraw, MainMenu, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages } = await import(
+  const { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
-  return { React, createRoot, Excalidraw, MainMenu, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages };
+  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -29,7 +43,7 @@ function sceneFingerprint(elements, appState, files) {
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
-function mainMenu({ React, MainMenu }, share) {
+function mainMenu({ React, MainMenu, languages }, share, language) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
@@ -44,7 +58,11 @@ function mainMenu({ React, MainMenu }, share) {
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
     item(MainMenu.Separator),
-    ...items(Preferences, ToggleTheme, ChangeCanvasBackground).map((entry, i) => React.cloneElement(entry, { key: `end-${i}` })),
+    ...items(Preferences, ToggleTheme).map((entry, i) => React.cloneElement(entry, { key: `end-${i}` })),
+    language && item(MainMenu.ItemCustom, { key: "language" },
+      item("select", { className: "skizz-language", "aria-label": language.label(), value: language.current(languages.map((l) => l.code)), onChange: (e) => language.select(e.target.value) },
+        ...languages.map(({ code, label }) => item("option", { key: code, value: code }, label)))),
+    item(ChangeCanvasBackground, { key: "background" }),
   );
 }
 
@@ -59,13 +77,16 @@ function mainMenu({ React, MainMenu }, share) {
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
+ * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
+ * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void }} [deps.language]
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
   let view = null; // its scroll, zoom and position on the page
   let viewListener = () => {};
+  let render = () => {};
 
   async function parse(json) {
     loaded = await libraries;
@@ -89,9 +110,10 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       let libraryArrived = false;
       const libraryItems = library?.load().then((items) => ((libraryArrived = true), items));
       // A fresh `key` remounts the editor, so undo history never leaks between drawings.
-      root.render(
+      const key = `${path}:${Date.now()}`;
+      render = () => root.render(
         React.createElement(Excalidraw, {
-          key: `${path}:${Date.now()}`,
+          key,
           langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
           viewModeEnabled: readOnly || undefined,
@@ -101,9 +123,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           onExcalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
-        }, mainMenu(loaded, share), React.createElement(CommandPalette)),
+        }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
       );
+      render();
     },
+
+    /** Redraws the open drawing's controls in the language now picked; the drawing itself is untouched. */
+    relanguage: () => api && render(),
 
     /** The shapes of a ".excalidrawlib" file. */
     async parseLibrary(json) {

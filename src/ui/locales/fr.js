@@ -119,6 +119,7 @@ export default {
   "dialog.joinText": "Ce dossier partagé sera copié dans « shared » chez toi, puis tenu à jour.",
   "dialog.join": "Rejoindre",
   "dialog.joining": "Un instant…",
+  "welcome.heading": "Tes dessins sont enregistrés dans ton dépôt GitHub.",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 
