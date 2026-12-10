@@ -13,7 +13,7 @@ import { t, plural } from "./i18n.js";
  * @param {ReturnType<import("../app/sync-engine.js").createSyncEngine>} deps.engine
  * @param {() => void} deps.onChanged   redraws the screen after an action succeeded
  */
-export function createDialog({ workspace, engine, onChanged }) {
+export function createDialog({ workspace, engine, onChanged, isShared = () => false }) {
   let dialogAction = null;
 
   $("dialogForm").addEventListener("submit", async (e) => {
@@ -117,7 +117,7 @@ export function createDialog({ workspace, engine, onChanged }) {
     const inside = workspace.visibleDrawings().filter((d) => isInside(d.path, path)).length;
     openDialog({
       title: t("dialog.deleteTitle", { name: isFolder ? baseName(path) : drawingName(path) }),
-      text: isFolder ? t("dialog.deleteFolder", { count: plural("count.drawings", inside) }) : t("dialog.deleteDrawing"),
+      text: [isFolder ? t("dialog.deleteFolder", { count: plural("count.drawings", inside) }) : t("dialog.deleteDrawing"), isShared(path) && t("dialog.deleteShared")].filter(Boolean).join(" "),
       confirm: t("dialog.delete"),
       busy: t("dialog.deleting"),
       danger: true,

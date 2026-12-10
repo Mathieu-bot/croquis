@@ -72,7 +72,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
   return {
     parse,
 
-    mount(path, scene) {
+    mount(path, scene, { readOnly = false } = {}) {
       const { React, createRoot, Excalidraw } = loaded;
       root ??= createRoot(container);
       // Changes count only once the stored library has arrived: an empty one reported before would erase it.
@@ -84,6 +84,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           key: `${path}:${Date.now()}`,
           langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
+          viewModeEnabled: readOnly || undefined,
           UIOptions: { canvasActions: { toggleTheme: true } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
@@ -97,6 +98,12 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     async parseLibrary(json) {
       loaded = await libraries;
       return loaded.loadLibraryFromBlob(new Blob([json], { type: "application/json" }), "published");
+    },
+
+    /** Shows a newer version of the open drawing, keeping where the user is looking. */
+    refresh(scene) {
+      api?.addFiles(Object.values(scene.files ?? {}));
+      api?.updateScene({ elements: scene.elements, appState: { viewBackgroundColor: scene.appState.viewBackgroundColor } });
     },
 
     /** Shows `items` in the open editor's library. */

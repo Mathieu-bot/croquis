@@ -18,7 +18,7 @@ const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "hom
  * @param {(path: string) => void} deps.showHistory   the versions of a drawing
  * @returns {{ render: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ workspace, renderPreview, dialog, showHistory }) {
+export function createHome({ workspace, renderPreview, dialog, showHistory, showShare }) {
   const { askNewDrawing, askNewFolder, askRename, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -30,6 +30,10 @@ export function createHome({ workspace, renderPreview, dialog, showHistory }) {
   $("itemRename").addEventListener("click", () => {
     $("itemMenu").hidePopover();
     askRename(menuItem);
+  });
+  $("itemShare").addEventListener("click", () => {
+    $("itemMenu").hidePopover();
+    showShare(menuItem.path);
   });
   $("itemHistory").addEventListener("click", () => {
     $("itemMenu").hidePopover();
@@ -184,7 +188,7 @@ export function createHome({ workspace, renderPreview, dialog, showHistory }) {
 
   function openItemMenu(button, item) {
     menuItem = item;
-    $("itemHistory").hidden = item.kind !== "drawing";
+    $("itemHistory").hidden = $("itemShare").hidden = item.kind !== "drawing";
     const menu = $("itemMenu");
     menu.showPopover();
     const rect = button.getBoundingClientRect();

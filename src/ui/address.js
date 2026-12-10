@@ -19,6 +19,12 @@ export function takeLibraryLink(openPath) {
   return url;
 }
 
+/** The share link this page was opened with ("#view=<space>.<key>"), or null. */
+export function viewLink() {
+  const [id, key] = (new URLSearchParams(location.hash.slice(1)).get("view") ?? "").split(".");
+  return /^[\w-]{1,64}$/.test(id) && /^[\w-]{20,128}$/.test(key ?? "") ? { id, key } : null;
+}
+
 export function navigateToDrawing(path) {
   location.hash = encodeURIComponent(path);
 }

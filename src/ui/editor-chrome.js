@@ -6,9 +6,10 @@ import { t, uiLanguage } from "./i18n.js";
 
 /**
  * Wires the back button, and the name button that renames or moves the open drawing.
- * @param {{ engine: ReturnType<import("../app/sync-engine.js").createSyncEngine>, askRename: (item: { kind: "drawing", path: string }) => void }} deps
+ * @param {{ engine: ReturnType<import("../app/sync-engine.js").createSyncEngine>, askRename: (item: { kind: "drawing", path: string }) => void, showShare: (path: string) => void }} deps
  */
-export function setupEditorChrome({ engine, askRename }) {
+export function setupEditorChrome({ engine, askRename, showShare }) {
+  $("shareDrawing").addEventListener("click", () => engine.current && showShare(engine.current.path));
   $("backHome").addEventListener("click", navigateHome);
   $("drawingName").addEventListener("click", () => engine.current && askRename({ kind: "drawing", path: engine.current.path }));
 }

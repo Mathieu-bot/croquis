@@ -16,8 +16,10 @@ const dateKey = (path, sha) => `${path}\n${sha}`;
  *   version's date never changes, so a returning user does not wait for them again
  * @param {(listing: { entries: object[], base: object, complete: boolean }) => void} [deps.saveListing]
  *   keeps each fresh listing, for restoreListing on the next visit
+ * @param {(from: string, to: string) => Promise<void>} [deps.onMoved]   part of a move: shares follow the drawing
+ * @param {(path: string) => Promise<void>} [deps.onDeleted]   part of a deletion: its shares end
  */
-export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {}, saveListing = () => {} }) {
+export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {}, saveListing = () => {}, onMoved = async () => {}, onDeleted = async () => {} }) {
   let entries = [];
   let base = null; // commit + tree the current `entries` were listed from
   let complete = true; // false when the storage could not list everything
@@ -111,6 +113,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     if (selectedFolder && isInside(selectedFolder, from)) selectedFolder = to + selectedFolder.slice(from.length);
     const open = engine.current;
     if (open && isInside(open.path, from)) engine.retarget(to + open.path.slice(from.length));
+    await onMoved(from, to);
     await fetchListing();
   }
 
@@ -121,6 +124,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     const doomed = entries.filter((e) => e.type === "blob" && isInside(e.path, path));
     if (doomed.length) await storage.apply(doomed.map((e) => ({ path: e.path, sha: null })), base, `delete ${path}`);
     if (selectedFolder && isInside(selectedFolder, path)) selectedFolder = "";
+    await onDeleted(path);
     await fetchListing();
   }
 
