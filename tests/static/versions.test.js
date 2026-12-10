@@ -47,12 +47,13 @@ test("the Content-Security-Policy allows only this site, esm.sh and the GitHub A
   assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://esm.sh"]);
   assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh;/, "the page talks only to its own server, GitHub and esm.sh");
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
-  assert.match(csp, /script-src 'self' https:\/\/esm\.sh;/);
+  assert.match(csp, /script-src 'self' https:\/\/esm\.sh 'sha256-[A-Za-z0-9+/]+=*';/, "scripts: this site, esm.sh and the import map's hash only");
 });
 
-test("the page preloads every module, so they load in parallel instead of one import level at a time", () => {
+test("index.html is stamped with the current hash of every module (run npm run stamp)", async () => {
+  const { stampedHtml } = await import("../../scripts/stamp.mjs");
   const html = read(join(ROOT, "index.html"));
-  const preloaded = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]).sort();
-  const modules = sourceFiles().map(rel).sort();
-  assert.deepEqual(preloaded, modules);
+  assert.ok(html === stampedHtml(html), "index.html is out of date: run npm run stamp");
+  const preloaded = [...html.matchAll(/<link rel="modulepreload" href="\/([^"?]+)\?v=[0-9a-f]{12}">/g)].map((m) => m[1]).sort();
+  assert.deepEqual(preloaded, sourceFiles().map(rel).sort(), "every module is preloaded, at a versioned address");
 });

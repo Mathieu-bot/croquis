@@ -5,6 +5,7 @@
     "test": "node --test",
     "tools": "node scripts/tools.mjs",
     "model": "node scripts/model.mjs",
+    "stamp": "node scripts/stamp.mjs",
     "verify": "npm test && npm run model"
   },
   "devDependencies": {
