@@ -2,3 +2,8 @@
 # (npm run stamp), so a module address never serves two contents: the browser may keep it for good.
 /src/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Pages turns modulepreload links into Link headers (Early Hints). The browser then starts loading
+# modules before it reads the import map, ignores the map, and runs unversioned, stale modules.
+/*
+  ! Link
