@@ -119,10 +119,12 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     return docs;
   }
 
-  // Seals again, with the new key, what the old one still opens. Only call inside the queue.
+  // Removes the member, then seals again, with the new key, what the old one still opens. Only call inside
+  // the queue. Every step can be repeated, so a run cut short is finished by the next one.
   async function rotate(record) {
     const meta = await spaces.describe(record.id);
     if (meta.epoch < record.epoch) {
+      await spaces.removeMember(record.id, record.removed);
       // Only pinned keys: a proof made with the old key could come from the member just removed.
       const wrappedKeys = {};
       for (const member of meta.members) {
@@ -134,7 +136,7 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     const before = storeOf(record, record.oldKey);
     const after = storeOf(record);
     for (const { path, sha } of (await before.list()).entries) await after.write(path, await before.read(sha), sha);
-    const { oldKey, rotating, ...done } = record;
+    const { oldKey, rotating, removed, ...done } = record;
     await save(done);
   }
 
@@ -250,15 +252,15 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
       });
     },
 
-    // The removed member keeps their copy; nothing written from now on reaches them.
+    // The removed member keeps their copy; nothing written from now on reaches them. The removal is saved
+    // before the server is told, so a failure on the way never leaves them trusted.
     remove(record, userId) {
       return engine.exclusive(async () => {
         await settle(record); // everything is here before the key changes
         const latest = folders().find((r) => r.id === record.id);
-        await spaces.removeMember(latest.id, userId);
         const members = { ...latest.members };
         delete members[userId]; // should they come back, only a new proof counts
-        const next = { ...latest, members, oldKey: latest.key, key: cipher.newKey(), epoch: latest.epoch + 1, invite: cipher.newKey(), rotating: true };
+        const next = { ...latest, members, oldKey: latest.key, key: cipher.newKey(), epoch: latest.epoch + 1, invite: cipher.newKey(), rotating: true, removed: userId };
         await save(next);
         await rotate(next);
       });

@@ -201,6 +201,17 @@ test("without its database the server says so, and a ticket cannot be forged or 
   assert.equal(await readTicket("other", ticket, 2000), null);
 });
 
+test("removing a member closes the invitation until a new one is set; a member leaving does not", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  const join = (as) => call("POST", `/${id}/members`, { as, headers: { "X-Invite": INVITE }, body: { publicKey: "pk", proof: PROOF } });
+  assert.equal((await join("bob")).status, 204);
+  assert.equal((await call("DELETE", `/${id}/members/me`, { as: "bob" })).status, 204);
+  assert.equal((await join("bob")).status, 204);
+  assert.equal((await call("DELETE", `/${id}/members/2`, { as: "alice" })).status, 204);
+  assert.equal((await join("bob")).status, 403);
+});
+
 test("an invitation expires, and a new one closes the old", async () => {
   const { env, call, create } = await server();
   const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });

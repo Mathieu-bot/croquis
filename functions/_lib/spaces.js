@@ -262,7 +262,10 @@ async function removeMember({ db, space, user, rights }, userId) {
   const id = userId === "me" ? user?.id : Number(userId); // "me": a member leaving
   if (!rights.owner && user?.id !== id) refuse(403, "forbidden"); // the owner removes anyone; a member leaves
   if (id === space.owner_id) refuse(400, "bad_request");
-  await run(db, "DELETE FROM members WHERE space_id = ? AND user_id = ?", space.id, id);
+  const removal = [db.prepare("DELETE FROM members WHERE space_id = ? AND user_id = ?").bind(space.id, id)];
+  // A removed member still holds the invitation: it stays closed until the key change opens a new one.
+  if (rights.owner) removal.push(db.prepare("UPDATE spaces SET invite_hash = NULL, invite_expires = NULL WHERE id = ?").bind(space.id));
+  await db.batch(removal);
   return reply(204);
 }
 
