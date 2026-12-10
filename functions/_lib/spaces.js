@@ -82,10 +82,12 @@ async function openInvitation(db, spaceId, token, now) {
 async function describeSpace({ db, space, user, rights }) {
   const docs = await all(db, "SELECT doc_id AS docId, version, blob IS NULL AS deleted, epoch FROM docs WHERE space_id = ?", space.id);
   const body = {
-    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner, ownerId: space.owner_id,
+    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner,
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
+  // Only members see who owns a folder: a link never names the account that shared it.
   if (space.kind === "folder") {
+    body.ownerId = space.owner_id;
     if (rights.owner) body.inviteExpires = space.invite_expires;
     body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey, proof FROM members WHERE space_id = ?", space.id);
     // Every key change so far, so that a member who missed some can check each one from the key they hold.

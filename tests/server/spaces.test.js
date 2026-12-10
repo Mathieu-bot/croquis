@@ -64,6 +64,14 @@ test("a read link is read by anyone, written only by its owner, and never over a
   assert.deepEqual((await call("GET", `/${id}/docs/main`)).data, Uint8Array.of(1));
 });
 
+test("a link never names the account that shared it", async () => {
+  const { call, create } = await server();
+  const id = await create();
+  assert.equal("ownerId" in (await call("GET", `/${id}`)).data, false);
+  const folder = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  assert.equal((await call("GET", `/${folder}`, { as: "alice" })).data.ownerId, 1);
+});
+
 test("an edit link writes with its secret only", async () => {
   const { call, create } = await server();
   const id = await create({ mode: "edit", writeToken: WRITE });
