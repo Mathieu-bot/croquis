@@ -7,7 +7,8 @@ import { systemClock } from "../../src/ports/clock.js";
 import { loadEditorLibraries, createEditor } from "../../src/adapters/editor.js";
 import { createSyncEngine } from "../../src/app/sync-engine.js";
 import { createWorkspace } from "../../src/app/workspace.js";
-import { showView, showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../src/ui/shell.js";
+import { showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../src/ui/shell.js";
+import { showView } from "../../src/ui/screens.js";
 import { setupDialog } from "../../src/ui/dialog.js";
 import { setupHome, renderHome } from "../../src/ui/home.js";
 
