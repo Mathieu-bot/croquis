@@ -21,6 +21,11 @@ export const drawingPath = (folder, name) => joinPath(folder, name + EXT);
 // Dot-prefixed segments (.keep, .skizz/) are app internals, never shown.
 export const isHidden = (path) => path.split("/").some((part) => part.startsWith("."));
 
+// A path someone else chose (a shared space) that may be written here: a drawing, in no hidden or parent folder.
+export const isSafeDrawingPath = (path) =>
+  typeof path === "string" && path.length <= 300 && isDrawing(path) && !path.includes("\\") &&
+  path.split("/").every((part) => part !== "" && !part.startsWith("."));
+
 export function validName(name) {
   const n = name.trim();
   return n !== "" && !/[\\/]/.test(n) && !n.startsWith(".") && !n.includes("..");

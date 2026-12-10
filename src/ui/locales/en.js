@@ -56,6 +56,12 @@ export default {
   "sync.device": "Kept on this device, sent when back online",
   "library.added": "Shapes added to your library",
   "error.cannotDecrypt": "This content cannot be read: the link is incomplete or has changed.",
+  "error.shareGone": "This share no longer exists: the link was revoked.",
+  "error.shareRefused": "You do not have access to this share.",
+  "error.shareTooLarge": "This drawing is too large to share (10 MB at most).",
+  "error.shareQuota": "The free sharing limit is reached: revoke some links.",
+  "error.shareUnavailable": "Sharing is unavailable for now. Your drawings are still saved.",
+  "error.tooManyRequests": "Too many requests at once: try again in a few minutes.",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

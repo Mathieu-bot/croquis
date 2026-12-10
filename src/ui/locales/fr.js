@@ -56,6 +56,12 @@ export default {
   "sync.device": "Gardé sur cet appareil, envoi au retour du réseau",
   "library.added": "Formes ajoutées à ta bibliothèque",
   "error.cannotDecrypt": "Impossible de lire ce contenu : le lien est incomplet ou il a changé.",
+  "error.shareGone": "Ce partage n’existe plus : le lien a été révoqué.",
+  "error.shareRefused": "Tu n’as pas accès à ce partage.",
+  "error.shareTooLarge": "Ce dessin est trop lourd pour être partagé (10 Mo au plus).",
+  "error.shareQuota": "La limite gratuite du partage est atteinte : révoque des liens.",
+  "error.shareUnavailable": "Le partage est indisponible pour le moment. Tes dessins sont toujours enregistrés.",
+  "error.tooManyRequests": "Trop d’envois d’un coup : réessaie dans quelques minutes.",
   "sync.retry": "Pas enregistré, nouvel essai…",
   "sync.conflict": "Modifié ailleurs : ta version est dans la copie « conflit ».",
 
