@@ -33,6 +33,9 @@ import { createCipher } from "./adapters/crypto.js";
 import { createServerClient } from "./adapters/server-client.js";
 import { createSpaceRecords } from "./app/space-records.js";
 import { createSharing } from "./app/sharing.js";
+import { createSharedFolders } from "./app/shared-folders.js";
+import { createMembers } from "./ui/members.js";
+import { takeJoinLink } from "./ui/address.js";
 import { createShare } from "./ui/share.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
@@ -114,6 +117,7 @@ const engine = createSyncEngine({
     workspace.recordModified(path, sha, date);
     showSaveTime(date);
     sharing.saved(path);
+    folders.saved(path);
   },
   onRetarget: (path) => {
     showDrawingTitle(path);
@@ -126,7 +130,7 @@ const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
 
 const cipher = createCipher();
 const spaces = createServerClient({ getTicket: () => session.ticket() });
-const sharing = createSharing({
+const shared = {
   storage,
   engine,
   spaces,
@@ -139,7 +143,29 @@ const sharing = createSharing({
   },
   onPulled: showPulled,
   onError: showShareError,
-});
+};
+const sharing = createSharing(shared);
+const folders = createSharedFolders(shared);
+const refreshShares = (all) => Promise.all([sharing.refresh({ all }), folders.refresh()]).catch(showShareError);
+
+// An invitation survives the sign-in it may need, whose return to this page drops the address.
+const JOIN_STORE = "skizz-invitation";
+function keepJoinLink() {
+  const link = takeJoinLink();
+  if (link) sessionStorage.setItem(JOIN_STORE, JSON.stringify(link));
+}
+keepJoinLink();
+
+function askToJoin() {
+  const link = JSON.parse(sessionStorage.getItem(JOIN_STORE) || "null");
+  if (!link || !github) return;
+  sessionStorage.removeItem(JOIN_STORE);
+  dialog.askJoin(link.name, async () => {
+    const path = await folders.join(link);
+    await workspace.fetchListing();
+    workspace.selectFolder(path);
+  });
+}
 
 // A guest changed a shared drawing: the home screen shows it, and the open drawing reloads unless edited.
 async function showPulled(paths) {
@@ -179,8 +205,8 @@ const workspace = createWorkspace({
   engine,
   editor,
   savedDates: JSON.parse(localStorage.getItem(DATES_STORE) || "[]"),
-  onMoved: (from, to) => sharing.moved(from, to).catch(showShareError),
-  onDeleted: (path) => sharing.deleted(path).catch(showShareError),
+  onMoved: (from, to) => sharing.moved(from, to).then(() => folders.moved(from, to)).catch(showShareError),
+  onDeleted: (path) => sharing.deleted(path).then(() => folders.deleted(path)).catch(showShareError),
   saveDates: (dates) => localStorage.setItem(DATES_STORE, JSON.stringify(dates)),
   saveListing(listing) {
     github.keepAll(listing.entries); // in the background, for offline
@@ -259,12 +285,13 @@ function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
   github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store: createCacheStore(openRepo) });
   library.forget();
-  sharing.forget();
+  folders.forget();
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
   addLinkedLibrary();
-  sharing.refresh({ all: true }).catch(showShareError);
+  refreshShares(true).then(() => !engine.current && home.render()); // the shared folders' marks
+  askToJoin();
 }
 
 // Saves what closed tabs left behind and sends what was written offline, then shows it.
@@ -318,7 +345,18 @@ setupShell({
   },
   onLanguageChange: () => home.render(),
 });
-const dialog = createDialog({ workspace, engine, onChanged: () => home.render(), isShared: sharing.isShared });
+const dialog = createDialog({
+  workspace,
+  engine,
+  onChanged: () => home.render(),
+  // What deleting this does to those it is shared with.
+  sharingNote(kind, path) {
+    const folder = folders.at(path);
+    if (kind === "drawing" && folder) return "dialog.deleteForAll";
+    return sharing.isShared(path) || folders.isShared(path) ? "dialog.deleteShared" : null;
+  },
+});
+const members = createMembers({ folders, onChanged: () => home.render() });
 const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path) });
 const history = createHistory({
   workspace,
@@ -332,6 +370,8 @@ const home = createHome({
   dialog,
   showHistory: history.open,
   showShare: share.open,
+  showMembers: members.open,
+  isSharedFolder: (path) => folders.at(path)?.path === path,
   async renderPreview(sha) {
     const kept = await previews.get(sha).catch(() => undefined);
     if (kept !== undefined) return kept;
@@ -344,6 +384,8 @@ setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => {
   if (visit || viewLink()) return location.reload();
+  keepJoinLink();
+  askToJoin();
   const url = takeLibraryLink(engine.current?.path);
   if (url) {
     libraryLink = url;
@@ -353,9 +395,9 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("online", () => {
   if (!github) return;
   recover();
-  sharing.refresh({ all: true }).catch(showShareError);
+  refreshShares(true);
 });
-setInterval(() => github && !document.hidden && sharing.refresh().catch(showShareError), REFRESH_EVERY);
+setInterval(() => github && !document.hidden && refreshShares(false), REFRESH_EVERY);
 window.addEventListener("pagehide", () => engine.writeDraft());
 
 window.addEventListener("beforeunload", (e) => {

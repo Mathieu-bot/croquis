@@ -179,8 +179,8 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
       });
     },
 
-    /** Who is in the folder: [{ id, login }]. */
-    members: async (record) => (await spaces.describe(record.id)).members,
+    /** Who is in the folder, and which of them owns it. */
+    describe: (record) => spaces.describe(record.id),
 
     // The removed member keeps their copy; nothing written from now on reaches them.
     remove(record, userId) {
@@ -195,11 +195,11 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     },
 
     /** The owner stops sharing; a member leaves. The folder and its drawings stay. */
-    stop(record, userId) {
+    stop(record) {
       return engine.exclusive(async () => {
         try {
           if (record.owner) await spaces.destroy(record.id);
-          else if (userId !== undefined) await spaces.removeMember(record.id, userId);
+          else await spaces.removeMember(record.id, "me");
         } catch (err) {
           if (!is(err, "error.shareGone") && !is(err, "error.shareRefused")) throw err;
         }
@@ -227,11 +227,11 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     },
 
     // Deleting a shared folder leaves it (or ends it for its owner): the others keep their drawings.
-    async deleted(path, userId) {
+    async deleted(path) {
       for (const record of (await records.load()).filter((r) => r.kind === "folder" && isInside(r.path, path))) {
         try {
           if (record.owner) await spaces.destroy(record.id);
-          else await spaces.removeMember(record.id, await userId());
+          else await spaces.removeMember(record.id, "me");
         } catch (err) {
           console.error(err); // the record goes anyway: nothing more is synchronised from here
         }

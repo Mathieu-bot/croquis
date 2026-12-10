@@ -10,6 +10,36 @@ const COPIED_FOR = 2000;
 
 export const shareLink = (record) => `${location.origin}/#view=${record.id}.${record.key}`;
 
+// Unmistakable for a moment: the button turns green with a tick, then offers to copy again.
+function showCopied(button) {
+  clearTimeout(Number(button.dataset.revert));
+  button.classList.add("copied");
+  button.replaceChildren(svgIcon(CHECK_ICON, { class: "glyph", fill: "none", stroke: "currentColor", "stroke-width": "3", "stroke-linecap": "round", "stroke-linejoin": "round" }), t("share.copied"));
+  button.dataset.revert = setTimeout(() => {
+    button.classList.remove("copied");
+    button.textContent = t("share.copy");
+  }, COPIED_FOR);
+}
+
+// A refused clipboard is only logged: the link stays selectable in its row.
+async function copy(value, button) {
+  try {
+    await navigator.clipboard.writeText(value);
+    if (button) showCopied(button);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+export function copyButton(value) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "restore copy";
+  button.textContent = t("share.copy");
+  button.addEventListener("click", () => copy(value, button));
+  return button;
+}
+
 /** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void }} deps */
 export function createShare({ sharing, onChanged = () => {} }) {
   let path = null;
@@ -22,33 +52,12 @@ export function createShare({ sharing, onChanged = () => {} }) {
       onChanged(asked);
       if (path !== asked) return;
       render();
-      copy(record, $("shareLinks").querySelector(`[data-id="${CSS.escape(record.id)}"] .restore`));
+      copy(shareLink(record), $("shareLinks").querySelector(`[data-id="${CSS.escape(record.id)}"] .copy`));
     } catch (err) {
       console.error(err);
       $("shareError").textContent = describeError(err);
     }
   }));
-
-  // The link also stays selectable in its row, for browsers that refuse the clipboard.
-  async function copy(record, button) {
-    try {
-      await navigator.clipboard.writeText(shareLink(record));
-      if (button) showCopied(button);
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  // Unmistakable for a moment: the button turns green with a tick, then offers to copy again.
-  function showCopied(button) {
-    clearTimeout(Number(button.dataset.revert));
-    button.classList.add("copied");
-    button.replaceChildren(svgIcon(CHECK_ICON, { class: "glyph", fill: "none", stroke: "currentColor", "stroke-width": "3", "stroke-linecap": "round", "stroke-linejoin": "round" }), t("share.copied"));
-    button.dataset.revert = setTimeout(() => {
-      button.classList.remove("copied");
-      button.textContent = t("share.copy");
-    }, COPIED_FOR);
-  }
 
   function row(record) {
     const mode = document.createElement("strong");
@@ -61,11 +70,6 @@ export function createShare({ sharing, onChanged = () => {} }) {
     const text = document.createElement("div");
     text.className = "row-text";
     text.append(mode, link);
-    const copyButton = document.createElement("button");
-    copyButton.type = "button";
-    copyButton.className = "restore copy";
-    copyButton.textContent = t("share.copy");
-    copyButton.addEventListener("click", () => copy(record, copyButton));
     const revoke = document.createElement("button");
     revoke.type = "button";
     revoke.className = "icon-button revoke";
@@ -84,7 +88,7 @@ export function createShare({ sharing, onChanged = () => {} }) {
     }));
     const item = document.createElement("li");
     item.dataset.id = record.id;
-    item.append(text, copyButton, revoke);
+    item.append(text, copyButton(shareLink(record)), revoke);
     return item;
   }
 

@@ -19,6 +19,8 @@ import { createServerClient } from "../../src/adapters/server-client.js";
 import { createSpaceRecords } from "../../src/app/space-records.js";
 import { createSharing } from "../../src/app/sharing.js";
 import { createShare } from "../../src/ui/share.js";
+import { createSharedFolders } from "../../src/app/shared-folders.js";
+import { createMembers } from "../../src/ui/members.js";
 import { createComments } from "../../src/app/comments.js";
 import { createCommentsPanel } from "../../src/ui/comments.js";
 
@@ -122,21 +124,27 @@ const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus:
 const workspace = createWorkspace({ storage, engine, editor });
 // Share links work when served by `node scripts/dev.mjs`, which signs the demo user in.
 const bases = new Map();
-const sharing = createSharing({
+// ?as=name opens the demo as another account, to try shared folders with two tabs.
+const who = new URLSearchParams(location.search).get("as");
+const DEV_TICKET = who ? `/dev/ticket?login=${encodeURIComponent(who)}&id=2` : "/dev/ticket?login=demo";
+const shared = {
   storage, engine, cipher: createCipher(), records: createSpaceRecords({ storage }),
-  spaces: createServerClient({ getTicket: async () => (await fetch("/dev/ticket?login=demo")).text() }),
+  spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }),
   bases: { load: (id) => structuredClone(bases.get(id) ?? {}), save: (id, base) => bases.set(id, base), drop: (id) => bases.delete(id) },
   onPulled: (paths) => console.log("pulled", paths.join()),
   onError: console.error,
-});
+};
+const sharing = createSharing(shared);
+const folders = createSharedFolders(shared);
+const members = createMembers({ folders, onChanged: () => home.render() });
 const share = createShare({ sharing });
-const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch("/dev/ticket?login=demo")).text() }), cipher: createCipher() }), editor, signedIn: () => true });
+const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() }), editor, signedIn: () => true });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
 const history = createHistory({ workspace, engine, onChanged: () => home.render(), renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)) });
 createTrash({ workspace, engine, onChanged: () => home.render() });
-const home = createHome({ workspace, dialog, showHistory: history.open, showShare: share.open, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const home = createHome({ workspace, dialog, showHistory: history.open, showShare: share.open, showMembers: members.open, isSharedFolder: (path) => folders.at(path)?.path === path, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await engine.exclusive(() => workspace.deleteItem("personal/Old moodboard.excalidraw"));
 await engine.exclusive(() => workspace.deleteItem("archive"));
 await workspace.fetchListing();
@@ -158,4 +166,4 @@ window.openDemo = async (name) => {
   comments.show(sharing.links(`${name}.excalidraw`));
 };
 window.theme = saveAndApplyTheme;
-window.demo = { engine, sharing, storage, workspace, share };
+window.demo = { engine, sharing, folders, members, storage, workspace, share };
