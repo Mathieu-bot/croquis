@@ -18,7 +18,14 @@ export function saveAndApplyTheme(next) {
   showThemeLabel();
 }
 
-const showThemeLabel = () => ($("toggleTheme").textContent = t(theme === "dark" ? "menu.themeLight" : "menu.themeDark"));
+const SUN = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19";
+const MOON = "M12 3a6.5 6.5 0 0 0 9 9 9 9 0 1 1-9-9z";
+
+function showThemeLabel() {
+  const dark = theme === "dark";
+  $("toggleTheme").querySelector("path").setAttribute("d", dark ? SUN : MOON);
+  $("toggleTheme").querySelector("span").textContent = t(dark ? "menu.themeLight" : "menu.themeDark");
+}
 
 // Shows the save state in the home account card and in the editor island.
 export const showSync = (state, key = "") => paintSync(state, t(key || (state === "saved" ? "sync.synced" : "sync.saving")), key && t(key));

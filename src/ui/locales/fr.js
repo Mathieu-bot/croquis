@@ -45,8 +45,8 @@ export default {
 
   "menu.rename": "Renommer ou déplacer",
   "menu.delete": "Supprimer",
-  "menu.themeLight": "Thème clair",
-  "menu.themeDark": "Thème sombre",
+  "menu.themeLight": "Mode clair",
+  "menu.themeDark": "Mode sombre",
   "menu.language": "Langue",
   "menu.history": "Historique",
   "menu.logout": "Se déconnecter",
@@ -82,6 +82,8 @@ export default {
   "history.close": "Fermer",
   "history.loading": "Chargement…",
 
+  "trash.hint": "Supprimés depuis Skizz. Rien n’est jamais effacé de ton dépôt.",
+  "trash.deletedOn": "Supprimé le {date}",
   "trash.empty": "Rien à restaurer.",
   "trash.restore": "Restaurer",
 
