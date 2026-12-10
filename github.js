@@ -1,5 +1,12 @@
 // Minimal GitHub REST client for the private drawings repo.
-import { toBase64 } from "./lib.js";
+
+export function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  // Chunked: spreading a huge array into fromCharCode overflows the call stack.
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 
 export class AuthError extends Error {}
 export class ConflictError extends Error {}
