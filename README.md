@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="logo.png" alt="" width="96">
-
-# Skizz
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo-light.svg" alt="Skizz" width="288">
+</picture>
+</h1>
 
 **Your Excalidraw drawings, organized, saved and yours.**<br>
 Folders, previews, autosave, history and trash, in your own private storage. Free.
