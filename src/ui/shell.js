@@ -15,7 +15,7 @@ export function showView(name) {
 }
 
 export function showLoading(message) {
-  $("loading").textContent = message;
+  $("loadingText").textContent = message;
 }
 
 export function saveAndApplyTheme(next) {
@@ -57,19 +57,50 @@ export function showAccount(owner) {
 export function showLogin(message = "") {
   showView("login");
   showLoginStatus("");
+  $("signInSteps").hidden = true;
   $("repoChoices").hidden = true;
+  $("signInGitHub").hidden = false;
   $("loginError").textContent = message;
 }
 
-/** Progress shown under the sign-in button while GitHub is being prepared. */
-export function showLoginStatus(message) {
+const SIGN_IN_STEPS = ["github", "repo", "open"];
+
+/**
+ * Shows sign-in as a list of steps in place of the button, `step` being the one in progress.
+ * @param {"github" | "repo" | "open"} step
+ * @param {string} [hint]   what the user should do now, shown under the steps
+ * @param {{ label: string, run: () => void }} [action]   a link-like button after the hint
+ */
+export function showSignInStep(step, hint = "", action) {
+  showView("login");
+  $("signInGitHub").hidden = true;
+  $("repoChoices").hidden = true;
+  $("loginError").textContent = "";
+  const current = SIGN_IN_STEPS.indexOf(step);
+  for (const item of $("signInSteps").children) {
+    const index = SIGN_IN_STEPS.indexOf(item.dataset.step);
+    item.dataset.state = index < current ? "done" : index === current ? "active" : "todo";
+  }
+  $("signInSteps").hidden = false;
+  showLoginStatus(hint, action);
+}
+
+function showLoginStatus(message, action) {
   $("loginStatus").textContent = message;
+  if (!action) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = action.label;
+  button.addEventListener("click", action.run);
+  $("loginStatus").append(" ", button);
 }
 
 /** Lists the repositories Skizz is installed on, and calls `pick` with the one the user clicks. */
 export function showRepoChoices(choices, pick) {
   showView("login");
   showLoginStatus("");
+  $("signInGitHub").hidden = true;
+  $("signInSteps").hidden = true;
   $("repoList").replaceChildren(...choices.map((repo) => {
     const button = document.createElement("button");
     button.className = "secondary";
@@ -94,10 +125,7 @@ export const SIGN_IN_FAILED = (err) =>
  * @param {() => void} deps.signOut   forgets the session
  */
 export function setupShell({ signIn, signOut, engine }) {
-  // The button stays enabled: a user who closes GitHub's popup simply clicks again (a new attempt
-  // replaces the old one, whose code would no longer match).
   $("signInGitHub").addEventListener("click", async () => {
-    $("loginError").textContent = "";
     try {
       await signIn();
     } catch (err) {

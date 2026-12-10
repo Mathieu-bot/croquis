@@ -23,6 +23,7 @@ export function createGitHubSession({
   goTo = (url) => location.assign(url),
   channel = () => new BroadcastChannel(CHANNEL),
   random = () => crypto.getRandomValues(new Uint8Array(16)),
+  closeWindow = () => window.close(),
 } = {}) {
   let renewing = null;
 
@@ -65,31 +66,78 @@ export function createGitHubSession({
     return state;
   }
 
-  // Opens GitHub to authorize Skizz (or to install it, which also authorizes), and resolves once this
-  // page holds a session. If popups are blocked, the whole page goes to GitHub and comes back.
-  function signIn({ install = false } = {}) {
-    const state = newState();
-    const url = install
-      ? `https://github.com/apps/${APP_SLUG}/installations/new?state=${state}`
-      : `https://github.com/login/oauth/authorize?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(callbackUrl())}&state=${state}`;
-    return new Promise((resolve, reject) => {
+  const authorizeUrl = (state) =>
+    `https://github.com/login/oauth/authorize?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(callbackUrl())}&state=${state}`;
+  const installUrl = (state) => `https://github.com/apps/${APP_SLUG}/installations/new?state=${state}`;
+
+  // Resolves with the code GitHub sends back for `state`, from whichever window receives it.
+  function codeFor(state) {
+    return new Promise((resolve) => {
       const listener = channel();
-      listener.onmessage = async ({ data }) => {
+      listener.onmessage = ({ data }) => {
         if (data?.state !== state || !data.code) return;
         listener.postMessage({ received: state });
         listener.close();
-        try {
-          await exchange({ code: data.code });
-          resolve();
-        } catch (err) {
-          reject(err);
-        }
+        resolve(data.code);
       };
-      if (!openPopup(url)) {
-        listener.close();
-        goTo(url);
-      }
     });
+  }
+
+  // Asks every open sign-in window to say whether it is still there; true if one answers in time.
+  function askWindows(message, answer) {
+    return new Promise((resolve) => {
+      const link = channel();
+      const timer = setTimeout(() => {
+        link.close();
+        resolve(false);
+      }, HANDOFF_WAIT);
+      link.onmessage = ({ data }) => {
+        if (data?.[answer] !== message.state) return;
+        clearTimeout(timer);
+        link.close();
+        resolve(true);
+      };
+      link.postMessage(message);
+    });
+  }
+
+  // Opens GitHub in a popup to authorize Skizz (or to install it, which also authorizes), and resolves
+  // once this page holds a session. Must run inside the click: browsers block popups opened later.
+  // If popups are blocked anyway, the whole page goes to GitHub and comes back.
+  async function signIn({ install = false } = {}) {
+    const state = newState();
+    const code = codeFor(state);
+    const url = install ? installUrl(state) : authorizeUrl(state);
+    if (!openPopup(url)) goTo(url);
+    await exchange({ code: await code });
+  }
+
+  // Sends the sign-in window that is still open, just after authorizing, on to the installation
+  // screen, so the user goes through GitHub's screens in one window. Without one, the whole page goes.
+  async function continueWithInstall() {
+    const state = newState();
+    const code = codeFor(state);
+    const url = installUrl(state);
+    if (!(await askWindows({ next: url, state }, "following"))) goTo(url);
+    await exchange({ code: await code });
+  }
+
+  /** Closes the sign-in window, if one is still open. */
+  const closeSignInWindow = () => channel().postMessage({ close: true });
+
+  // In the sign-in window, once its code is handed off: follows what the page that asked says next.
+  function followAskingPage() {
+    const link = channel();
+    link.onmessage = ({ data }) => {
+      if (data?.next) {
+        link.postMessage({ following: data.state });
+        link.close();
+        goTo(data.next);
+      } else if (data?.close) {
+        link.close();
+        closeWindow();
+      }
+    };
   }
 
   // Called once at start-up. When this page is GitHub's redirect back (it carries ?code=&state=), hands
@@ -101,23 +149,12 @@ export function createGitHubSession({
     const state = url.searchParams.get("state");
     if (!code) return "none";
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
-    if (!state || state !== store.getItem(STATE_STORE)) throw new Error("Connexion refusée : ce lien de retour de GitHub ne vient pas de cette page. Réessaie.");
+    if (!state || state !== store.getItem(STATE_STORE)) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
     store.removeItem(STATE_STORE);
-    const handedOff = await new Promise((resolve) => {
-      const link = channel();
-      const timer = setTimeout(() => {
-        link.close();
-        resolve(false);
-      }, HANDOFF_WAIT);
-      link.onmessage = ({ data }) => {
-        if (data?.received !== state) return;
-        clearTimeout(timer);
-        link.close();
-        resolve(true);
-      };
-      link.postMessage({ code, state });
-    });
-    if (handedOff) return "handed-off";
+    if (await askWindows({ code, state }, "received")) {
+      followAskingPage();
+      return "handed-off";
+    }
     await exchange({ code });
     return "signed-in";
   }
@@ -156,6 +193,8 @@ export function createGitHubSession({
       return load() !== null;
     },
     signIn,
+    continueWithInstall,
+    closeSignInWindow,
     receiveCallback,
     accessToken,
     renew,
