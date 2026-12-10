@@ -69,9 +69,9 @@ const SIGN_IN_STEPS = ["github", "repo", "open"];
  * Shows sign-in as a list of steps in place of the button, `step` being the one in progress.
  * @param {"github" | "repo" | "open"} step
  * @param {string} [hint]   what the user should do now, shown under the steps
- * @param {{ label: string, run: () => void }} [action]   a link-like button after the hint
+ * @param {{ label: string, run: () => void }[]} [actions]   link-like buttons after the hint
  */
-export function showSignInStep(step, hint = "", action) {
+export function showSignInStep(step, hint = "", actions = []) {
   showView("login");
   $("signInGitHub").hidden = true;
   $("repoChoices").hidden = true;
@@ -82,17 +82,18 @@ export function showSignInStep(step, hint = "", action) {
     item.dataset.state = index < current ? "done" : index === current ? "active" : "todo";
   }
   $("signInSteps").hidden = false;
-  showLoginStatus(hint, action);
+  showLoginStatus(hint, actions);
 }
 
-function showLoginStatus(message, action) {
+function showLoginStatus(message, actions = []) {
   $("loginStatus").textContent = message;
-  if (!action) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = action.label;
-  button.addEventListener("click", action.run);
-  $("loginStatus").append(" ", button);
+  for (const action of actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", action.run);
+    $("loginStatus").append(" ", button);
+  }
 }
 
 /** Lists the repositories Skizz is installed on, and calls `pick` with the one the user clicks. */
