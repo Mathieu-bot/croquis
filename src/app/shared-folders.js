@@ -239,6 +239,17 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
       return { ...meta, members: meta.members.map((member) => ({ ...member, doubtful: !trusted.includes(member) })) };
     },
 
+    /** Closes the current invitation link and opens a new one. */
+    renewInvitation(record) {
+      return engine.exclusive(async () => {
+        await records.refresh();
+        const latest = folders().find((r) => r.id === record.id);
+        const invite = cipher.newKey();
+        await spaces.update(latest.id, { inviteToken: invite });
+        await save({ ...latest, invite });
+      });
+    },
+
     // The removed member keeps their copy; nothing written from now on reaches them.
     remove(record, userId) {
       return engine.exclusive(async () => {

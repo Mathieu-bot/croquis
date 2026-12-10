@@ -16,6 +16,8 @@ export const LIMITS = {
   ownerPosts: 600,
 };
 
+const INVITE_LIFETIME = 7 * 24 * 60 * 60 * 1000;
+
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SECRET = /^[A-Za-z0-9_-]{20,128}$/;
 const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,200}$/;
@@ -66,9 +68,15 @@ async function createSpace({ db, request, user, now }) {
   const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?", user.id);
   if (n >= LIMITS.spaces) refuse(413, "too_many_spaces");
   const id = randomId();
-  await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, invite_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, inviteToken ? await hash(inviteToken) : null, now);
+  await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, now);
+  if (inviteToken) await openInvitation(db, id, inviteToken, now);
   return reply(201, { id });
+}
+
+// A folder has one invitation at a time, good for a few days; null closes it.
+async function openInvitation(db, spaceId, token, now) {
+  await run(db, "UPDATE spaces SET invite_hash = ?, invite_expires = ? WHERE id = ?", token && (await hash(token)), token && now + INVITE_LIFETIME, spaceId);
 }
 
 async function describeSpace({ db, space, user, rights }) {
@@ -78,6 +86,7 @@ async function describeSpace({ db, space, user, rights }) {
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
   if (space.kind === "folder") {
+    if (rights.owner) body.inviteExpires = space.invite_expires;
     body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey, proof FROM members WHERE space_id = ?", space.id);
     // Every key change so far, so that a member who missed some can check each one from the key they hold.
     if (rights.member) {
@@ -88,7 +97,7 @@ async function describeSpace({ db, space, user, rights }) {
   return reply(200, body);
 }
 
-async function changeSpace({ db, request, space }) {
+async function changeSpace({ db, request, space, now }) {
   const body = await readJson(request);
   if (!body) refuse(400, "bad_request");
   if (body.comments !== undefined) {
@@ -97,7 +106,7 @@ async function changeSpace({ db, request, space }) {
   }
   if (body.inviteToken !== undefined) {
     if (body.inviteToken !== null && !SECRET.test(body.inviteToken)) refuse(400, "bad_request");
-    await run(db, "UPDATE spaces SET invite_hash = ? WHERE id = ?", body.inviteToken === null ? null : await hash(body.inviteToken), space.id);
+    await openInvitation(db, space.id, body.inviteToken, now);
   }
   if (body.epoch !== undefined) {
     // A key rotation: the new key wrapped for each remaining member, and the old key's proof of it.
@@ -234,6 +243,7 @@ async function join({ db, request, space, user, now }) {
   const body = await readJson(request);
   const invite = request.headers.get("X-Invite");
   if (!space.invite_hash || !invite || (await hash(invite)) !== space.invite_hash) refuse(403, "invitation_refused");
+  if (space.invite_expires < now) refuse(403, "invitation_expired");
   if (!PUBLIC_KEY.test(body?.publicKey ?? "") || !PROOF.test(body?.proof ?? "")) refuse(400, "bad_request");
   // Kept as sent: only the owner's browser can check the proof.
   await run(db, "INSERT INTO members (space_id, user_id, login, public_key, proof) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET login = excluded.login, public_key = excluded.public_key, proof = excluded.proof",
