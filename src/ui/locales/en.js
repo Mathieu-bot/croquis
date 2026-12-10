@@ -92,7 +92,7 @@ export default {
   "error.editorUnavailable": "Could not load the editor: esm.sh does not answer. Check your connection, then reload the page.",
   "error.badLink": "Invalid drawing link: back to home.",
   "error.notSaved": "The open drawing could not be saved: try again in a moment.",
-  "error.logoutUnsaved": "The open drawing is not saved: sign-out cancelled, try again in a moment.",
+  "error.logoutUnsaved": "Some changes are not saved yet: sign-out cancelled, try again in a moment.",
   "error.tooBig": "The repository is too large to be listed in full: moving and deleting are disabled.",
   "error.existsInFolder": "“{name}” already exists in this folder.",
   "error.exists": "“{name}” already exists.",

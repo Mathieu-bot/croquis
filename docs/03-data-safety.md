@@ -94,8 +94,8 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ∀e. edit(e) → within 500 ms draft(e)
 ∀e. draft(e) is removed → stored(e) ∨ conflictCopy(e)
 ```
-- **Translation:** `src/adapters/indexeddb-drafts.js`, written by the sync engine; replayed on start and on reconnect through the same `write` (so F2 still applies).
-- **Checked by:** TLC (offline and tab-close actions); property tests; checklist step 12.
+- **Translation:** the sync engine writes a draft 300 ms after a change (`src/adapters/indexeddb-drafts.js`) and removes it once the storage holds it. `src/app/recover-drafts.js` saves the drafts of closed tabs at the next start and on reconnect, through the same `write` (so F2 still applies).
+- **Checked by:** TLC (a tab that closes; without drafts it must fail); tests of the engine and of the recovery; checklist step 12.
 - **Relies on:** A-BROWSER-2.
 - **Milestone:** M3.
 
@@ -136,12 +136,12 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 
 ## The model
 
-`models/tla/SaveSync.tla` describes one drawing, two devices, an exact storage with versions, and a network that loses requests or replies, then comes back. M2 adds a repairing storage (`SaveSyncRepairing.cfg`); M3 adds a tab that closes, and drafts (F5).
+`models/tla/SaveSync.tla` describes one drawing, two devices, an exact storage with versions, and a network that loses requests or replies, then comes back. M2 adds a repairing storage (`SaveSyncRepairing.cfg`); M3 added a tab that closes and is opened again, and drafts (F5).
 
 Fairness (A-NET-1): autosave timers fire, requests that are not lost are eventually answered, and failures are bounded (`MaxFailures`), so the network comes back. A refused session stops the retries until the user signs in again; that wait is outside the model, and the property tests cover the save after signing in again.
 
 | Must hold | Must fail (proves the property is not empty) |
 |---|---|
-| `SaveSync.cfg`: F1 (`NoFalseSaved`, `EditNeverLost`), F2 (`NoSilentOverwrite`), F3 (`AtMostOneInFlight`) | `SaveSyncNoQueue` (saves do not wait for each other), `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearAfterAck` (the edit is marked saved when the write returns, so an edit made meanwhile is dropped) |
+| `SaveSync.cfg`: F1 (`NoFalseSaved`, `EditNeverLost`), F2 (`NoSilentOverwrite`), F3 (`AtMostOneInFlight`) | `SaveSyncNoQueue` (saves do not wait for each other), `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearAfterAck` (the edit is marked saved when the write returns, so an edit made meanwhile is dropped), `SaveSyncNoDrafts` (a closed tab loses its unsaved edits) |
 
 `npm run tools` downloads TLC once (its checksum is pinned); `npm run model` runs TLC on each configuration and fails if the protocol breaks a property or a variant passes. `npm run verify` runs the tests, then the model. The model covers the protocol, not the JavaScript. The gap between the two is covered by the property tests, which drive the real sync engine through the same failures. That is a test, not a proof.

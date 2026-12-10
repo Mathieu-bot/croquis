@@ -92,7 +92,7 @@ export default {
   "error.editorUnavailable": "Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.",
   "error.badLink": "Lien de dessin invalide : retour à l'accueil.",
   "error.notSaved": "Le dessin ouvert n'a pas pu être enregistré : réessaie dans un instant.",
-  "error.logoutUnsaved": "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.",
+  "error.logoutUnsaved": "Des modifications ne sont pas encore enregistrées : déconnexion annulée, réessaie dans un instant.",
   "error.tooBig": "Le dépôt est trop grand pour être listé en entier : déplacer et supprimer sont désactivés.",
   "error.existsInFolder": "« {name} » existe déjà dans ce dossier.",
   "error.exists": "« {name} » existe déjà.",

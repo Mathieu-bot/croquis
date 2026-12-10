@@ -6,6 +6,9 @@ import { UserError } from "../domain/errors.js";
 
 const SAVE_DELAY = 2000;
 const RETRY_DELAY = 10000;
+const DRAFT_DELAY = 300; // F5: a draft exists within 500 ms of a change
+
+const NO_DRAFTS = { put: async () => {}, remove: async () => {} };
 
 /**
  * @param {object} deps
@@ -16,10 +19,12 @@ const RETRY_DELAY = 10000;
  * @param {(path: string, sha: string, date: Date) => void} deps.onSaved   a version of the open drawing was stored
  * @param {(path: string) => void} deps.onRetarget   the open drawing now lives at another path
  * @param {(err: Error) => void} deps.onError   a failure the screen must show (or a refused session)
+ * @param {Pick<import("../ports/drafts.js").Drafts, "put" | "remove">} [deps.drafts]   where unstored edits wait on this device
  */
-export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, onRetarget, onError }) {
+export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, onRetarget, onError, drafts = NO_DRAFTS }) {
   let current = null; // the open drawing: { path, sha, json, fingerprint, dirty }
   let saveTimer = null;
+  let draftTimer = null;
   let queue = Promise.resolve();
   let pending = 0; // queued or running operations, checked before the page closes
 
@@ -48,9 +53,25 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     if (fingerprint === current.fingerprint) return;
     current.fingerprint = fingerprint;
     current.dirty = true;
+    draftTimer ??= clock.setTimeout(writeDraft, DRAFT_DELAY);
     onStatus("dirty");
     clock.clearTimeout(saveTimer);
     saveTimer = clock.setTimeout(flush, SAVE_DELAY);
+  }
+
+  // Keeps the open drawing's unstored edits on the device. A failure never stops the save itself.
+  function writeDraft() {
+    clock.clearTimeout(draftTimer);
+    draftTimer = null;
+    if (!current || !editor.mounted || (!current.dirty && !current.writing)) return;
+    drafts.put(current.path, current.sha, editor.serialize()).catch((err) => console.error(err));
+  }
+
+  // The storage now holds what was written. Edits made since keep a draft, based on the new version.
+  function settleDraft(doc, writtenPath) {
+    doc.writing = false;
+    if (doc.path !== writtenPath || !doc.dirty) drafts.remove(writtenPath).catch((err) => console.error(err));
+    if (doc.dirty) writeDraft();
   }
 
   function flush() {
@@ -87,11 +108,16 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     if (!doc?.dirty || !editor.mounted) return;
     doc.dirty = false;
     const json = editor.serialize();
-    if (json === doc.json) return onStatus("saved");
+    if (json === doc.json) {
+      settleDraft(doc, doc.path);
+      return onStatus("saved");
+    }
+    doc.writing = true; // not stored until the storage answers
     onStatus("saving", "sync.saving");
     try {
       doc.sha = await storage.write(doc.path, json, doc.sha);
       doc.json = json;
+      settleDraft(doc, doc.path);
       recordSave(doc);
     } catch (err) {
       if (err instanceof ConflictError) return saveConflictCopy(doc, json);
@@ -105,7 +131,9 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
       const path = conflictPath(doc.path, clock.now());
       doc.sha = await storage.write(path, json, undefined, `conflict copy of ${doc.path}`);
       doc.json = json;
+      const previous = doc.path;
       retarget(path);
+      settleDraft(doc, previous);
       recordSave(doc);
       onStatus("error", "sync.conflict");
     } catch (err) {
@@ -119,6 +147,8 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     clock.clearTimeout(saveTimer);
     saveTimer = null;
     doc.dirty = true;
+    doc.writing = false;
+    writeDraft();
     if (err instanceof AuthError) return onError(err);
     console.error(err);
     onStatus("error", "sync.retry");
@@ -131,6 +161,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     close,
     noteChange,
     flush,
+    writeDraft,
     saveBeforeOperation,
     retarget,
     /** The open drawing record, or null on the home screen. */

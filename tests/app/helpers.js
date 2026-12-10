@@ -49,13 +49,14 @@ export function createTextEditor(initial) {
   };
 }
 
-export function createTestEngine({ storage, clock, editor }) {
+export function createTestEngine({ storage, clock, editor, drafts }) {
   const statuses = [];
   const errors = [];
   const engine = createSyncEngine({
     storage,
     clock,
     editor,
+    drafts,
     onStatus: (state, message) => statuses.push({ state, message }),
     onSaved: () => {},
     onRetarget: () => {},

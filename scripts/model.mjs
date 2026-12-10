@@ -15,6 +15,7 @@ const CASES = [
   { config: "SaveSyncNoQueue.cfg", violates: ["AtMostOneInFlight"] },
   { config: "SaveSyncNoVersion.cfg", violates: ["NoSilentOverwrite"] },
   { config: "SaveSyncClearAfterAck.cfg", violates: ["NoFalseSaved", "EditNeverLost"] },
+  { config: "SaveSyncNoDrafts.cfg", violates: ["NoFalseSaved", "EditNeverLost"] },
 ];
 
 if (!existsSync(JAR)) {
