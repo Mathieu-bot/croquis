@@ -20,8 +20,8 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
     return engine.exclusive(async () => {
       const path = readPath();
       const open = engine.current;
-      if (path && path !== open?.path) await mountDrawing(path);
-      else if (!path && open) await unmountDrawing();
+      if (path && path !== open?.path) await mountDrawing(path, readPath);
+      else if (!path && open) await unmountDrawing(readPath);
       else if (!path) screen.showHome();
       else screen.showEditorAgain(); // same drawing, e.g. back from the login form
     });
@@ -38,26 +38,29 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
     const open = engine.current;
     if (path && path !== open?.path) screen.showPending(path);
     else if (path) screen.showEditorAgain(); // back to it while it was saving out of sight
-    else if (open) screen.showLeaving();
+    else screen.showLeaving(); // even with no drawing open yet: one may still be loading
   }
 
-  // Only call inside the queue.
-  async function mountDrawing(path) {
+  // Only call inside the queue. Gives up if the address changed while loading: the next step in the queue
+  // follows the new one.
+  async function mountDrawing(path, readPath) {
     screen.showOpening(path);
     await workspace.saveThenFetchListing(); // fresh sha, or the first save would look like a conflict
     const entry = workspace.drawingEntry(path);
     if (!entry) throw new Error(`Le dessin « ${drawingName(path)} » est introuvable.`);
     const json = await storage.read(entry.sha);
     const scene = await editor.parse(json);
+    if (readPath() !== path) return;
     engine.open({ path, sha: entry.sha, json });
     editor.mount(path, scene);
     screen.showOpenedDrawing(path);
   }
 
   // Only call inside the queue. Saves first; the drawing stays open until then, and comes back on screen
-  // if that fails (see main.js followHash).
-  async function unmountDrawing() {
+  // if that fails (see main.js followHash). It stays open too if the user came back to it meanwhile.
+  async function unmountDrawing(readPath) {
     await workspace.saveThenFetchListing();
+    if (readPath() === engine.current.path) return;
     engine.close();
     editor.unmount();
     screen.showHome();
