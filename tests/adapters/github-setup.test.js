@@ -10,10 +10,18 @@ function github({ installations = [], owned = [], canCreate = true, createdIsRea
   const request = async (url, { method = "GET", body } = {}) => {
     calls.push(`${method} ${url.replace("https://api.github.com", "")}`);
     if (url.endsWith("/user/installations?per_page=100")) {
-      return { installations: installations.map((i, id) => ({ id, account: { login: i.org ?? "me" }, repository_selection: i.all ? "all" : "selected" })) };
+      return { installations: installations.map((i, id) => ({ id, account: { login: i.org ?? "me", type: i.org ? "Organization" : "User" }, repository_selection: i.all ? "all" : "selected" })) };
+    }
+    const one = url.match(/\/repos\/me\/([^/?]+)$/);
+    if (one) {
+      if (owned.includes(one[1]) && installations.some((i) => i.all && !i.org)) return { name: one[1], owner: { login: "me" } };
+      throw Object.assign(new Error("GitHub 404"), { status: 404 });
     }
     const m = url.match(/installations\/(\d+)\/repositories/);
-    if (m) return { repositories: reach(installations[m[1]]).map((name) => ({ name, owner: { login: "me" } })) };
+    if (m) {
+      const page = Number(new URL(url).searchParams.get("page"));
+      return { repositories: reach(installations[m[1]]).slice((page - 1) * 100, page * 100).map((name) => ({ name, owner: { login: "me" } })) };
+    }
     if (method === "POST" && url.endsWith("/user/repos")) {
       if (!canCreate) throw Object.assign(new Error("GitHub 403"), { status: 403 });
       owned.push(body.name);
@@ -37,6 +45,24 @@ test("installed on all repositories: skizz-drawings is created once, then found"
   assert.deepEqual(await findDrawingsRepo(gh.request, null), repo("skizz-drawings"));
   assert.deepEqual(await findDrawingsRepo(gh.request, null), repo("skizz-drawings"));
   assert.equal(gh.calls.filter((c) => c === "POST /user/repos").length, 1);
+});
+
+test("on all repositories, the drawings repository is found among more than a hundred, never created again", async () => {
+  const many = Array.from({ length: 150 }, (_, i) => `repo-${i}`);
+  const gh = github({ installations: [{ all: true }], owned: [...many, "skizz-drawings"] });
+  assert.deepEqual(await findDrawingsRepo(gh.request, null), repo("skizz-drawings"));
+  assert.ok(!gh.calls.includes("POST /user/repos"));
+});
+
+test("on all repositories, the repository from Croquis is found; with both, the user picks", async () => {
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ all: true }], owned: ["croquis-dessins"] }).request, null), repo("croquis-dessins"));
+  const both = github({ installations: [{ all: true }], owned: ["croquis-dessins", "skizz-drawings"] });
+  assert.deepEqual(await findDrawingsRepo(both.request, null), { choices: [{ owner: "me", name: "skizz-drawings" }, { owner: "me", name: "croquis-dessins" }] });
+});
+
+test("selected repositories are read page after page", async () => {
+  const many = Array.from({ length: 150 }, (_, i) => `repo-${i}`);
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [...many, "skizz-drawings"] }] }).request, null), repo("skizz-drawings"));
 });
 
 test("the repository chosen before wins, on all repositories too", async () => {
