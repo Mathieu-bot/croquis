@@ -2,46 +2,56 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findDrawingsRepo } from "../../src/adapters/github-setup.js";
 
-// A fake GitHub: installations with their repositories, and whether this user may create a repository.
-function github({ installations = [], canCreate = true, createdIsReached = true }) {
+// A fake GitHub: installations (all repositories or selected ones), the user's repositories, and
+// whether this user may create one.
+function github({ installations = [], owned = [], canCreate = true, createdIsReached = true }) {
   const calls = [];
+  const reach = (i) => (i.all ? owned : i.repos);
   const request = async (url, { method = "GET", body } = {}) => {
     calls.push(`${method} ${url.replace("https://api.github.com", "")}`);
-    if (url.endsWith("/user/installations?per_page=100")) return { installations: installations.map((repos, id) => ({ id })) };
+    if (url.endsWith("/user/installations?per_page=100")) {
+      return { installations: installations.map((i, id) => ({ id, repository_selection: i.all ? "all" : "selected" })) };
+    }
     const m = url.match(/installations\/(\d+)\/repositories/);
-    if (m) return { repositories: installations[m[1]].map((name) => ({ name, owner: { login: "me" } })) };
+    if (m) return { repositories: reach(installations[m[1]]).map((name) => ({ name, owner: { login: "me" } })) };
     if (method === "POST" && url.endsWith("/user/repos")) {
       if (!canCreate) throw Object.assign(new Error("GitHub 403"), { status: 403 });
-      if (createdIsReached && installations.length) installations[0].push(body.name);
+      owned.push(body.name);
+      if (createdIsReached) for (const i of installations) if (!i.all) i.repos.push(body.name);
       return { name: body.name, owner: { login: "me" } };
     }
     throw new Error(`unexpected ${url}`);
   };
   return { request, calls };
 }
+const repo = (name) => ({ repo: { owner: "me", name } });
 
-test("the one repository Skizz is installed on is the drawings repository", async () => {
-  const { request } = github({ installations: [["croquis-dessins"]] });
-  assert.deepEqual(await findDrawingsRepo(request, null), { repo: { owner: "me", name: "croquis-dessins" } });
+test("not installed anywhere: Skizz must be installed, and nothing is created before", async () => {
+  const { request, calls } = github({});
+  assert.deepEqual(await findDrawingsRepo(request, null), { needsInstall: true });
+  assert.ok(!calls.includes("POST /user/repos"));
 });
 
-test("with several, the one chosen before wins, otherwise the user chooses", async () => {
-  const { request } = github({ installations: [["a", "b"]] });
-  assert.deepEqual(await findDrawingsRepo(request, "me/b"), { repo: { owner: "me", name: "b" } });
-  assert.deepEqual(await findDrawingsRepo(request, null), { choices: [{ owner: "me", name: "a" }, { owner: "me", name: "b" }] });
+test("installed on all repositories: skizz-drawings is created once, then found", async () => {
+  const gh = github({ installations: [{ all: true }], owned: ["site", "notes"] });
+  assert.deepEqual(await findDrawingsRepo(gh.request, null), repo("skizz-drawings"));
+  assert.deepEqual(await findDrawingsRepo(gh.request, null), repo("skizz-drawings"));
+  assert.equal(gh.calls.filter((c) => c === "POST /user/repos").length, 1);
 });
 
-test("installed on no repository: Skizz creates skizz-drawings and uses it when the installation reaches it", async () => {
-  const { request, calls } = github({ installations: [[]] });
-  assert.deepEqual(await findDrawingsRepo(request, null), { repo: { owner: "me", name: "skizz-drawings" } });
-  assert.ok(calls.includes("POST /user/repos"));
+test("the repository chosen before wins, on all repositories too", async () => {
+  const { request } = github({ installations: [{ all: true }], owned: ["croquis-dessins", "site"] });
+  assert.deepEqual(await findDrawingsRepo(request, "me/croquis-dessins"), repo("croquis-dessins"));
 });
 
-test("when the new repository is not reached, or creation is refused, Skizz must be installed on it", async () => {
-  assert.deepEqual(await findDrawingsRepo(github({ installations: [[]], createdIsReached: false }).request, null), { needsInstall: true, created: { owner: "me", name: "skizz-drawings" } });
-  assert.deepEqual(await findDrawingsRepo(github({ installations: [[]], canCreate: false }).request, null), { needsInstall: true, created: null });
+test("installed on chosen repositories: one is used, several are offered", async () => {
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: ["croquis-dessins"] }] }).request, null), repo("croquis-dessins"));
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: ["a", "b"] }] }).request, null), { choices: [{ owner: "me", name: "a" }, { owner: "me", name: "b" }] });
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: ["a", "skizz-drawings"] }] }).request, null), repo("skizz-drawings"));
 });
 
-test("not installed at all: Skizz tries to create the repository, then asks for the installation", async () => {
-  assert.deepEqual(await findDrawingsRepo(github({}).request, null), { needsInstall: true, created: { owner: "me", name: "skizz-drawings" } });
+test("installed on no repository: the new one is used only if the installation reaches it", async () => {
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }] }).request, null), repo("skizz-drawings"));
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }], createdIsReached: false }).request, null), { needsInstall: true });
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ all: true }], canCreate: false }).request, null), { needsInstall: true });
 });
