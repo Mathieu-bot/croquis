@@ -24,6 +24,7 @@ export default {
 
   "home.views": "Vues",
   "home.all": "Tous les dessins",
+  "home.trash": "Supprimés récemment",
   "home.folders": "Dossiers",
   "home.newFolder": "Nouveau dossier",
   "home.account": "Compte et réglages",
@@ -80,6 +81,9 @@ export default {
   "history.restoring": "Restauration…",
   "history.close": "Fermer",
   "history.loading": "Chargement…",
+
+  "trash.empty": "Rien à restaurer.",
+  "trash.restore": "Restaurer",
 
   "editor.back": "Retour à mes dessins",
   "editor.myDrawings": "Mes dessins",

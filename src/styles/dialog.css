@@ -14,3 +14,11 @@ dialog p { margin: 0; }
 .versions button { width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; }
 .versions button:hover { background: var(--hover); }
 .versions button[aria-current] { background: var(--accent-soft); font-weight: 600; }
+
+/* Recently deleted: one row per item, its restore button at the end. */
+#trash[open] { display: flex; flex-direction: column; gap: 16px; width: min(480px, calc(100% - 32px)); }
+#trash .versions { max-height: 50vh; }
+#trash li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+#trash li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#trash li small { color: var(--muted); }
+#trash li button { width: auto; border: 1px solid var(--hover); }

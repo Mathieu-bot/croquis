@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-O/y3InunW9DDnwO/urZf9LiA9uG9RhGI4Ulj7tpGDZs='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-Fn13njt2MvMapyMX62Cuv7Gr+XK3m56hDJhEjB/9WV8='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,24 +11,24 @@
   <link rel="stylesheet" href="/src/styles/base.css?v=9b076ae9b7d6">
   <link rel="stylesheet" href="/src/styles/login.css?v=141157920329">
   <link rel="stylesheet" href="/src/styles/home.css?v=f7eb4d240394">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=fb06c622f94a">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=63e257af545f">
   <link rel="stylesheet" href="/src/styles/editor.css?v=7b4ce9ab0d2f">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=1b015ffe1082",
+    "/src/main.js": "/src/main.js?v=24b25f16b88f",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=ccb899a8ec2b",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=9c9d41ccc99d",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
-    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=05eff7abc3fa",
+    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=3d48571d945c",
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
     "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=d7cb72327371",
-    "/src/app/workspace.js": "/src/app/workspace.js?v=43c326d4ef36",
+    "/src/app/workspace.js": "/src/app/workspace.js?v=58f8084f5058",
     "/src/domain/errors.js": "/src/domain/errors.js?v=eccc537c9a79",
     "/src/domain/listing.js": "/src/domain/listing.js?v=06d402132e1a",
     "/src/domain/paths.js": "/src/domain/paths.js?v=4dd68272f4ec",
@@ -37,7 +37,7 @@
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
     "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
-    "/src/ports/storage.js": "/src/ports/storage.js?v=e133dbac7365",
+    "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=683e715bbbb4",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=ffd59aae4e5c",
     "/src/ui/dom.js": "/src/ui/dom.js?v=585e9f0f6bee",
@@ -45,27 +45,28 @@
     "/src/ui/history.js": "/src/ui/history.js?v=1c0dcbf9fc1f",
     "/src/ui/home.js": "/src/ui/home.js?v=87ab6b9ec143",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=c75c617c89fc",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=75d20ff36eff",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=3dbe8e5700e7",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=dd15844d9aa3",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
     "/src/ui/shell.js": "/src/ui/shell.js?v=86cf8fedce2f",
-    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980"
+    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
+    "/src/ui/trash.js": "/src/ui/trash.js?v=56d22eb91594"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=1b015ffe1082">
+  <link rel="modulepreload" href="/src/main.js?v=24b25f16b88f">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=ccb899a8ec2b">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=9c9d41ccc99d">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
-  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=05eff7abc3fa">
+  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=3d48571d945c">
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
   <link rel="modulepreload" href="/src/app/sync-engine.js?v=d7cb72327371">
-  <link rel="modulepreload" href="/src/app/workspace.js?v=43c326d4ef36">
+  <link rel="modulepreload" href="/src/app/workspace.js?v=58f8084f5058">
   <link rel="modulepreload" href="/src/domain/errors.js?v=eccc537c9a79">
   <link rel="modulepreload" href="/src/domain/listing.js?v=06d402132e1a">
   <link rel="modulepreload" href="/src/domain/paths.js?v=4dd68272f4ec">
@@ -74,7 +75,7 @@
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
   <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
-  <link rel="modulepreload" href="/src/ports/storage.js?v=e133dbac7365">
+  <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=683e715bbbb4">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=ffd59aae4e5c">
   <link rel="modulepreload" href="/src/ui/dom.js?v=585e9f0f6bee">
@@ -82,11 +83,12 @@
   <link rel="modulepreload" href="/src/ui/history.js?v=1c0dcbf9fc1f">
   <link rel="modulepreload" href="/src/ui/home.js?v=87ab6b9ec143">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=c75c617c89fc">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=75d20ff36eff">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=3dbe8e5700e7">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=dd15844d9aa3">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
   <link rel="modulepreload" href="/src/ui/shell.js?v=86cf8fedce2f">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
+  <link rel="modulepreload" href="/src/ui/trash.js?v=56d22eb91594">
   <!-- /modules -->
 </head>
 <body>
@@ -137,6 +139,10 @@
         <button class="nav-item" id="allDrawings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
           <span class="label" data-t="home.all"></span><span class="count" id="allCount"></span>
+        </button>
+        <button class="nav-item" id="openTrash">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+          <span class="label" data-t="home.trash"></span>
         </button>
       </nav>
       <nav class="folder-nav" aria-labelledby="foldersTitle">
@@ -215,6 +221,15 @@
       <button class="primary" type="button" id="historyRestore" data-t="history.restore"></button>
     </div>
   </dialog>
+  <dialog id="trash" aria-labelledby="trashTitle">
+    <h2 id="trashTitle" data-t="home.trash"></h2>
+    <p id="trashStatus" role="status"></p>
+    <ul class="versions" id="trashList"></ul>
+    <p class="error" id="trashError" role="alert"></p>
+    <div class="dialog-actions">
+      <button class="secondary" type="button" id="trashClose" data-t="history.close"></button>
+    </div>
+  </dialog>
   <div id="editorView" hidden>
     <div id="editor"></div>
     <div class="opening paper" aria-hidden="true">
@@ -228,6 +243,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=1b015ffe1082"></script>
+  <script type="module" src="/src/main.js?v=24b25f16b88f"></script>
 </body>
 </html>
