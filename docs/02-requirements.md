@@ -75,7 +75,8 @@ The answers give the check:
 ## R7 — Share a drawing (M4)
 - The owner creates a **read-only** link or a **can edit** link (D9). Each link has its own comment policy (R8).
 - **Read-only:** the visitor sees the drawing without an account, refreshed each time the owner saves.
-- **Can edit:** the link opens a live room (R10). If the owner is offline, the guest's edits are kept and reach the owner's storage later, under the conflict rule (D9).
+- **Can edit:** the guest changes the drawing without an account. Their edits reach the owner's storage when the owner's app is next open, under the conflict rule (D9). Seeing each other live comes with M6 (R10).
+- A drawing too large to share (over 10 MB once compressed) is refused with a message; saving it goes on as usual.
 - **Revoking** a link makes it stop working.
 - Our server never receives the drawing in readable form, nor the key (F6).
 - **Checks:** Formal (F6), Tests (revocation, refresh), Review (checklist 13).
@@ -87,7 +88,8 @@ The answers give the check:
 - **Checks:** Formal (F6), Tests (policy enforcement on the server), Review (checklist 14).
 
 ## R9 — Shared folders (M5)
-- The owner invites members with a link. Every member sees and edits the folder's drawings.
+- The owner invites members with a link. Every member sees and edits the folder's drawings, in a folder of their own storage.
+- Two members changing a drawing at the same moment get two versions: nothing is lost.
 - Removing a member stops their access to new versions (D11).
 - Each member's app keeps a copy of the shared drawings in their own storage. If our server disappears, nothing a member has opened is lost (F7).
 - **Checks:** Formal (F6, F7), Tests (membership, key rotation), Review (checklist 15).
