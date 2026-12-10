@@ -59,3 +59,13 @@ test("a shape removed here stays removed when another device wrote meanwhile", a
   await two.settle();
   assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "c"]);
 });
+
+test("adding a downloaded library keeps what was there", async () => {
+  const fake = createFakeStorage();
+  const d = device(fake);
+  d.library.changed([shape("a")]);
+  await d.settle();
+  assert.deepEqual(idsOf(await d.library.add([shape("a"), shape("b")])), ["a", "b"]);
+  await d.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "b"]);
+});

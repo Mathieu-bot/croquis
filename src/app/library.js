@@ -49,7 +49,23 @@ export function createLibrary({ storage, engine, onError }) {
     }
   }
 
+  /** The editor's library now holds `items`. */
+  function changed(items) {
+    if (signature(items) === stored) return;
+    loading = Promise.resolve(items); // the next drawing opens with them
+    engine.exclusive(() => save(items)).catch(onError);
+  }
+
   return {
+    changed,
+    /** Adds a downloaded library's shapes; returns the whole library. */
+    async add(items) {
+      const current = await this.load();
+      const have = new Set(current.map((i) => i.id));
+      const all = [...current, ...items.filter((i) => !have.has(i.id))];
+      changed(all);
+      return all;
+    },
     /** The stored shapes, asked for once per repository; [] when they cannot be read. */
     load() {
       loading ??= engine.exclusive(read).catch((err) => {
@@ -59,12 +75,6 @@ export function createLibrary({ storage, engine, onError }) {
         return [];
       });
       return loading;
-    },
-    /** The editor's library now holds `items`. */
-    changed(items) {
-      if (signature(items) === stored) return;
-      loading = Promise.resolve(items); // the next drawing opens with them
-      engine.exclusive(() => save(items)).catch(onError);
     },
     /** Another repository is in use. */
     forget() {

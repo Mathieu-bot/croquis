@@ -27,7 +27,8 @@ import { createHistory } from "./ui/history.js";
 import { createTrash } from "./ui/trash.js";
 import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
-import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
+import { hashPath, replaceAddress, restoreAddress, clearAddress, takeLibraryLink } from "./ui/address.js";
+import { downloadLibrary } from "./adapters/library-catalog.js";
 
 initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
@@ -111,6 +112,19 @@ const engine = createSyncEngine({
 const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
 
 let openRepo = null; // "owner/name" of the repository in use
+let libraryLink = takeLibraryLink(); // a library picked in the catalog, added once the repository is known
+
+async function addLinkedLibrary() {
+  const url = libraryLink;
+  if (!url || !github) return;
+  libraryLink = null;
+  try {
+    editor.setLibrary(await library.add(await editor.parseLibrary(await downloadLibrary(url))));
+    showSync("saved", "library.added");
+  } catch (err) {
+    showErrorOrLogin(err);
+  }
+}
 const workspace = createWorkspace({
   storage,
   engine,
@@ -189,6 +203,7 @@ function useRepo(repo) {
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
+  addLinkedLibrary();
 }
 
 // Saves what closed tabs left behind and sends what was written offline, then shows it.
@@ -263,7 +278,13 @@ const home = createHome({
 });
 setupEditorChrome({ engine, askRename: dialog.askRename });
 
-window.addEventListener("hashchange", () => github && followHash());
+window.addEventListener("hashchange", () => {
+  const url = takeLibraryLink(engine.current?.path);
+  if (url) {
+    libraryLink = url;
+    addLinkedLibrary();
+  } else if (github) followHash();
+});
 window.addEventListener("online", () => github && recover());
 window.addEventListener("pagehide", () => engine.writeDraft());
 

@@ -13,10 +13,10 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
-  const { Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, exportToSvg, languages } = await import(
+  const { Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportToSvg, languages } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
-  return { React, createRoot, Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, exportToSvg, languages };
+  return { React, createRoot, Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportToSvg, languages };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -92,6 +92,15 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         }, mainMenu(loaded)),
       );
     },
+
+    /** The shapes of a ".excalidrawlib" file. */
+    async parseLibrary(json) {
+      loaded = await libraries;
+      return loaded.loadLibraryFromBlob(new Blob([json], { type: "application/json" }), "published");
+    },
+
+    /** Shows `items` in the open editor's library. */
+    setLibrary: (items) => api?.updateLibrary({ libraryItems: items }),
 
     unmount() {
       api = null;
