@@ -3,7 +3,8 @@ import {
 } from "./src/domain/paths.js";
 import { folderColor, listDrawings, listFolders, matchesSearch } from "./src/domain/listing.js";
 import { relativeTime, groupByRecency } from "./src/domain/time.js";
-import { createClient, AuthError, ConflictError } from "./github.js";
+import { AuthError, ConflictError } from "./src/ports/storage.js";
+import { createGitHubStorage } from "./src/adapters/github-storage.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -89,7 +90,7 @@ function showLogin(message = "") {
 }
 
 async function connect(config) {
-  gh = createClient(config);
+  gh = createGitHubStorage(config);
   await fetchListing();
   $("avatar").textContent = config.owner.slice(0, 1).toUpperCase();
   $("accountName").textContent = config.owner;
@@ -132,7 +133,7 @@ const dateKey = (path, sha) => `${path}\n${sha}`;
 
 // Replaces the global `entries` and `base` with the repo's current state, and fills in missing commit dates.
 async function fetchListing() {
-  ({ entries, base } = await gh.listEntries());
+  ({ entries, base } = await gh.list());
   const missing = entries.filter((e) => e.type === "blob" && isDrawing(e.path) && !commitDates.has(dateKey(e.path, e.sha)));
   if (!missing.length) return;
   try {
@@ -311,7 +312,7 @@ document.addEventListener("keydown", (e) => {
 const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
 
 async function renderThumbnail(sha) {
-  const scene = await loadFromBlob(new Blob([await gh.readBlob(sha)], { type: "application/json" }), null, null);
+  const scene = await loadFromBlob(new Blob([await gh.read(sha)], { type: "application/json" }), null, null);
   const elements = scene.elements.filter((el) => !el.isDeleted);
   if (!elements.length) return null;
   return exportToSvg({
@@ -489,7 +490,7 @@ function askDelete({ kind, path }) {
 async function createDrawing(path) {
   await saveThenFetchListing();
   if (pathExists(path)) throw new Error(`« ${drawingName(path)} » existe déjà dans ce dossier.`);
-  const sha = await gh.writeFile(path, serializeAsJSON([], {}, {}, "local"), undefined, `create ${path}`);
+  const sha = await gh.write(path, serializeAsJSON([], {}, {}, "local"), undefined, `create ${path}`);
   commitDates.set(dateKey(path, sha), new Date());
   await fetchListing();
 }
@@ -498,7 +499,7 @@ async function createFolder(path) {
   await saveThenFetchListing();
   if (pathExists(path)) throw new Error(`« ${path} » existe déjà.`);
   // Git has no empty folders: a hidden .keep file makes the folder exist.
-  await gh.writeFile(`${path}/.keep`, "", undefined, `create folder ${path}`);
+  await gh.write(`${path}/.keep`, "", undefined, `create folder ${path}`);
   await fetchListing();
 }
 
@@ -507,10 +508,10 @@ async function moveItem(from, to) {
   if (from === to) return;
   await saveThenFetchListing();
   const changes = movePaths(entries, from, to);
-  await gh.commitChanges(
+  await gh.apply(
     changes.flatMap((c) => [{ path: c.to, sha: c.sha }, { path: c.from, sha: null }]),
-    `move ${from} to ${to}`,
     base,
+    `move ${from} to ${to}`,
   );
   if (selectedFolder && isInside(selectedFolder, from)) selectedFolder = to + selectedFolder.slice(from.length);
   if (current && isInside(current.path, from)) retargetOpenDrawing(to + current.path.slice(from.length));
@@ -521,7 +522,7 @@ async function moveItem(from, to) {
 async function deleteItem(path) {
   await saveThenFetchListing();
   const doomed = entries.filter((e) => e.type === "blob" && isInside(e.path, path));
-  if (doomed.length) await gh.commitChanges(doomed.map((e) => ({ path: e.path, sha: null })), `delete ${path}`, base);
+  if (doomed.length) await gh.apply(doomed.map((e) => ({ path: e.path, sha: null })), base, `delete ${path}`);
   if (selectedFolder && isInside(selectedFolder, path)) selectedFolder = "";
   await fetchListing();
 }
@@ -591,7 +592,7 @@ async function mountDrawing(path) {
   await saveThenFetchListing(); // fresh sha, or the first save would look like a conflict
   const entry = entries.find((e) => e.type === "blob" && e.path === path);
   if (!entry || !isDrawing(path)) throw new Error(`Le dessin « ${drawingName(path)} » est introuvable.`);
-  const json = await gh.readBlob(entry.sha);
+  const json = await gh.read(entry.sha);
   const scene = await loadFromBlob(new Blob([json], { type: "application/json" }), null, null);
   current = { path, sha: entry.sha, json, fingerprint: undefined, dirty: false };
   showView("editorView");
@@ -666,7 +667,7 @@ async function saveNow() {
   if (json === doc.json) return showSync("saved");
   showSync("saving", "Enregistrement…");
   try {
-    doc.sha = await gh.writeFile(doc.path, json, doc.sha);
+    doc.sha = await gh.write(doc.path, json, doc.sha);
     doc.json = json;
     recordSave(doc);
   } catch (err) {
@@ -679,7 +680,7 @@ async function saveNow() {
 async function saveConflictCopy(doc, json) {
   try {
     const path = conflictPath(doc.path);
-    doc.sha = await gh.writeFile(path, json, undefined, `conflict copy of ${doc.path}`);
+    doc.sha = await gh.write(path, json, undefined, `conflict copy of ${doc.path}`);
     doc.json = json;
     retargetOpenDrawing(path);
     recordSave(doc);
