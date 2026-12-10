@@ -130,3 +130,21 @@ test("dates kept from an earlier visit are not asked again, and only listed file
   assert.ok(again.visibleDrawings().every((d) => d.modified?.toISOString() === "2026-12-01T00:00:00.000Z"));
   assert.ok(kept.every(([key]) => !key.startsWith("gone.excalidraw")), "dates of files no longer listed are dropped");
 });
+
+test("a listing kept from an earlier visit only shows: operations list again before acting", async () => {
+  const fake = createFakeStorage({ "a.excalidraw": "x" });
+  const editor = createTextEditor("{}");
+  const { engine } = createTestEngine({ storage: fake.storage, clock: createManualClock(), editor });
+  let kept = null;
+  const first = createWorkspace({ storage: fake.storage, engine, editor, saveListing: (listing) => (kept = listing) });
+  await first.fetchListing();
+  assert.deepEqual(kept.entries.map((e) => e.path), ["a.excalidraw"]);
+
+  await fake.externalWrite("b.excalidraw", "from another device");
+  const again = createWorkspace({ storage: fake.storage, engine, editor });
+  again.restoreListing(kept);
+  assert.deepEqual(again.visibleDrawings().map((d) => d.path), ["a.excalidraw"], "shown at once, before any request");
+  await assert.rejects(engine.exclusive(() => again.createDrawing("b.excalidraw")), /existe déjà/, "the stale listing did not hide b");
+  await engine.exclusive(() => again.moveItem("a.excalidraw", "c.excalidraw"));
+  assert.deepEqual(fake.paths(), ["b.excalidraw", "c.excalidraw"], "the move built on the fresh listing kept b");
+});

@@ -6,6 +6,9 @@ const XV = "0.18.1";
 export async function loadEditorLibraries() {
   // Fonts and lazy chunks must come from esm.sh: it is the only CDN the CSP allows.
   window.EXCALIDRAW_ASSET_PATH = `https://esm.sh/@excalidraw/excalidraw@${XV}/dist/prod/`;
+  // The editor's stylesheet comes with it: in the page head it would hold back the first paint of every screen.
+  const style = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `https://esm.sh/@excalidraw/excalidraw@${XV}/dist/prod/index.css` });
+  document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
   const { Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg } = await import(
