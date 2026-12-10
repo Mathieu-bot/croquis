@@ -53,40 +53,12 @@ test("signing in opens GitHub in a popup and the code comes back to the page tha
   w.goToCallback("c0de", state);
   const popup = createGitHubSession(w.env());
   assert.equal(await popup.receiveCallback(), "handed-off");
+  assert.equal(w.closed.length, 1, "the GitHub window closes itself");
   await signedIn;
   assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c0de" }]);
   assert.equal(w.url.search, "", "the code is removed from the address");
   assert.equal(w.url.hash, "#cours%2Fplan.excalidraw");
   assert.equal(await main.accessToken(), "a1");
-});
-
-test("after authorizing, the same window goes on to install Skizz, then closes when asked", async () => {
-  const w = world();
-  const main = createGitHubSession(w.env());
-  const signedIn = main.signIn();
-  w.goToCallback("c1", new URL(w.opened[0]).searchParams.get("state"));
-  const popup = createGitHubSession(w.env());
-  assert.equal(await popup.receiveCallback(), "handed-off");
-  await signedIn;
-  const installed = main.continueWithInstall();
-  await new Promise((r) => setTimeout(r, 10));
-  const next = w.opened.at(-1);
-  assert.match(next, /^page:https:\/\/github\.com\/apps\/skizz-app\/installations\/new\?state=/, "the popup itself navigates");
-  w.goToCallback("c2", new URL(next.slice(5)).searchParams.get("state"));
-  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
-  await installed;
-  assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c1" }, { code: "c2" }]);
-  main.closeSignInWindow();
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(w.closed.length, 1);
-});
-
-test("with no sign-in window left open, installing takes the whole page to GitHub", async () => {
-  const w = world();
-  const session = createGitHubSession(w.env({ goTo: w.leavePage }));
-  session.continueWithInstall();
-  await new Promise((r) => setTimeout(r, 1600));
-  assert.match(w.opened.at(-1), /^page:https:\/\/github\.com\/apps\/skizz-app\/installations\/new/);
 });
 
 test("installing goes to the app's installation page", async () => {
@@ -163,4 +135,38 @@ test("a refused renewal ends the session with AuthError, a network failure keeps
   await assert.rejects(session.renew(), AuthError);
   assert.ok(!session.signedIn);
   await assert.rejects(session.accessToken(), AuthError);
+});
+
+test("cancelling on GitHub closes its window and brings the page that opened it back with a message", async () => {
+  const w = world();
+  const main = createGitHubSession(w.env());
+  const signedIn = main.signIn();
+  const state = new URL(w.opened[0]).searchParams.get("state");
+  w.goToCallback(null, null);
+  globalThis.history.replaceState(null, "", `/?error=access_denied&state=${state}`);
+  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
+  await assert.rejects(signedIn, /annulée/);
+  assert.equal(w.closed.length, 1);
+  assert.equal(w.exchanges.length, 0);
+  assert.equal(w.url.search, "");
+});
+
+test("a renewal another tab already made is not repeated, and a late refusal keeps its session", async () => {
+  const w = world();
+  const tabA = createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage }));
+  tabA.signIn();
+  w.goToCallback("c", JSON.parse(w.store.getItem("skizz-signin-state")).state);
+  await tabA.receiveCallback();
+  const tabB = createGitHubSession(w.env());
+  w.advance(8 * 3600 * 1000);
+  // Tab B read the session, then tab A renewed it before B's turn came.
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const tabBLocked = createGitHubSession(w.env({ withLock: async (fn) => (await gate, fn()) }));
+  const lateRenewal = tabBLocked.renew();
+  await tabA.renew();
+  release();
+  await lateRenewal;
+  assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c" }, { refresh_token: "r1" }], "B did not spend the old token");
+  assert.equal(await tabB.accessToken(), "a2");
 });

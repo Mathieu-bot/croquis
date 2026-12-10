@@ -14,7 +14,10 @@ export function showView(name) {
   for (const view of ["login", "home", "editorView"]) $(view).hidden = view !== name;
 }
 
+/** The loading screen, alone, with what is happening. */
 export function showLoading(message) {
+  showView(null);
+  $("loading").hidden = false;
   $("loadingText").textContent = message;
 }
 
@@ -106,7 +109,10 @@ export function showRepoChoices(choices, pick) {
     const button = document.createElement("button");
     button.className = "secondary";
     button.textContent = `${repo.owner}/${repo.name}`;
-    button.addEventListener("click", () => pick(repo));
+    button.addEventListener("click", () => {
+      for (const other of $("repoList").querySelectorAll("button")) other.disabled = true; // one pick only
+      pick(repo);
+    });
     const item = document.createElement("li");
     item.append(button);
     return item;
@@ -119,13 +125,8 @@ export const SIGN_IN_FAILED = (err) =>
   : err.status === 403 ? "GitHub refuse l'accès : vérifie que Skizz est installé sur ton dépôt de dessins."
   : `Connexion impossible (${err.message}).`;
 
-/**
- * Wires the sign-in button, the theme switch and sign-out.
- * @param {object} deps
- * @param {() => Promise<void>} deps.signIn   the whole sign-in, from GitHub's screen to the open drawings
- * @param {() => void} deps.signOut   forgets the session
- */
-export function setupShell({ signIn, signOut, engine }) {
+/** @param {() => Promise<void>} signIn   the whole sign-in, from GitHub's screen to the open drawings */
+export function setupSignIn(signIn) {
   $("signInGitHub").addEventListener("click", async () => {
     try {
       await signIn();
@@ -134,7 +135,14 @@ export function setupShell({ signIn, signOut, engine }) {
       showLogin(SIGN_IN_FAILED(err));
     }
   });
+}
 
+/**
+ * Wires the theme switch and sign-out.
+ * @param {object} deps
+ * @param {() => void} deps.signOut   forgets the session
+ */
+export function setupShell({ signOut, engine }) {
   $("logout").addEventListener("click", async () => {
     await engine.flush();
     if (engine.current?.dirty) return showSync("error", "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.");
