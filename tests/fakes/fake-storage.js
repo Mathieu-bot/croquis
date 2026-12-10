@@ -116,6 +116,7 @@ export function createFakeStorage(initialFiles = {}) {
     externalWrite,
     /** Queue failures for the next operations, in order. */
     failNext: (...kinds) => failures.push(...kinds),
+    clearFailures: () => failures.splice(0),
     textAt: (path) => files.get(path)?.text,
     paths: () => [...files.keys()].sort(),
     everStored: (text) => [...contents.values()].includes(text),

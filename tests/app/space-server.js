@@ -11,9 +11,10 @@ export function createSpaceServer() {
   const env = { DB: createD1(), TICKET_SECRET: SECRET };
   const sent = []; // every request body, to check what leaves the device
   let down = false;
+  let left = Infinity; // requests answered before the network drops
 
   const fetchFn = async (path, init) => {
-    if (down) throw new TypeError("fetch failed");
+    if (down || left-- <= 0) throw new TypeError("fetch failed");
     if (init.body !== undefined) sent.push(init.body);
     return handleSpaces({ request: new Request(ORIGIN + path, { ...init, headers: { Origin: ORIGIN, ...init.headers } }), env });
   };
@@ -21,6 +22,7 @@ export function createSpaceServer() {
   return {
     sent,
     setDown: (value) => (down = value),
+    failAfter: (requests) => (left = requests),
     /** A client signed in as `login`, or anonymous. */
     client(login, id = 1) {
       return createServerClient({ fetchFn, getTicket: async () => (login ? signTicket(SECRET, { id, login }) : null) });

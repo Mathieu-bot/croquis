@@ -121,13 +121,13 @@ test("a folder is for its members: invited in, removed out", async () => {
   assert.deepEqual([meta.epoch, meta.wrappedKey, meta.members.length], [2, "wrapped", 1]);
 });
 
-test("a deleted document is marked, and can be created again", async () => {
+test("a deleted document stays marked, and its id is never used again", async () => {
   const { call, create } = await server();
   const id = await create();
   await put(call, id, "d", Uint8Array.of(1), "*", { as: "alice" });
   assert.equal((await call("DELETE", `/${id}/docs/d`, { as: "alice", headers: { "If-Match": "1" } })).status, 200);
   assert.deepEqual((await call("GET", `/${id}`)).data.docs, [{ docId: "d", version: 2, deleted: true, epoch: 1 }]);
-  assert.equal((await put(call, id, "d", Uint8Array.of(2), "*", { as: "alice" })).status, 200);
+  for (const ifMatch of ["*", "2"]) assert.equal((await put(call, id, "d", Uint8Array.of(2), ifMatch, { as: "alice" })).status, 412);
 });
 
 test("without its database the server says so, and a ticket cannot be forged or outlive its time", async () => {

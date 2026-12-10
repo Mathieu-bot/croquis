@@ -145,7 +145,8 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
   const bytes = await readBytes(request, LIMITS.doc);
   if (!bytes) refuse(413, "too_large");
   const current = await first(db, "SELECT version, blob, size FROM docs WHERE space_id = ? AND doc_id = ?", space.id, docId);
-  if (expected === null ? current?.blob : current?.version !== expected) refuse(412, "stale");
+  // A document id is never used again once deleted: the others still read it as "deleted".
+  if (expected === null ? current : !current?.blob || current.version !== expected) refuse(412, "stale");
 
   const used = await first(db, "SELECT COALESCE(SUM(d.size), 0) AS bytes FROM docs d JOIN spaces s ON s.id = d.space_id WHERE s.owner_id = ?", space.owner_id);
   if (used.bytes - (current?.size ?? 0) + bytes.length > LIMITS.bytes) refuse(413, "quota_full");
