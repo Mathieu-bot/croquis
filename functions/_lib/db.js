@@ -2,7 +2,7 @@
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS spaces (id TEXT PRIMARY KEY, kind TEXT NOT NULL, mode TEXT NOT NULL, comments TEXT NOT NULL,
-     owner_id INTEGER NOT NULL, write_hash TEXT, invite_hash TEXT, epoch INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
+     owner_id INTEGER NOT NULL, write_hash TEXT, invite_hash TEXT, invite_expires INTEGER, epoch INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS docs (space_id TEXT NOT NULL, doc_id TEXT NOT NULL, version INTEGER NOT NULL, blob TEXT,
      size INTEGER NOT NULL, epoch INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (space_id, doc_id))`,
   `CREATE TABLE IF NOT EXISTS chunks (blob TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (blob, n))`,

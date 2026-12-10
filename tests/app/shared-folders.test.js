@@ -75,6 +75,15 @@ test("members see the folder's drawings, and only them; changes, new drawings an
   assert.deepEqual([...alice.errors, ...bob.errors], []);
 });
 
+test("a new invitation replaces the old one", async () => {
+  const { server, alice, record } = await team();
+  const old = link(alice, record);
+  await alice.folders.renewInvitation(record);
+  const carol = person(server, "carol", 3);
+  await assert.rejects(carol.folders.join(old), { key: "error.shareRefused" });
+  assert.ok(await carol.folders.join(link(alice, alice.folders.at("team"))));
+});
+
 test("if the server vanishes, everyone keeps their drawings", async () => {
   const { server, alice, bob } = await team();
   server.setDown(true);

@@ -171,3 +171,19 @@ test("without its database the server says so, and a ticket cannot be forged or 
   assert.equal(await readTicket(SECRET, ticket, 1000 + 10 * 3600 * 1000), null);
   assert.equal(await readTicket("other", ticket, 2000), null);
 });
+
+test("an invitation expires, and a new one closes the old", async () => {
+  const { env, call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  const join = (as, invite) => call("POST", `/${id}/members`, { as, headers: { "X-Invite": invite }, body: { publicKey: "pk", proof: PROOF } });
+  assert.equal((await join("alice", INVITE)).status, 204);
+  const { inviteExpires } = (await call("GET", `/${id}`, { as: "alice" })).data;
+  assert.ok(inviteExpires > Date.now() + 6 * 24 * 60 * 60 * 1000);
+  await env.DB.prepare("UPDATE spaces SET invite_expires = 1 WHERE id = ?").bind(id).run();
+  const late = await join("bob", INVITE);
+  assert.deepEqual([late.status, late.data.error], [403, "invitation_expired"]);
+  const next = "n".repeat(43);
+  assert.equal((await call("PATCH", `/${id}`, { as: "alice", body: { inviteToken: next } })).status, 204);
+  assert.equal((await join("bob", INVITE)).status, 403);
+  assert.equal((await join("bob", next)).status, 204);
+});

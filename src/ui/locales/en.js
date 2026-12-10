@@ -122,6 +122,10 @@ export default {
   "dialog.join": "Join",
   "dialog.joining": "One moment…",
   "welcome.heading": "Your drawings are saved in your GitHub repository.",
+  "error.inviteExpired": "This invitation link has expired. Ask for a new one.",
+  "members.expires": "Good until {date}",
+  "members.expired": "Expired: make a new link",
+  "members.renew": "New link",
   "sync.retry": "Not saved, trying again…",
   "sync.conflict": "Changed elsewhere: your version is in the “conflit” copy.",
 

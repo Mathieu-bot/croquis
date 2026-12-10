@@ -3,7 +3,7 @@ import { $, runBusy, loader } from "./dom.js";
 import { copyButton } from "./share.js";
 import { baseName } from "../domain/paths.js";
 import { describeError } from "./shell.js";
-import { t } from "./i18n.js";
+import { t, uiLanguage } from "./i18n.js";
 
 /**
  * @param {object} deps
@@ -48,7 +48,7 @@ export function createMembers({ folders, onChanged }) {
     return button;
   }
 
-  function invitation(record) {
+  function invitation(record, expires) {
     const value = `${location.origin}/#join=${folders.invitation(record)}`;
     const link = element("input");
     link.readOnly = true;
@@ -56,9 +56,13 @@ export function createMembers({ folders, onChanged }) {
     link.setAttribute("aria-label", t("members.invite"));
     link.addEventListener("focus", () => link.select());
     const text = element("div", "row-text");
-    text.append(element("strong", "", t("members.invite")), link);
+    const until = expires < Date.now() ? t("members.expired") : t("members.expires", { date: new Date(expires).toLocaleDateString(uiLanguage()) });
+    text.append(element("strong", "", t("members.invite")), link, element("small", "", until));
+    const renew = element("button", "restore", t("members.renew"));
+    renew.type = "button";
+    renew.addEventListener("click", () => act(renew, t("members.removing"), () => folders.renewInvitation(record)));
     const row = element("div", "invite-row");
-    row.append(text, copyButton(value));
+    row.append(text, renew, copyButton(value));
     return row;
   }
 
@@ -89,8 +93,9 @@ export function createMembers({ folders, onChanged }) {
     $("membersBody").replaceChildren(loader(t("members.loading")));
     let members = [];
     let ownerId;
+    let inviteExpires;
     try {
-      ({ members, ownerId } = await folders.describe(record));
+      ({ members, ownerId, inviteExpires } = await folders.describe(record));
     } catch (err) {
       console.error(err);
       $("membersError").textContent = describeError(err);
@@ -99,7 +104,7 @@ export function createMembers({ folders, onChanged }) {
     const list = element("ul", "rows");
     list.append(...members.map((member) => memberRow(record, member, ownerId)));
     const leave = confirming("secondary danger-text", t(record.owner ? "members.stop" : "members.leave"), t("members.removing"), () => folders.stop(record));
-    $("membersBody").replaceChildren(...(record.owner ? [invitation(record)] : []), list, element("p", "hint", t("members.keeps")), leave);
+    $("membersBody").replaceChildren(...(record.owner ? [invitation(folders.at(path), inviteExpires)] : []), list, element("p", "hint", t("members.keeps")), leave);
   }
 
   return {
