@@ -30,7 +30,8 @@ html, body { margin: 0; height: 100%; background: var(--ground); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; border-radius: 10px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button:disabled:not([aria-busy="true"]) { opacity: .55; cursor: not-allowed; }
+/* Faded only if it stays disabled a moment (as runBusy's spinner): a quick action does not flash. */
+button:disabled:not([data-working]) { opacity: .55; cursor: not-allowed; transition: opacity 0s 150ms; }
 
 /* A button at work (ui/dom.js runBusy): a small spinner before its label, or in place of its icon. */
 button[aria-busy="true"] { cursor: progress; }

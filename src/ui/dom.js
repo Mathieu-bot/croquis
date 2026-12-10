@@ -13,20 +13,29 @@ export function svgIcon(d, attributes) {
   return svg;
 }
 
+// An answer quicker than this shows no spinner: it would only flash. The click is refused at once anyway.
+export const SPINNER_AFTER = 150;
+
 /**
- * Shows `button` at work while `task` runs: a spinner, `busyLabel` in place of its label, and no
- * second run on a second click. Restores the button afterwards, whatever the outcome.
+ * Runs `task` from `button`: a second click does nothing until it ends. If it takes longer than
+ * SPINNER_AFTER, the button shows a spinner and `busyLabel` in place of its label. Restores the button
+ * afterwards, whatever the outcome.
  */
 export async function runBusy(button, busyLabel, task) {
-  if (button.getAttribute("aria-busy") === "true") return;
+  if (button.getAttribute("data-working") !== null) return;
   const label = [...button.childNodes];
-  button.setAttribute("aria-busy", "true");
+  button.setAttribute("data-working", "");
   button.disabled = true;
-  if (busyLabel) button.textContent = busyLabel;
+  const showSpinner = setTimeout(() => {
+    button.setAttribute("aria-busy", "true");
+    if (busyLabel) button.textContent = busyLabel;
+  }, SPINNER_AFTER);
   try {
     return await task();
   } finally {
+    clearTimeout(showSpinner);
     button.removeAttribute("aria-busy");
+    button.removeAttribute("data-working");
     button.disabled = false;
     button.replaceChildren(...label);
   }

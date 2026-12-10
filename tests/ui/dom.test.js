@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runBusy } from "../../src/ui/dom.js";
+import { runBusy, SPINNER_AFTER } from "../../src/ui/dom.js";
 
 // Just enough of a <button> for runBusy: attributes, disabled, and its label as child nodes.
 function fakeButton(label) {
@@ -16,16 +16,27 @@ function fakeButton(label) {
   };
 }
 
-test("a busy button shows its busy label, ignores a second click, and comes back as it was", async () => {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test("a slow task: the button refuses clicks at once, shows its busy label once slow, and comes back as it was", async () => {
   const button = fakeButton("Créer");
   let runs = 0;
   let finish;
   const first = runBusy(button, "Création…", () => new Promise((r) => { runs++; finish = r; }));
+  assert.deepEqual([button.childNodes, button.disabled, button.getAttribute("aria-busy")], [["Créer"], true, null], "no spinner yet");
+  await wait(SPINNER_AFTER + 20);
   assert.deepEqual([button.childNodes, button.disabled, button.getAttribute("aria-busy")], [["Création…"], true, "true"]);
   await runBusy(button, "Création…", async () => runs++);
   assert.equal(runs, 1, "the second click did not run the task");
   finish();
   await first;
+  assert.deepEqual([button.childNodes, button.disabled, button.getAttribute("aria-busy")], [["Créer"], false, null]);
+});
+
+test("a quick task never shows the spinner, so nothing flashes", async () => {
+  const button = fakeButton("Créer");
+  await runBusy(button, "Création…", () => wait(10));
+  await wait(SPINNER_AFTER + 20);
   assert.deepEqual([button.childNodes, button.disabled, button.getAttribute("aria-busy")], [["Créer"], false, null]);
 });
 
