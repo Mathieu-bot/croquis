@@ -57,3 +57,11 @@ test("index.html is stamped with the current hash of every module (run npm run s
   const preloaded = [...html.matchAll(/<link rel="modulepreload" href="\/([^"?]+)\?v=[0-9a-f]{12}">/g)].map((m) => m[1]).sort();
   assert.deepEqual(preloaded, sourceFiles().map(rel).sort(), "every module is preloaded, at a versioned address");
 });
+
+test("the page keeps no inline style, and links every stylesheet once at a versioned address", () => {
+  const html = read(join(ROOT, "index.html"));
+  assert.doesNotMatch(html, /<style[\s>]/, "styles live in src/styles");
+  const linked = [...html.matchAll(/<link rel="stylesheet" href="\/(src\/[^"?]+\.css)\?v=[0-9a-f]{12}">/g)].map((m) => m[1]);
+  assert.equal(new Set(linked).size, linked.length, "no stylesheet linked twice");
+  assert.deepEqual(linked.slice().sort(), ["base", "dialog", "editor", "home", "login"].map((n) => `src/styles/${n}.css`));
+});

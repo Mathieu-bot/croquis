@@ -1,0 +1,82 @@
+/* Home: sidebar, folders, account card, search, drawings grid, menus, and the narrow layout. */
+#home { display: flex; height: 100%; }
+#home aside { width: 248px; flex: 0 0 248px; padding: 22px 12px 16px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
+#home .logo { padding: 0 10px; }
+.nav-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; text-align: left; }
+.nav-item:hover { background: var(--hover); }
+.nav-item[aria-current="page"] { background: var(--hover); font-weight: 600; }
+.nav-item .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item .count { font-size: 13px; color: var(--muted); font-weight: 400; }
+.nav-item svg { width: 19px; height: 19px; flex-shrink: 0; }
+.folders-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.folder-row { position: relative; display: flex; align-items: center; border-radius: 10px; }
+.folder-row:hover, .folder-row:focus-within, .folder-row:has([aria-current="page"]) { background: var(--hover); }
+.folder-row .nav-item:hover, .folder-row .nav-item[aria-current="page"] { background: none; }
+/* The ⋯ button takes the count's place on hover, so counts stay aligned with "Tous les dessins". */
+.folder-row .more { position: absolute; right: 2px; opacity: 0; }
+.folder-row:hover .more, .folder-row:focus-within .more { opacity: 1; }
+.folder-row:hover .count, .folder-row:focus-within .count { visibility: hidden; }
+@media (hover: none) { .folder-row .more, .card .more { opacity: 1; } .folder-row .more { position: static; } }
+.folder-icon path { fill: color-mix(in srgb, var(--folder) var(--folder-tint), transparent); stroke: var(--folder); stroke-width: 1.8; stroke-linejoin: round; }
+
+.account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--island); box-shadow: var(--shadow); }
+.avatar { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.account-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.account-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#home main { flex: 1; min-width: 0; padding: 22px 32px 32px 16px; display: flex; flex-direction: column; gap: 22px; overflow: auto; }
+.home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.home-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+#drawingCount { flex: 1; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.search { display: flex; align-items: center; gap: 8px; width: 260px; height: 40px; padding: 0 8px 0 14px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); }
+.search:focus-within { box-shadow: var(--ring); }
+.search svg { width: 17px; height: 17px; flex-shrink: 0; }
+.search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); }
+.search kbd { padding: 1px 7px; border-radius: 6px; background: var(--ground); font: 600 12px Assistant, sans-serif; }
+.search:focus-within kbd { display: none; }
+
+#drawings { display: flex; flex-direction: column; gap: 28px; }
+.group { display: flex; flex-direction: column; gap: 10px; }
+.group h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; }
+.card { position: relative; min-width: 0; }
+.card .open { width: 100%; display: flex; flex-direction: column; gap: 4px; text-align: left; border-radius: 14px; }
+.card .open:focus-visible { outline: none; }
+.thumb { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 4px; display: grid; place-items: center; padding: 12px 16px; border-radius: 14px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; overflow: hidden; }
+.thumb svg { width: 100%; height: 100%; pointer-events: none; } /* links inside a drawing must not hijack the card click */
+:root[data-theme="dark"] .thumb svg { filter: invert(93%) hue-rotate(180deg); }
+.card:hover .thumb, .card .open:focus-visible .thumb { box-shadow: var(--ring); }
+.card-name { padding: 0 4px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-meta { padding: 0 4px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .more { position: absolute; top: 8px; right: 8px; background: var(--island); box-shadow: var(--shadow); color: var(--ink); opacity: 0; }
+.card:hover .more, .card:focus-within .more { opacity: 1; }
+.empty { margin: 8vh auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--muted); }
+.empty p { margin: 0; font-size: 16px; }
+
+/* Menus and dialog */
+.menu { margin: 0; padding: 6px; min-width: 190px; border: 0; border-radius: 12px; background: var(--island); color: var(--ink); box-shadow: 0 0 0 1px var(--hover), var(--shadow); }
+.menu button { width: 100%; display: block; padding: 8px 10px; border-radius: 8px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+.menu .danger-text { color: var(--danger); }
+#accountMenu { position: fixed; inset: auto auto 78px 12px; }
+#itemMenu { position: fixed; inset: auto; }
+
+@media (max-width: 700px) {
+  #home { flex-direction: column; overflow: auto; }
+  #home aside { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px 0; overflow: visible; }
+  #home .logo { padding: 0; font-size: 26px; flex: 1; }
+  #home .views { order: 3; }
+  #home .folder-nav { order: 4; flex: 1; min-width: 0; }
+  .folders-head { display: none; }
+  #folders { flex-direction: row; overflow-x: auto; }
+  .folder-row { flex-shrink: 0; }
+  .folder-row .more { display: none; }
+  .nav-item { width: auto; }
+  .account { margin: 0; padding: 0; background: none; box-shadow: none; }
+  .account-text { display: none; }
+  #accountMenu { inset: 60px 16px auto auto; }
+  #home main { padding: 14px 16px 24px; overflow: visible; }
+  .search { width: 100%; order: 3; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+}

@@ -1,0 +1,7 @@
+/* The shared dialog: new drawing, new folder, rename or move, delete. */
+dialog { width: min(420px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 16px; background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(20, 20, 30, .35); }
+dialog form { display: flex; flex-direction: column; gap: 16px; }
+dialog h2 { margin: 0; font-size: 18px; }
+dialog p { margin: 0; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
