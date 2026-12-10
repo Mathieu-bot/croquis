@@ -116,6 +116,7 @@ const editor = createEditor({
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
+  share: { label: () => "Share", open: () => engine.current && share.open(engine.current.path) },
 });
 const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus: showSync, onSaved: (path) => sharing.saved(path), onRetarget: () => {}, onError: console.error });
 const workspace = createWorkspace({ storage, engine, editor });
@@ -151,6 +152,8 @@ showSync("saved");
 window.openDemo = async (name) => {
   const json = await storage.read(workspace.drawingEntry(`${name}.excalidraw`).sha);
   showView("editorView");
+  const entry = workspace.drawingEntry(`${name}.excalidraw`);
+  engine.open({ path: `${name}.excalidraw`, sha: entry.sha, json });
   editor.mount(name, await editor.parse(json));
   comments.show(sharing.links(`${name}.excalidraw`));
 };

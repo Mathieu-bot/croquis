@@ -63,7 +63,7 @@ export default {
   "error.shareUnavailable": "Le partage est indisponible pour le moment. Tes dessins sont toujours enregistrés.",
   "error.tooManyRequests": "Trop d’envois d’un coup : réessaie dans quelques minutes.",
   "menu.share": "Partager…",
-  "editor.share": "Partager ce dessin",
+  "share.button": "Partager",
   "share.title": "Partager « {name} »",
   "share.hint": "Le lien s’ouvre sans compte. Notre serveur ne reçoit que du contenu chiffré.",
   "share.modeLabel": "Avec ce lien, on",

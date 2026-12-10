@@ -94,6 +94,7 @@ const editor = createEditor({
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
+  share: { label: () => t("share.button"), open: () => engine.current && share.open(engine.current.path) },
 });
 
 // A drawing saved without a network is on this device only: say so instead of "Synced".
@@ -339,7 +340,7 @@ const home = createHome({
     return svg;
   },
 });
-setupEditorChrome({ engine, askRename: dialog.askRename, showShare: share.open });
+setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => {
   if (visit || viewLink()) return location.reload();
