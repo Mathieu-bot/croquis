@@ -90,3 +90,11 @@ test("offline, the app creates a drawing and edits it", async () => {
   await engine.exclusive(() => workspace.fetchListing());
   assert.ok(fake.paths().includes("new.excalidraw"));
 });
+
+test("every listed drawing can be opened offline, even never opened before", async () => {
+  const { network, storage, shaOf } = setup();
+  const sha = await shaOf("a.excalidraw");
+  await storage.keepAll((await storage.list()).entries);
+  network.up = false;
+  assert.equal(await storage.read(sha), "A1");
+});

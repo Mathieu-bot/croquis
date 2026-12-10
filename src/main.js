@@ -118,6 +118,7 @@ const workspace = createWorkspace({
   savedDates: JSON.parse(localStorage.getItem(DATES_STORE) || "[]"),
   saveDates: (dates) => localStorage.setItem(DATES_STORE, JSON.stringify(dates)),
   saveListing(listing) {
+    github.keepAll(listing.entries); // in the background, for offline
     try {
       localStorage.setItem(LISTING_STORE, JSON.stringify({ repo: openRepo, ...listing }));
     } catch {
@@ -225,13 +226,12 @@ const signIn = createSignIn({
 });
 
 setupShell({
-  signOut() {
+  async signOut() {
     session.signOut();
     // Drawing names and previews stay on this computer only while signed in.
     localStorage.removeItem(LISTING_STORE);
     localStorage.removeItem(DATES_STORE);
-    previews.clear();
-    clearCacheStores().catch((err) => console.error(err));
+    await Promise.all([previews.clear(), clearCacheStores()]).catch((err) => console.error(err)); // before the reload
   },
   engine,
   // Edits a closed tab left on this device are saved before signing out, or sign-out is refused.

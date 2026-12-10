@@ -89,7 +89,7 @@ export function setupShell({ signOut, engine, hasDrafts, onLanguageChange }) {
   $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {
     await engine.flush();
     if (engine.current?.dirty || (await hasDrafts())) return showSync("error", "error.logoutUnsaved");
-    signOut();
+    await signOut();
     location.hash = "";
     location.reload();
   }));
