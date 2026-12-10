@@ -38,14 +38,15 @@ function failSignIn(err) {
 const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
 const INSTALL_HINT = "Termine dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt existant.";
 
-// The whole sign-in, from the click. A browser that never opened drawings starts with GitHub's
-// "Install & Authorize" screen, which does both in one; a returning one only authorizes, which
-// GitHub usually passes through without a screen.
-async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
-  showSignInStep("github", install ? INSTALL_HINT : "Termine dans la fenêtre GitHub.", [
-    restart("Rouvrir la fenêtre GitHub", { install }),
-    ...(install ? [restart("Skizz est déjà installé ?", { install: false })] : []),
-  ]);
+// True once Skizz is known to be installed nowhere: the next click opens GitHub's install screen.
+let installNext = false;
+
+// The whole sign-in, from the click. It starts by authorizing, which GitHub passes through without a
+// screen for a user who already did; GitHub's install screen comes next only if Skizz is installed
+// nowhere. Starting with the install screen would strand a user who already installed it: GitHub then
+// offers its settings, and never comes back.
+async function signIn({ install = installNext } = {}) {
+  showSignInStep("github", install ? INSTALL_HINT : "Termine dans la fenêtre GitHub.", [restart("Rouvrir la fenêtre GitHub", { install })]);
   await session.signIn({ install });
   await openDrawingsRepo();
 }
@@ -87,10 +88,20 @@ async function reopenDrawings() {
 // once there is a repository to open.
 async function openDrawingsRepo({ quiet = false } = {}) {
   if (!quiet) showSignInStep("repo");
-  const found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
+  let found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
+  if (found.needsInstall && !quiet) {
+    // The GitHub window, still open after authorizing, goes on to the install screen.
+    showSignInStep("github", INSTALL_HINT, [restart("Rouvrir la fenêtre GitHub", { install: true })]);
+    if (await session.continueWithInstall()) {
+      showSignInStep("repo");
+      found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
+    }
+  }
+  session.closeSignInWindow();
+  installNext = Boolean(found.needsInstall);
   if (found.needsInstall) {
-    localStorage.removeItem(REPO_STORE); // the next click goes to GitHub's install screen
-    return showLogin(quiet ? "" : "Skizz n'est installé sur aucun dépôt où ranger tes dessins : continue avec GitHub pour l'installer.");
+    localStorage.removeItem(REPO_STORE);
+    return showLogin(quiet ? "" : "Il reste à installer Skizz sur GitHub : continue avec GitHub.");
   }
   if (quiet) showLoading("Ouverture de tes dessins…");
   if (found.choices) return showRepoChoices(found.choices, (repo) => connect(repo).catch(failSignIn));

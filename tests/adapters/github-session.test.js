@@ -9,7 +9,16 @@ function world({ page = "https://skizz.pages.dev/" } = {}) {
   const store = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, String(v)), removeItem: (k) => items.delete(k) };
   const listeners = new Set();
   const channel = () => {
-    const link = { onmessage: null, postMessage: (data) => queueMicrotask(() => { for (const l of listeners) if (l !== link) l.onmessage?.({ data }); }), close: () => listeners.delete(link) };
+    // Like a real BroadcastChannel: posting on a closed channel throws.
+    const link = {
+      onmessage: null,
+      closed: false,
+      postMessage(data) {
+        if (link.closed) throw new Error("InvalidStateError: postMessage on a closed BroadcastChannel");
+        queueMicrotask(() => { for (const l of listeners) if (l !== link) l.onmessage?.({ data }); });
+      },
+      close: () => { link.closed = true; listeners.delete(link); },
+    };
     listeners.add(link);
     return link;
   };
@@ -53,12 +62,37 @@ test("signing in opens GitHub in a popup and the code comes back to the page tha
   w.goToCallback("c0de", state);
   const popup = createGitHubSession(w.env());
   assert.equal(await popup.receiveCallback(), "handed-off");
-  assert.equal(w.closed.length, 1, "the GitHub window closes itself");
   await signedIn;
+  assert.equal(w.closed.length, 0, "the GitHub window waits in case Skizz must be installed");
+  main.closeSignInWindow();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(w.closed.length, 1, "and closes when the page is done with it");
   assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c0de" }]);
   assert.equal(w.url.search, "", "the code is removed from the address");
   assert.equal(w.url.hash, "#cours%2Fplan.excalidraw");
   assert.equal(await main.accessToken(), "a1");
+});
+
+test("when Skizz is installed nowhere, the same GitHub window goes on to the install screen", async () => {
+  const w = world();
+  const main = createGitHubSession(w.env());
+  const signedIn = main.signIn();
+  w.goToCallback("c1", new URL(w.opened[0]).searchParams.get("state"));
+  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
+  await signedIn;
+  const installed = main.continueWithInstall();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(w.opened.at(-1), /^page:https:\/\/github\.com\/apps\/skizz-app\/installations\/new\?state=/, "the GitHub window itself moves on");
+  w.goToCallback("c2", null); // GitHub drops the state after an install
+  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
+  assert.equal(await installed, true);
+  assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c1" }, { code: "c2" }]);
+  main.closeSignInWindow();
+});
+
+test("with no GitHub window left, continuing with the install says so instead of waiting", async () => {
+  const w = world();
+  assert.equal(await createGitHubSession(w.env()).continueWithInstall(), false);
 });
 
 test("installing goes to the app's installation page", async () => {

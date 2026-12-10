@@ -12,6 +12,8 @@ const RENEW_BEFORE = 5 * 60 * 1000; // renew a token that expires within 5 minut
 // How long the GitHub window waits for the page that opened it to take the code. Generous: that page
 // may be busy loading the editor, and a code exchanged by both would fail for one of them.
 const HANDOFF_WAIT = 10_000;
+// How long the GitHub window then stays, in case the page needs it to go on to GitHub's install screen.
+const FOLLOW_WAIT = 20_000;
 const SIGN_IN_LIFETIME = 10 * 60 * 1000; // GitHub's codes expire after 10 minutes too
 
 /**
@@ -66,9 +68,9 @@ export function createGitHubSession({
   };
 
   // Remembers the sign-in this browser is starting, so only its own return from GitHub is accepted.
-  function newState({ install }) {
+  function newState({ install, popup = false }) {
     const state = [...random()].map((b) => b.toString(16).padStart(2, "0")).join("");
-    store.setItem(STATE_STORE, JSON.stringify({ state, install, popup: false, at: now() }));
+    store.setItem(STATE_STORE, JSON.stringify({ state, install, popup, at: now() }));
     return state;
   }
 
@@ -99,11 +101,11 @@ export function createGitHubSession({
     return new Promise((resolve, reject) => {
       const listener = channel();
       listener.onmessage = ({ data }) => {
-        if (data?.state !== state) return;
+        if (data?.state !== state || !(data.code || data.cancelled)) return;
+        if (!data.cancelled) listener.postMessage({ received: state }); // before close: a closed channel cannot post
         listener.close();
-        if (data.cancelled) return reject(new Error("Connexion annulée sur GitHub."));
-        listener.postMessage({ received: state });
-        resolve(data.code);
+        if (data.cancelled) reject(new Error("Connexion annulée sur GitHub."));
+        else resolve(data.code);
       };
     });
   }
@@ -141,8 +143,65 @@ export function createGitHubSession({
     await exchange({ code: await code });
   }
 
+  // After authorizing, when Skizz is installed nowhere: sends the GitHub window, still open, on to
+  // GitHub's install screen, and resolves once this page holds the session that comes back.
+  // Returns false when no GitHub window answers (closed, or the page went to GitHub itself).
+  async function continueWithInstall() {
+    const state = newState({ install: true, popup: true });
+    const code = codeFor(state);
+    if (!(await askWindow({ next: installUrl(state), state }, "following"))) return false;
+    await exchange({ code: await code });
+    return true;
+  }
+
+  /** Closes the GitHub window, if one is still waiting. */
+  const closeSignInWindow = () => channel().postMessage({ close: true });
+
+  // Sends a message to the GitHub window; true if it answers in time.
+  function askWindow(message, answer) {
+    return new Promise((resolve) => {
+      const link = channel();
+      const timer = setTimeout(() => {
+        link.close();
+        resolve(false);
+      }, 3000);
+      link.onmessage = ({ data }) => {
+        if (data?.[answer] !== message.state) return;
+        clearTimeout(timer);
+        link.close();
+        resolve(true);
+      };
+      link.postMessage(message);
+    });
+  }
+
+  // In the GitHub window, once its code is handed off: goes on to the install screen if the page asks,
+  // and closes when told to, or after a while.
+  function followOpener() {
+    const link = channel();
+    const done = () => {
+      clearTimeout(timer);
+      link.close();
+    };
+    const timer = setTimeout(() => {
+      done();
+      closeWindow();
+    }, FOLLOW_WAIT);
+    link.onmessage = ({ data }) => {
+      if (data?.next) {
+        link.postMessage({ following: data.state });
+        done();
+        goTo(data.next);
+      } else if (data?.close) {
+        done();
+        closeWindow();
+      }
+    };
+  }
+
   // Called once at start-up. When this page is GitHub's return (?code= or ?error=): in the window
-  // opened for GitHub, hands the code (or the cancellation) to the page that opened it and closes;
+  // opened for GitHub, hands the code (or the cancellation) to the page that opened it, then waits
+  // for what comes next (see followOpener);
   // in a tab that went to GitHub itself (popup blocked), exchanges the code here.
   // Returns "none", "handed-off" or "signed-in".
   async function receiveCallback() {
@@ -161,7 +220,7 @@ export function createGitHubSession({
       return "handed-off";
     }
     if (pending.popup && (await handOff(code, pending.state))) {
-      closeWindow();
+      followOpener();
       return "handed-off";
     }
     await exchange({ code }); // no popup, or the page that opened it is gone
@@ -205,6 +264,8 @@ export function createGitHubSession({
       return load() !== null;
     },
     signIn,
+    continueWithInstall,
+    closeSignInWindow,
     receiveCallback,
     accessToken,
     renew,
