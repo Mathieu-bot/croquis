@@ -18,7 +18,7 @@ export const drawingName = (path) => baseName(path).slice(0, -EXT.length);
 
 export const drawingPath = (folder, name) => joinPath(folder, name + EXT);
 
-// Dot-prefixed segments (.keep, .croquis/) are app internals, never shown.
+// Dot-prefixed segments (.keep, .skizz/) are app internals, never shown.
 export const isHidden = (path) => path.split("/").some((part) => part.startsWith("."));
 
 export function validName(name) {

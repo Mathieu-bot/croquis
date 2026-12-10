@@ -1,4 +1,4 @@
-# Croquis — roadmap
+# Skizz — roadmap
 
 Each milestone is one or more pull requests. Each pull request:
 - implements part of the spec and runs its checks;

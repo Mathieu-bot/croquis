@@ -1,4 +1,4 @@
-# Croquis — architecture and code rules
+# Skizz — architecture and code rules
 
 Before M0 the save protocol, the part that must never lose data, was mixed with DOM code in one `app.js`, so it could not be tested without a browser. Milestone M0 moved the code into the layers below without changing behavior; the save engine now runs in `node --test` against an in-memory fake storage. Each later milestone adds to them.
 

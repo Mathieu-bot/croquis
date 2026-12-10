@@ -1,4 +1,4 @@
-# Croquis — decisions
+# Skizz — decisions
 
 Each decision records the question, the options, the choice and its consequences. A decision changes only by editing this file first.
 
@@ -49,7 +49,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 |---|---|---|
 | Sign-in | one click | one click, plus "install on the drawings repository" the first time |
 | Server needed for sign-in | yes, to renew the session (D5) | yes, to exchange the code and renew (D6) |
-| Access granted | only the files Croquis created | only the drawings repository |
+| Access granted | only the files Skizz created | only the drawings repository |
 | History | Drive revisions: limited (D7) | full git history |
 | Conflict detection | detect and repair, after the fact (D19) | exact: the write is refused if the file changed |
 | Moving a folder | one metadata change | one atomic commit |
@@ -62,7 +62,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - The browser keeps the renewal token. It asks the Worker for a fresh access token before the old one expires.
   - Drive calls go straight from the browser to Google.
 - **Limits:**
-  - Croquis sees only files it created or that the user opened with it. A file dropped into the Croquis folder from the Drive website stays invisible until it is imported through Google's file picker (a later improvement).
+  - Skizz sees only files it created or that the user opened with it. A file dropped into the Skizz folder from the Drive website stays invisible until it is imported through Google's file picker (a later improvement).
   - Before anyone outside a list of test users can sign in, Google requires the app to pass basic verification (O7).
 
 ## D6 — GitHub sign-in: a GitHub App
@@ -84,7 +84,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - an unmarked revision is purged 30 days after newer content, or earlier once the file has 100 unmarked revisions;
   - at most 200 revisions per file can be marked "keep forever";
   - the latest revision is never purged.
-- **Choice:** on Drive, Croquis marks the last revision of each editing session "keep forever", up to the cap. Past it, the oldest marked revision is released. The history screen says plainly how far back it goes.
+- **Choice:** on Drive, Skizz marks the last revision of each editing session "keep forever", up to the cap. Past it, the oldest marked revision is released. The history screen says plainly how far back it goes.
 - **Consequence:** the same feature, honestly different guarantees. Users who want full history pick GitHub.
 
 ## D8 — Everything on our server is end-to-end encrypted
@@ -125,7 +125,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Room messages are batched, and pointer positions are sent at most 10 times a second, to stay within the Durable Objects quota.
   - Voice and screen go **peer to peer** with WebRTC, using the room only to exchange connection details.
   - **STUN only**, with Cloudflare's free and unlimited STUN service *(verified 2026-12-09)*. There is no TURN relay: it costs $0.05/GB outside Cloudflare's video product.
-  - On a network that blocks direct connections (some schools and companies), Croquis says plainly that voice is unavailable. Drawing together still works.
+  - On a network that blocks direct connections (some schools and companies), Skizz says plainly that voice is unavailable. Drawing together still works.
 - **Who saves:** only members with access to the drawing's storage save it. A guest's changes reach storage through them.
 
 ## D13 — Presentation and PDF
@@ -171,7 +171,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Both addresses work on the same drawings repository. Conflicting saves keep both versions (D19, F2).
   - A redirect to `pages.dev` comes only when the user retires `github.io`.
 - **Why:**
-  - every GitHub Pages site of one account shares one origin, so any other site of the account could read Croquis's sign-in tokens;
+  - every GitHub Pages site of one account shares one origin, so any other site of the account could read Skizz's sign-in tokens;
   - `pages.dev` is on the Public Suffix List, so each project is its own site (A-CF-2);
   - Cloudflare also lets us set real security headers and cache rules (GitHub Pages forces a 10-minute cache);
   - one provider for the app and the server.
@@ -179,7 +179,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - staying on `github.io`, for the shared origin;
   - a free domain such as `run.place`, which is not on the Public Suffix List (so it shares cookies with every other subdomain) and is scored as unsafe by reputation services;
   - a paid domain, which is not free.
-- **Search engines:** neither address helps. Croquis is an app behind sign-in; only the welcome page is indexable.
+- **Search engines:** neither address helps. Skizz is an app behind sign-in; only the welcome page is indexable.
 
 ## D19 — Conflicts on Drive: detect and repair
 - **Fact** *(verified 2026-12-09)*: Drive API v3 cannot make a write conditional. There is no etag and no precondition on `files.update`, so the last writer wins.

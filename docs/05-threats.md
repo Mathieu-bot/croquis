@@ -1,4 +1,4 @@
-# Croquis — attackers, threats and known limits
+# Skizz — attackers, threats and known limits
 
 Each threat points to what covers it, or is declared **not covered**.
 
@@ -12,8 +12,8 @@ Each threat points to what covers it, or is declared **not covered**.
 | Someone holding a share link | the link, including its key | what the link shares | write to the owner's storage; see other drawings |
 | A removed member of a shared folder | their old key and their own copy | what they had before removal | read versions made after the key rotation (D11) |
 | A spammer | many requests to an open comment link | — | flood without limit: the Worker rate-limits per address |
-| Author of a drawing file the user opens | the content of one file | — | run a script in Croquis: text goes through `textContent`, and the content security policy forbids inline and foreign scripts |
-| Another site in the same browser | its own origin | nothing of Croquis | read Croquis's storage, **unless** it shares the origin (limit 1) |
+| Author of a drawing file the user opens | the content of one file | — | run a script in Skizz: text goes through `textContent`, and the content security policy forbids inline and foreign scripts |
+| Another site in the same browser | its own origin | nothing of Skizz | read Skizz's storage, **unless** it shares the origin (limit 1) |
 | A compromised CDN build | the editor bundle | everything the page sees | — : **not covered** (limit 2) |
 | AI provider | its endpoint | what the user explicitly sent | anything else (R12) |
 
@@ -37,14 +37,14 @@ Each threat points to what covers it, or is declared **not covered**.
 ## Known limits (said plainly)
 
 1. **Shared `github.io` origin, while that address is in use.**
-   - Every Pages site of one GitHub account shares the same origin. Any other site of that account could read Croquis's sign-in tokens.
+   - Every Pages site of one GitHub account shares the same origin. Any other site of that account could read Skizz's sign-in tokens.
    - Fixed by D18 on the `pages.dev` address. The `github.io` address keeps this limit until the user retires it.
 2. **CDN supply chain.**
    - The editor loads from esm.sh at pinned versions. Dynamic ES module imports cannot carry integrity hashes, and esm.sh builds on demand (A-CDN-1).
    - Mitigation to evaluate: serve a fixed copy of the bundle from our own origin.
 3. **Metadata.** Our server sees who connects, when, and how much, even though it cannot read the content.
 4. **A link is a key.** A forwarded link gives access until revoked, and a removed member keeps what they had already copied.
-5. **Drive replaces, then repairs.** Drive cannot refuse a stale write, so two devices saving the same drawing can replace each other's version for a moment. Croquis detects it and restores the replaced version as a conflict copy (D19). This relies on A-GD-6, which is still open.
+5. **Drive replaces, then repairs.** Drive cannot refuse a stale write, so two devices saving the same drawing can replace each other's version for a moment. Skizz detects it and restores the replaced version as a conflict copy (D19). This relies on A-GD-6, which is still open.
 6. **Until M3**, a tab closed within 2 seconds of an edit may lose that edit (A-BROWSER-1).
 7. **Tokens pass through the Worker.** To exchange and renew sign-in codes, our Worker sees each token for an instant. It stores and logs none (F8), but whoever controls the Cloudflare account could change that code. Tokens reach only the user's own Drive folder or drawings repository.
 8. **Sign-in tokens live in `localStorage`.** Any script running on the page could read them. The content security policy allows only the page's own scripts and esm.sh, so this is as safe as esm.sh (limit 2).
