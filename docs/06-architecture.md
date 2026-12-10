@@ -14,7 +14,7 @@ src/
   ui/         views, dialogs, menus, i18n dictionaries; call use cases, render their state
   main.js     composition root: picks the storage adapter after sign-in, wires everything
 server/       Cloudflare Workers: GitHub code exchange, shares, comments, shared folders, rooms
-index.html    stays at the root; loads src/main.js as an ES module (no build)
+index.html    stays at the root; loads src/main.js as an ES module and src/styles/*.css (no build)
 ```
 
 **Dependency rule.** An import may only point inward:

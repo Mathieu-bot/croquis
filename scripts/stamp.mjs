@@ -1,6 +1,6 @@
-// Stamps index.html with the content hash of every module (`npm run stamp`, after changing any file
-// under src/). Each module is loaded as /src/x.js?v=<hash> through an import map, so the browser can
-// keep it forever (_headers) and still gets the new file the moment its content changes.
+// Stamps index.html with the content hash of every module and stylesheet (`npm run stamp`, after
+// changing any file under src/). Each is loaded as /src/x.js?v=<hash> (modules through an import map),
+// so the browser can keep it forever (_headers) and still gets the new file the moment it changes.
 // tests/static checks index.html is stamped.
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -8,26 +8,32 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const START = "<!-- modules: written by npm run stamp -->";
+const START = "<!-- versioned files: written by npm run stamp -->";
 const END = "<!-- /modules -->";
 
-const sourceFiles = (dir) =>
+const sourceFiles = (dir, ext) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? sourceFiles(join(dir, e.name)) : e.name.endsWith(".js") ? [join(dir, e.name)] : [],
+    e.isDirectory() ? sourceFiles(join(dir, e.name), ext) : e.name.endsWith(ext) ? [join(dir, e.name)] : [],
   );
+// Stylesheets apply in this order: later screens may override the shared rules.
+const STYLES = ["base", "login", "home", "dialog", "editor"].map((name) => `/src/styles/${name}.css`);
+const versionOf = (url) => `${url}?v=${hash(readFileSync(join(ROOT, url)), "hex").slice(0, 12)}`;
 const hash = (data, encoding) => createHash("sha256").update(data).digest(encoding);
 
 /** index.html as it must be for the current sources. */
 export function stampedHtml(html = readFileSync(join(ROOT, "index.html"), "utf8")) {
   const versioned = Object.fromEntries(
-    sourceFiles(join(ROOT, "src"))
+    sourceFiles(join(ROOT, "src"), ".js")
       .map((path) => `/${relative(ROOT, path)}`)
       .sort((a, b) => (a === "/src/main.js" ? -1 : b === "/src/main.js" ? 1 : a.localeCompare(b)))
-      .map((url) => [url, `${url}?v=${hash(readFileSync(join(ROOT, url)), "hex").slice(0, 12)}`]),
+      .map((url) => [url, versionOf(url)]),
   );
+  const styles = sourceFiles(join(ROOT, "src"), ".css").map((path) => `/${relative(ROOT, path)}`).sort();
+  if (styles.join() !== [...STYLES].sort().join()) throw new Error(`STYLES in scripts/stamp.mjs must list every stylesheet: ${styles.join(", ")}`);
   const importMap = `\n${JSON.stringify({ imports: versioned }, null, 2)}\n`;
   const block = [
     START,
+    ...STYLES.map((url) => `  <link rel="stylesheet" href="${versionOf(url)}">`),
     `  <script type="importmap">${importMap}</script>`,
     ...Object.values(versioned).map((url) => `  <link rel="modulepreload" href="${url}">`),
     `  ${END}`,
