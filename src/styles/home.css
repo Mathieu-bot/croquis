@@ -2,6 +2,10 @@
 #home { display: flex; height: 100%; }
 #home aside { width: 248px; flex: 0 0 248px; padding: 22px 12px 16px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
 #home .logo { padding: 0 10px; }
+/* Only the folder list scrolls: the logo, views, "Folders +" and account stay put. */
+#home aside > * { flex-shrink: 0; }
+#home .folder-nav { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
+#folders { flex: 1; min-height: 0; overflow-y: auto; }
 .nav-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; text-align: left; }
 .nav-item:hover { background: var(--hover); }
 .nav-item[aria-current="page"] { background: var(--hover); font-weight: 600; }
@@ -10,6 +14,7 @@
 .nav-item svg { width: 19px; height: 19px; flex-shrink: 0; }
 .folders-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 #folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.folder-row { flex-shrink: 0; }
 .folder-row { position: relative; display: flex; align-items: center; border-radius: 10px; }
 .folder-row:hover, .folder-row:focus-within, .folder-row:has([aria-current="page"]) { background: var(--hover); }
 .folder-row .nav-item:hover, .folder-row .nav-item[aria-current="page"] { background: none; }
@@ -59,6 +64,15 @@
 .empty { margin: 8vh auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--muted); }
 .empty p { margin: 0; font-size: 16px; }
 
+/* Scrollbars of Skizz's own lists: a slim rounded thumb, tinted once the pointer is over its area.
+   The editor keeps its own. */
+#folders, #home main, .rows { --thumb: color-mix(in srgb, var(--muted) 28%, transparent); }
+#folders:hover, #home main:hover, .rows:hover { --thumb: color-mix(in srgb, var(--accent) 55%, transparent); }
+:is(#folders, #home main, .rows)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(#folders, #home main, .rows)::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--thumb) padding-box; }
+:is(#folders, #home main, .rows)::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--accent); }
+@supports not selector(::-webkit-scrollbar) { #folders, #home main, .rows { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; } }
+
 /* Menus, drawn as the editor's own main menu: light rows with an icon, grouped by thin rules. */
 .menu { margin: 0; padding: 8px; min-width: 216px; border: 0; border-radius: 8px; background: var(--island); color: var(--ink); box-shadow: 0 0 1px rgba(0, 0, 0, .17), 0 0 3px rgba(0, 0, 0, .08), 0 7px 14px rgba(0, 0, 0, .05), 0 0 0 1px var(--hover); font-size: 14px; }
 .menu:popover-open { animation: pop .12s ease-out; }
@@ -75,7 +89,7 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
   #home aside { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px 0; overflow: visible; }
   #home .logo { padding: 0; font-size: 26px; flex: 1; }
   #home .views { order: 3; }
-  #home .folder-nav { order: 4; flex: 1; min-width: 0; }
+  #home .folder-nav { order: 4; flex: 1; min-width: 0; min-height: 0; }
   .folders-head { display: none; }
   #folders { flex-direction: row; overflow-x: auto; }
   .folder-row { flex-shrink: 0; }
