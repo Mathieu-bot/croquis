@@ -73,7 +73,9 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
     2. Croquis opens the app's installation page. The user selects that repository and authorizes, in one screen: the app is set to request authorization during installation.
   - Our Worker exchanges the sign-in code, because GitHub still requires the client secret even with PKCE *(verified 2026-12-09)*. It also renews the user token: it lasts 8 hours, and the renewal token lasts 6 months and changes at each use.
   - The browser keeps both tokens; the Worker stores neither.
-- **Possible improvement:** let the app create the repository itself. GitHub's documentation does not say that a repository created that way is reachable by an app limited to selected repositories. A prototype will tell (O1).
+- **Goal: no manual repository creation** (the user's requirement).
+  - GitHub's documentation on installed apps says that repositories the app creates later are granted to it automatically. Target flow: one screen to sign in and install, after which the app creates the private repository itself.
+  - A prototype confirms it at the start of M1 (O1). Only if it fails do we fall back to the two pre-filled screens above.
 - **Consequence:** the current "paste a token" screen goes away.
 
 ## D7 — History depends on the storage provider
@@ -138,7 +140,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Off by default.
   - The user enters a provider and a key, kept in the browser only.
   - Requests go from the browser to the provider, and only after an explicit action, with only the selection.
-  - If a provider forbids direct browser calls, the milestone decides between a pass-through Worker that never stores the key, or dropping that provider (O5).
+  - Providers found by web research (2026-12-10; confirmed by prototype in M8, O5):
+    - **Anthropic:** accepts browser calls with the `anthropic-dangerous-direct-browser-access` header.
+    - **Google Gemini** and **OpenRouter:** reported to accept them. OpenRouter has free models (about 20 requests a minute and a small daily cap).
+    - **OpenAI** and **Groq:** do not send CORS headers, so they are not offered. A proxy would see the key.
+  - The editor component exports its text-to-diagram dialog (`TTDDialog`, verified in 0.18.1). It calls our function with the prompt and expects Mermaid text back, so the user's provider plugs in there.
 
 ## D15 — Offline
 - **Choice:**
@@ -184,10 +190,10 @@ French and English, following the browser, French by default. All strings live i
 
 | # | Question | Needed by | Why it matters |
 |---|---|---|---|
-| O1 | Can the GitHub App create the drawings repository itself and still reach it? (The documented two-step flow of D6 works without this) | M1 | one screen less for GitHub users |
+| O1 | Does the GitHub App reach the repository it creates for the user when installed with "only select repositories", and can it be installed before the user has any repository? | M1 | the user requires no manual repository creation (D6) |
 | O2 | ~~Can Drive refuse a stale write?~~ **No** (verified). Remaining: does the revision list show a write immediately after it returns? D19 relies on it | M2 | if the list lags, an overwrite could go unnoticed |
 | O3 | ~~An edit link while the owner is offline~~ **Settled** in D9: the guest's edits are kept and saved later under the conflict rule | — | — |
-| O4 | Recheck of the free quotas of D3 and the row size limit of D1, just before use | M4–M6 | cost must stay zero |
-| O5 | Which AI providers accept calls straight from a browser? The official pages read do not say. The Anthropic and OpenAI SDKs have an explicit "allow browser" option, which suggests yes for them. A prototype checks each provider. Also: can the editor's text-to-diagram dialog be wired to the user's provider? | M8 | the key must not pass through our server |
+| O4 | Recheck, just before use, of the free quotas: Cloudflare Workers, D1 and Durable Objects (D3), the D1 row size limit, the GitHub REST quota (A-GH-6), and the Drive API per-user quota (not yet read) | M2–M6 | cost must stay zero, and a quota error must never look like a save |
+| O5 | Confirm by prototype the providers found in D14 (Anthropic, Gemini, OpenRouter) and the Mermaid format expected by the text-to-diagram dialog | M8 | the key must not pass through our server |
 | O6 | ~~Own origin?~~ **Settled** in D18: Cloudflare Pages | — | — |
 | O7 | What exactly does Google's basic verification require for an app that uses only `drive.file` (homepage, privacy policy, domain proof on a `pages.dev` address), and how many users can sign in before it? | M2 | Google sign-in for anyone else depends on it |
