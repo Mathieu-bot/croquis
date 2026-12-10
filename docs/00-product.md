@@ -1,8 +1,8 @@
-# Croquis — the product
+# Skizz — the product
 
 ## In one sentence
 
-Croquis is a **free alternative to the paid tier of Excalidraw** (Excalidraw+): the same hand-drawn editor, plus the workspace features people pay for. Your drawings stay **in your own storage** (Google Drive or GitHub), so nothing is lost when a browser is cleared or a computer is wiped.
+Skizz is a **free alternative to the paid tier of Excalidraw** (Excalidraw+): the same hand-drawn editor, plus the workspace features people pay for. Your drawings stay **in your own storage** (Google Drive or GitHub), so nothing is lost when a browser is cleared or a computer is wiped.
 
 ## Who it is for
 
@@ -20,7 +20,7 @@ Built first for one person who kept losing sketches on the free editor and would
 
 The paid tier's feature list is taken from its public pricing, roadmap and changelog pages (rechecked before each milestone).
 
-| Feature | Free editor | Paid tier | Croquis | How Croquis does it for free |
+| Feature | Free editor | Paid tier | Skizz | How Skizz does it for free |
 |---|---|---|---|---|
 | The drawing editor | yes | yes | yes | the open-source editor component, embedded unchanged |
 | Drawings kept in the cloud, on every device | no (browser storage) | yes | **yes** | your Google Drive or your GitHub repository |

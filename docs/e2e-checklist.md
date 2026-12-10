@@ -1,4 +1,4 @@
-# Croquis — end-to-end checklist
+# Skizz — end-to-end checklist
 
 Replayed in a real browser before every merge. Run only the steps whose milestone is done, and record the result in the pull request.
 

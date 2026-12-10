@@ -1,4 +1,4 @@
-# Croquis — requirements
+# Skizz — requirements
 
 Each requirement is a **user journey with acceptance criteria** (D17). Its checks come from three questions:
 
@@ -22,18 +22,18 @@ The answers give the check:
 ## R1 — Sign in with one click (M1)
 - The welcome screen shows **Continue with Google** and **Continue with GitHub** (D4).
 - On first sign-in, the user's storage is prepared with nothing typed and no token pasted (D5, D6):
-  - on Drive, Croquis creates its folder by itself;
+  - on Drive, Skizz creates its folder by itself;
   - on GitHub, the user authorizes Skizz, and installs it the first time; Skizz then finds or creates the private repository itself (D6).
 - Access is limited to that storage (Drive `drive.file`; GitHub App installed on the repositories the user chooses).
-- Sessions renew by themselves (D5, D6). If renewal fails, Croquis asks to sign in again **without closing the drawing**, then saves the pending edit.
-- Signing out never discards an unsaved edit: Croquis saves first, or refuses with a message.
+- Sessions renew by themselves (D5, D6). If renewal fails, Skizz asks to sign in again **without closing the drawing**, then saves the pending edit.
+- Signing out never discards an unsaved edit: Skizz saves first, or refuses with a message.
 - **Checks:** Component (Google sign-in library, GitHub App, A-GD-1, A-GH-4), Formal (F1 for the expiry case), Review (checklist 1).
 
 ## R2 — Organize drawings (done)
 - Folders nest. Folders and drawings can be created, renamed, moved and deleted.
 - Moving or renaming a folder moves everything inside it in one step: never half-moved (F4).
 - Names cannot be empty, contain `/` or `\`, start with `.`, or contain `..`.
-- Files and folders whose name starts with `.` belong to Croquis and stay hidden.
+- Files and folders whose name starts with `.` belong to Skizz and stay hidden.
 - **Checks:** Tests (path rules as properties), Formal (F4).
 
 ## R3 — Find a drawing (done)
@@ -64,12 +64,12 @@ The answers give the check:
   - Drive keeps a shorter history (D7); the history screen says how far back it goes.
 - **Offline:** without a network, the user can still open drawings already seen on that device, edit them and create new ones. Edits are kept as local drafts and saved on reconnect, under the conflict rule (D15; F1, F2, F5).
 - **Closing the tab** within 2 seconds of an edit loses nothing: a local draft exists within half a second of every change (F5).
-- **Leaving Croquis** loses nothing: drawings are plain `.excalidraw` files in the user's storage, which the free editor opens.
+- **Leaving Skizz** loses nothing: drawings are plain `.excalidraw` files in the user's storage, which the free editor opens.
 - **Checks:** Formal (F1, F5), Tests (history order, restore), Review (checklist 6, 12).
 
 ## R6 — Same library everywhere (M3)
 - Shapes added to the library appear on every device after reload.
-- The library is a file in the user's storage (`.croquis/library.excalidrawlib`) and follows the conflict rule.
+- The library is a file in the user's storage (`.skizz/library.excalidrawlib`) and follows the conflict rule.
 - **Checks:** Tests (load after save gives the same library), Formal (F2), Review (checklist 19).
 
 ## R7 — Share a drawing (M4)
@@ -94,7 +94,7 @@ The answers give the check:
 
 ## R10 — Draw together, talk, share a screen (M6)
 - Everyone in a room sees changes and pointers live.
-- Voice and screen sharing go directly between participants; our server only connects them (D12). On a network that blocks direct connections, Croquis says voice is unavailable.
+- Voice and screen sharing go directly between participants; our server only connects them (D12). On a network that blocks direct connections, Skizz says voice is unavailable.
 - Room messages are end-to-end encrypted (F6).
 - Only members with access to the drawing's storage save it, under R4's rules.
 - **Checks:** Formal (F6), Component (WebRTC, A-RTC-1), Review (checklist 16).

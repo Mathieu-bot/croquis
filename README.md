@@ -1,8 +1,8 @@
-# Croquis
+# Skizz
 
 A free alternative to the paid tier of Excalidraw. It is built step by step towards the same features (folders, autosave, history, sharing, comments, live collaboration, presentations), with every drawing kept in **your own storage** (today a private GitHub repository; Google Drive is planned). No subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
 
-**Open the app:** https://mathieu-bot.github.io/croquis/ (Chromium-based browsers recommended)
+**Open the app:** https://skizz.pages.dev/
 
 The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw/excalidraw) component (MIT license), embedded unchanged.
 
@@ -10,32 +10,25 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 
 ## What it does today
 
+- One-click sign-in with GitHub. Skizz finds or creates your private drawings repository: nothing to type, no token to paste.
 - A home screen with a preview of every drawing, newest first, grouped by recency, with accent-insensitive search (press `/`).
-- Nested folders: create, rename, move, delete. A deleted drawing stays recoverable from the repository history.
+- Nested folders: create, rename, move, delete.
 - A full-screen editor with only a back button, the drawing's name and a save dot.
 - Autosave about 2 seconds after each edit; every save is a commit.
 - If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
+- The editor in every language it offers; Skizz's own screens in French and English.
 - Light and dark themes, shared by the home screen and the editor.
 
-Planned, and specified before being built: one-click sign-in with Google or GitHub, Google Drive storage, French and English, offline editing, history, a synced library, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
+Planned, and specified before being built: offline editing, history and recently deleted, a synced library (next), Google Drive storage, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
-## Setup today (once)
+## Your account and your drawings
 
-This manual setup is replaced by one-click sign-in in milestone M1.
-
-1. **Create a private repository** for your drawings, for example `croquis-dessins`, with a README so it is not empty.
-2. **Create a fine-grained access token** at https://github.com/settings/personal-access-tokens/new:
-   - *Repository access* → **Only select repositories** → your drawings repository
-   - *Permissions* → *Repository permissions* → **Contents: Read and write**
-   - Pick an expiry (for example one year), then **Generate token**.
-3. **Open the app** and enter your GitHub account, the repository name and the token.
-
-The token stays in this browser only (`localStorage`) and can reach only the drawings repository. **Se déconnecter** (sign out) erases it. On a new computer, sign in again: your drawings are on GitHub. Read the known limits about the token in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
+Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. **Sign out** erases them. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
 
 ## Getting your drawings back without the app
 
 ```sh
-git clone https://github.com/<your-account>/croquis-dessins
+git clone https://github.com/<your-account>/skizz-drawings
 ```
 
 Each drawing is a plain `.excalidraw` JSON file, which any Excalidraw editor opens. Older versions are in `git log`.
@@ -45,6 +38,7 @@ Each drawing is a plain `.excalidraw` JSON file, which any Excalidraw editor ope
 ```
 browser ── index.html + ES modules (no build) ──► esm.sh (editor + React, pinned versions)
    │
+   ├─ sign-in: GitHub App popup ──► Cloudflare Pages Function (code ↔ token exchange)
    ├─ home: listing (git tree) + dates (GraphQL) + previews (blobs read by sha)
    ├─ editor: autosave ──► one queue ──► GitHub contents API (write only if the sha still matches)
    └─ move / delete ──► one atomic commit on the listed base (rejected if the branch moved)
@@ -52,18 +46,19 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 
 | Path | Role |
 |---|---|
-| [index.html](index.html) | page structure, styles, Content-Security-Policy |
+| [index.html](index.html) | page structure and Content-Security-Policy |
 | [src/main.js](src/main.js) | composition root: builds the adapters and wires the layers ([docs/06-architecture.md](docs/06-architecture.md)) |
-| [src/app/](src/app) | save queue and autosave, drawings and folders, navigation; tested in [tests/app/](tests/app) on an in-memory fake storage |
-| [src/ui/](src/ui) | screens: shell and login, home grid, dialogs, editor island |
-| [src/adapters/editor.js](src/adapters/editor.js) | the embedded editor, loaded from esm.sh at pinned versions |
-| [src/ports/storage.js](src/ports/storage.js), [src/adapters/github-storage.js](src/adapters/github-storage.js) | the storage contract, and its GitHub REST and GraphQL implementation |
-| [src/domain/](src/domain) | pure rules (paths, listing, search, dates); tested in [tests/domain/](tests/domain) with examples and property tests |
+| [src/domain/](src/domain) | pure rules (paths, listing, search, dates, errors) |
+| [src/app/](src/app) | save queue and autosave, drawings and folders, navigation, sign-in |
+| [src/ports/](src/ports) | what the app needs from storage, session, clock and editor |
+| [src/adapters/](src/adapters) | GitHub (API, storage, session, setup), the embedded editor, preview cache |
+| [src/ui/](src/ui), [src/styles/](src/styles) | screens, translations and styles |
+| [functions/](functions) | the Cloudflare Pages Function |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 
 ## Development
 
-No build step and no runtime dependency: plain HTML and JavaScript modules.
+No build step and no runtime dependency: plain HTML and JavaScript modules. Sign-in needs the Pages Function, so a plain local server shows the sign-in screen only; `tests/browser/` runs the screens on fake data.
 
 ```sh
 python3 -m http.server 8137   # then open http://127.0.0.1:8137

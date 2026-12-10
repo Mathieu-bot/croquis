@@ -1,4 +1,4 @@
-# Croquis — data safety, written formally
+# Skizz — data safety, written formally
 
 Only the rules whose failure would **cost a drawing or expose it** are written as formulas. Each formula has:
 - **Translation:** where it lives in the code (planned paths, see [06-architecture.md](06-architecture.md));

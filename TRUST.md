@@ -1,8 +1,8 @@
-# What to read to judge how far Croquis can be trusted
+# What to read to judge how far Skizz can be trusted
 
 The principle: **a human checks the choices and the formulas; tools check that the code follows them.** There is no need to read all the code. Read in this order. About an hour in total, 30 minutes for the ★ path.
 
-1. ★ [docs/00-product.md](docs/00-product.md): what Croquis is, and what it is not.
+1. ★ [docs/00-product.md](docs/00-product.md): what Skizz is, and what it is not.
 2. ★ [docs/01-decisions.md](docs/01-decisions.md): every judgment call with its alternatives, and the open questions. Challenge these first: a well-checked wrong decision is still wrong.
 3. [docs/02-requirements.md](docs/02-requirements.md): each journey's acceptance criteria and how it is checked.
 4. ★ [docs/03-data-safety.md](docs/03-data-safety.md): the formulas for never losing or exposing a drawing. For each one, ask whether its translation really says what it says.

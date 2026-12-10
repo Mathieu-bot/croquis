@@ -1,4 +1,4 @@
-# Croquis — assumptions about the providers
+# Skizz — assumptions about the providers
 
 A formula of [03-data-safety.md](03-data-safety.md) holds only if these hold. Each gives its source, what relies on it, and **what happens if it is false**.
 
@@ -13,11 +13,11 @@ A formula of [03-data-safety.md](03-data-safety.md) holds only if these hold. Ea
 | A-GH-2 | Updating a branch without `force` succeeds only as a fast-forward | GitHub REST docs, "Update a reference" | F4 | a move built on a stale listing could undo a save |
 | A-GH-3 | A commit stays readable while the branch reaches it | git object model | R5 history | history and recently deleted could lose versions |
 | A-GH-4 | A GitHub App acting for a user reaches only repositories that both the app's installation and the user can reach. User tokens last 8 hours; renewal tokens last 6 months and change at each use; renewal needs the client secret *(verified 2026-12-09)* | GitHub Apps docs | R1, D6, F8 | a stolen token would reach more than the drawings |
-| A-GH-5 | A recursive tree listing is complete unless it says `truncated` (above 100,000 entries or 7 MB) *(verified 2026-12-09)* | GitHub REST docs, "Get a tree" | R3, F4 | an incomplete home: Croquis refuses moves and deletes when truncated |
+| A-GH-5 | A recursive tree listing is complete unless it says `truncated` (above 100,000 entries or 7 MB) *(verified 2026-12-09)* | GitHub REST docs, "Get a tree" | R3, F4 | an incomplete home: Skizz refuses moves and deletes when truncated |
 | A-GH-6 | Free accounts get private repositories. The REST quota is 5,000 requests per hour per user, **shared** with the user's other tokens and apps *(verified 2026-12-09)* | GitHub pricing and rate limits | R14 | saving stops with a clear message, never shown as saved (F1) |
-| A-GH-7 | The contents API serves files up to 1 MB fully; the git blob API serves up to 100 MB | GitHub REST docs *(verified 2026-12-09)* | R4 | drawings with large images: Croquis reads by blob (as today) and refuses a drawing above 100 MB with a message |
+| A-GH-7 | The contents API serves files up to 1 MB fully; the git blob API serves up to 100 MB | GitHub REST docs *(verified 2026-12-09)* | R4 | drawings with large images: Skizz reads by blob (as today) and refuses a drawing above 100 MB with a message |
 | A-GH-8 | A repository created with a user token is reached by the app's installation on all repositories. A return from an installation comes without the `state` value *(GitHub docs; not yet replayed with a new account)* | GitHub Apps docs | R1, D6 | the first sign-in would ask to install again |
-| A-GD-1 | `drive.file` is non-sensitive. Croquis sees only the files it created or that the user opened with it, so a file added from the Drive website is invisible *(verified 2026-12-09)* | Google Drive API docs, scopes | R1, F8, D5 | Croquis would see the whole Drive |
+| A-GD-1 | `drive.file` is non-sensitive. Skizz sees only the files it created or that the user opened with it, so a file added from the Drive website is invisible *(verified 2026-12-09)* | Google Drive API docs, scopes | R1, F8, D5 | Skizz would see the whole Drive |
 | A-GD-2 | An update **cannot** be made conditional: v3 has no etag and `files.update` no precondition *(verified 2026-12-09)* | Drive API v3 reference, v2-to-v3 guide | F2, D19 | (this one is false, by design of the API: hence D19) |
 | A-GD-3 | An unmarked revision is purged 30 days after newer content, or once 100 unmarked revisions exist; up to 200 per file can be kept forever; the latest is never purged *(verified 2026-12-09)*. Trashed files stay 30 days *(recheck)* | Drive API, "Manage revisions" | R5, D7, D19 | shorter history on Drive, said on the history screen |
 | A-GD-4 | Moving a folder is one change of its parent, so its content moves with it | Drive API docs | F4 | a folder move could be seen half-done |
@@ -27,7 +27,7 @@ A formula of [03-data-safety.md](03-data-safety.md) holds only if these hold. Ea
 | A-CF-2 | Static files on Cloudflare Pages are free and unlimited, each project on its own `*.pages.dev` subdomain, which is on the Public Suffix List *(verified 2026-12-09)* | Cloudflare docs, publicsuffix.org | D18 | the app would share an origin or a site with others |
 | A-NET-1 | The network eventually comes back (fairness) | a modelling choice | F1, F5 | edits stay as drafts on the device, and the status never says saved |
 | A-BROWSER-1 | A request started while the tab closes may not finish | HTML page lifecycle | F5 | that is why drafts are written within 500 ms |
-| A-BROWSER-2 | IndexedDB is kept until the user clears site data, or until eviction unless persistent storage is granted *(assumed)* | Storage standard | F5 | unsent drafts could be lost; Croquis asks for persistence and warns while drafts exist |
+| A-BROWSER-2 | IndexedDB is kept until the user clears site data, or until eviction unless persistent storage is granted *(assumed)* | Storage standard | F5 | unsent drafts could be lost; Skizz asks for persistence and warns while drafts exist |
 | A-BROWSER-3 | Pages of one origin share storage; every Pages site of one account shares `<account>.github.io` | HTML origin model | F8, O6 | true, hence O6 |
 | A-EDITOR-1 | Every change to a scene raises the version of at least one element | the editor component's data model *(assumed)* | F1 | an edit might not be noticed; the property tests use real scenes |
 | A-EDITOR-2 | Serializing then loading gives the same scene, files and library | the editor component's docs | F1, R6 | a save could drop embedded images |
@@ -35,7 +35,7 @@ A formula of [03-data-safety.md](03-data-safety.md) holds only if these hold. Ea
 | A-CDN-1 | esm.sh serves the same code for the same pinned URL *(assumed)* | esm.sh docs | R15 | a changed build would run with the user's tokens ([05-threats.md](05-threats.md)) |
 | A-CRYPTO-1 | Web Crypto AES-GCM with a random 96-bit IV per message gives confidentiality and integrity | Web Crypto spec, NIST SP 800-38D | F6 | our server could read or alter shared content |
 | A-RTC-1 | WebRTC encrypts media between peers. Cloudflare's STUN is free and unlimited; TURN costs $0.05/GB outside its video product *(verified 2026-12-09)* | WebRTC spec, Cloudflare Realtime docs | R10, D12 | voice fails on networks that block direct connections: said plainly |
-| A-AI-1 | The provider receives only what Croquis sends, under its own terms | the provider's terms | R12 | what was sent may be kept by the provider; Croquis sends only on an explicit action |
+| A-AI-1 | The provider receives only what Skizz sends, under its own terms | the provider's terms | R12 | what was sent may be kept by the provider; Skizz sends only on an explicit action |
 
 ## What local tests do not cover
 
