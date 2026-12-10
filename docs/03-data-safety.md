@@ -58,7 +58,7 @@ both:       no version that was ever stored is lost without a copy
 ```
 - **Translation:** the adapters' `write` (`src/adapters/*-storage.js`) and conflict handling in `src/app/sync-engine.js`.
 - **Checked by:**
-  - TLC: a second device writes the same path (invariant `NoSilentOverwrite`), once with an exact storage and once with a repairing one.
+  - TLC: a second device writes the same path (invariant `NoSilentOverwrite`), with an exact storage (M0) and later with a repairing one (M2).
   - Property tests on the fake storage.
   - An adapter contract test run against each real adapter's request builder.
   - Checklist step 10, with two real tabs.
@@ -69,9 +69,9 @@ both:       no version that was ever stored is lost without a copy
 ```
 ∀ o₁ ≠ o₂ storage operations of one tab. ¬overlap(o₁, o₂)
 ```
-- **Translation:** the sync engine's single queue. Nothing outside `src/app/` calls the storage port.
+- **Translation:** the sync engine's single queue. Nothing outside `src/app/` calls the storage port, except previews: they read a stored version by its id, and a stored version never changes, so they cannot interfere with a save.
 - **Checked by:**
-  - TLC: the variant `SaveSyncNoQueue.tla` **must** fail.
+  - TLC: the variant `SaveSyncNoQueue.cfg` **must** fail.
   - A property test with random interleavings of edits, moves, deletes and navigation.
   - A static test on imports.
 - **Milestone:** M0.
@@ -136,10 +136,12 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 
 ## The model
 
-`models/tla/SaveSync.tla` describes one drawing, two devices, a storage with versions, a network that fails, a tab that closes, and drafts.
+`models/tla/SaveSync.tla` describes one drawing, two devices, an exact storage with versions, and a network that loses requests or replies, then comes back. M2 adds a repairing storage (`SaveSyncRepairing.cfg`); M3 adds a tab that closes, and drafts (F5).
+
+Fairness (A-NET-1): autosave timers fire, requests that are not lost are eventually answered, and failures are bounded (`MaxFailures`), so the network comes back. A refused session stops the retries until the user signs in again; that wait is outside the model, and the property tests cover the save after signing in again.
 
 | Must hold | Must fail (proves the property is not empty) |
 |---|---|
-| `SaveSync.cfg` and `SaveSyncRepairing.cfg`: F1, F2, F3, F5 | `SaveSyncNoQueue`, `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearBeforeAck` (marks saved before the storage confirms) |
+| `SaveSync.cfg`: F1 (`NoFalseSaved`, `EditNeverLost`), F2 (`NoSilentOverwrite`), F3 (`AtMostOneInFlight`) | `SaveSyncNoQueue` (saves do not wait for each other), `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearAfterAck` (the edit is marked saved when the write returns, so an edit made meanwhile is dropped) |
 
-`npm run model` runs TLC on each configuration. The model covers the protocol, not the JavaScript. The gap between the two is covered by the property tests, which drive the real sync engine through the same failures. That is a test, not a proof.
+`npm run tools` downloads TLC once (its checksum is pinned); `npm run model` runs TLC on each configuration and fails if the protocol breaks a property or a variant passes. `npm run verify` runs the tests, then the model. The model covers the protocol, not the JavaScript. The gap between the two is covered by the property tests, which drive the real sync engine through the same failures. That is a test, not a proof.
