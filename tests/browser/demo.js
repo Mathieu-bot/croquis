@@ -14,6 +14,11 @@ import { createHistory } from "../../src/ui/history.js";
 import { createTrash } from "../../src/ui/trash.js";
 import { initLanguage } from "../../src/ui/i18n.js";
 import { loadAppMarkup } from "./harness.js";
+import { createCipher } from "../../src/adapters/crypto.js";
+import { createServerClient } from "../../src/adapters/server-client.js";
+import { createSpaceRecords } from "../../src/app/space-records.js";
+import { createSharing } from "../../src/app/sharing.js";
+import { createShare } from "../../src/ui/share.js";
 
 const { convertToExcalidrawElements, serializeAsJSON } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.1?deps=react@19.3.1,react-dom@19.3.1");
 
@@ -108,16 +113,26 @@ const editor = createEditor({
   getLanguage: () => "en",
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
-  onSceneChange: () => {},
+  onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
 });
-const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus: showSync, onSaved: () => {}, onRetarget: () => {}, onError: console.error });
+const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus: showSync, onSaved: (path) => sharing.saved(path), onRetarget: () => {}, onError: console.error });
 const workspace = createWorkspace({ storage, engine, editor });
+// Share links work when served by `node scripts/dev.mjs`, which signs the demo user in.
+const bases = new Map();
+const sharing = createSharing({
+  storage, engine, cipher: createCipher(), records: createSpaceRecords({ storage }),
+  spaces: createServerClient({ getTicket: async () => (await fetch("/dev/ticket?login=demo")).text() }),
+  bases: { load: (id) => structuredClone(bases.get(id) ?? {}), save: (id, base) => bases.set(id, base), drop: (id) => bases.delete(id) },
+  onPulled: (paths) => console.log("pulled", paths.join()),
+  onError: console.error,
+});
+const share = createShare({ sharing });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
 const history = createHistory({ workspace, engine, onChanged: () => home.render(), renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)) });
 createTrash({ workspace, engine, onChanged: () => home.render() });
-const home = createHome({ workspace, dialog, showHistory: history.open, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const home = createHome({ workspace, dialog, showHistory: history.open, showShare: share.open, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await engine.exclusive(() => workspace.deleteItem("personal/Old moodboard.excalidraw"));
 await engine.exclusive(() => workspace.deleteItem("archive"));
 await workspace.fetchListing();
@@ -136,3 +151,4 @@ window.openDemo = async (name) => {
   editor.mount(name, await editor.parse(json));
 };
 window.theme = saveAndApplyTheme;
+window.demo = { engine, sharing, storage, workspace, share };
