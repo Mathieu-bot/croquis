@@ -98,13 +98,26 @@ test("a folder that vanished here, or that a member deletes, takes nothing from 
   assert.equal(alice.drawings()["team/plan.excalidraw"], "v1");
 });
 
+// The network drops right after the new key went out, before the documents are sealed again.
+function cutAfterRotation(server) {
+  const spaces = server.client("alice", 1);
+  const update = async (id, patch) => {
+    await spaces.update(id, patch);
+    if (patch.epoch) server.setDown(true);
+  };
+  return { ...spaces, update };
+}
+
 test("a removed member reads nothing more; the others go on with a new key, even if the change was cut short", async () => {
-  const { server, alice, bob, record } = await team();
+  const { server, alice, bob, record } = await team(cutAfterRotation);
   const carol = person(server, "carol", 3);
   await carol.folders.join(link(alice, record));
-  server.failAfter(9); // the network drops while the documents are being sealed again
-  await alice.folders.remove(record, bob.id).catch(() => {});
-  server.failAfter(Infinity);
+  await alice.sync();
+  await assert.rejects(alice.folders.remove(record, bob.id), /error\.serverOffline/);
+  assert.ok(alice.folders.at("team").rotating);
+  server.setDown(false);
+  await alice.sync(); // finishes the rotation
+  assert.equal(alice.folders.at("team").rotating, undefined);
   await alice.sync();
   alice.set("team/plan.excalidraw", "after bob left");
   await alice.sync();
