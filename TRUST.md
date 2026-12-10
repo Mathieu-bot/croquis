@@ -14,7 +14,7 @@ The principle: **a human checks the choices and the formulas; tools check that t
 
 | Check | Result |
 |---|---|
-| Tests (`npm test`) | 118 passing: examples, property tests of the pure rules, of the save engine (F1–F3) and of moves and deletes (F4) on an in-memory fake storage, the storage contract against the fake and the GitHub adapter's requests, drafts and their recovery (F5), history and restore, the sign-in and navigation flows, the session, repository lookup and code exchange |
+| Tests (`npm test`) | 120 passing: examples, property tests of the pure rules, of the save engine (F1–F3) and of moves and deletes (F4) on an in-memory fake storage, the storage contract against the fake and the GitHub adapter's requests, drafts and their recovery (F5), history, deletion and restore, the sign-in and navigation flows, the session, repository lookup and code exchange |
 | Model of the save protocol (`npm run model`) | F1–F3 hold, also when the tab closes and is reopened (F5); each of the 4 bug variants is caught |
 | Static checks | layer dependency rule, exact and shared esm.sh versions, CSP hosts, no credential in the sources, stamped files up to date, both dictionaries (same keys, all used, no French outside them) |
 | End-to-end checklist | M1, on 2026-12-10 on `skizz.pages.dev`: step 1 passed (sign out with an unsaved edit saves it first, or is refused when it cannot save; after an ended session, signing in again keeps the drawing open and saves the edit), simulating the network failure and the ended session in the page; step 11 passed. M0 steps 0, 2–7, 9 and 10 passed the same day, before M1; step 8 not replayed. Not tried: a first sign-in with a new GitHub account, a tablet with a pen |
