@@ -1,0 +1,4 @@
+# Cloudflare Pages response headers. The page loads every module as /src/x.js?v=<content hash>
+# (npm run stamp), so a module address never serves two contents: the browser may keep it for good.
+/src/*
+  Cache-Control: public, max-age=31536000, immutable
