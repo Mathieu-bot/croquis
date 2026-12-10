@@ -34,6 +34,8 @@ import { createServerClient } from "./adapters/server-client.js";
 import { createSpaceRecords } from "./app/space-records.js";
 import { createSharing } from "./app/sharing.js";
 import { createShare } from "./ui/share.js";
+import { createComments } from "./app/comments.js";
+import { createCommentsPanel } from "./ui/comments.js";
 import { openVisit } from "./ui/visitor.js";
 import { viewLink } from "./ui/address.js";
 
@@ -191,7 +193,13 @@ const workspace = createWorkspace({
 });
 const previews = createPreviewCache();
 
+const visit = viewLink(); // opened through a share link: only that drawing, with no account
+// One panel per page: the visitor makes its own, on the same buttons.
+const comments = visit ? null : createCommentsPanel({ comments: createComments({ spaces, cipher }), editor, signedIn: () => session.signedIn });
+const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
+
 function showHome() {
+  comments?.hide();
   resetTitle();
   showView("home");
   home.render();
@@ -211,12 +219,14 @@ const navigation = createNavigation({
       showEditorReady();
       showDrawingTitle(path);
       showStatus("saved");
+      showComments(path);
     },
     showEditorAgain: showEditorReady,
   },
 });
 
 function showOpening(path) {
+  comments?.hide();
   $("editorView").dataset.opening = "";
   showView("editorView");
   showDrawingTitle(path);
@@ -308,7 +318,7 @@ setupShell({
   onLanguageChange: () => home.render(),
 });
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render(), isShared: sharing.isShared });
-const share = createShare({ sharing });
+const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path) });
 const history = createHistory({
   workspace,
   engine,
@@ -330,8 +340,6 @@ const home = createHome({
   },
 });
 setupEditorChrome({ engine, askRename: dialog.askRename, showShare: share.open });
-
-const visit = viewLink(); // opened through a share link: only that drawing, with no account
 
 window.addEventListener("hashchange", () => {
   if (visit || viewLink()) return location.reload();
@@ -365,9 +373,12 @@ document.addEventListener("visibilitychange", () => {
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
 if (visit) {
+  // A visitor who is signed in here comments under their GitHub name.
+  const visitorSpaces = createServerClient({ getTicket: () => session.ticket().catch(() => null) });
   openVisit({
     link: visit,
-    spaces: createServerClient(),
+    spaces: visitorSpaces,
+    makeComments: (visitorEditor) => createCommentsPanel({ comments: createComments({ spaces: visitorSpaces, cipher }), editor: visitorEditor, signedIn: () => session.signedIn }),
     cipher,
     clock: systemClock,
     makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
