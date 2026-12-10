@@ -2,6 +2,7 @@
 // that change them (create, move, delete). Every operation that writes runs inside the sync engine's queue.
 import { isDrawing, isInside, drawingName, movePaths } from "../domain/paths.js";
 import { listDrawings, listFolders } from "../domain/listing.js";
+import { UserError } from "../domain/errors.js";
 
 const dateKey = (path, sha) => `${path}\n${sha}`;
 
@@ -41,7 +42,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
         for (const e of missing) if (dates.has(e.path)) commitDates.set(dateKey(e.path, e.sha), dates.get(e.path));
       } catch (err) {
         // Dates only sort the grid: a failed date query must never block a save, a move or opening a drawing.
-        console.error("Dates de modification indisponibles :", err);
+        console.error("Modification dates unavailable:", err);
       }
     }
     keepDates();
@@ -75,14 +76,14 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
 
   // Moves and deletes act on every listed file below a path: on an incomplete listing they would miss some.
   function refuseIfIncomplete() {
-    if (!complete) throw new Error("Le dépôt est trop grand pour être listé en entier : déplacer et supprimer sont désactivés.");
+    if (!complete) throw new UserError("error.tooBig");
   }
 
   // Every function below writes to storage: only call it inside the queue.
 
   async function createDrawing(path) {
     await saveThenFetchListing();
-    if (pathExists(path)) throw new Error(`« ${drawingName(path)} » existe déjà dans ce dossier.`);
+    if (pathExists(path)) throw new UserError("error.existsInFolder", { name: drawingName(path) });
     const sha = await storage.write(path, await editor.emptyDrawing(), undefined, `create ${path}`);
     recordModified(path, sha, new Date());
     await fetchListing();
@@ -90,7 +91,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
 
   async function createFolder(path) {
     await saveThenFetchListing();
-    if (pathExists(path)) throw new Error(`« ${path} » existe déjà.`);
+    if (pathExists(path)) throw new UserError("error.exists", { name: path });
     // Git has no empty folders: a hidden .keep file makes the folder exist.
     await storage.write(`${path}/.keep`, "", undefined, `create folder ${path}`);
     await fetchListing();

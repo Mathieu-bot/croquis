@@ -1,6 +1,8 @@
 // The page frame: the theme, the save state, error messages, the account card and sign-out.
 import { $, runBusy } from "./dom.js";
-import { AuthError } from "../ports/storage.js";
+import { AuthError, ConflictError } from "../ports/storage.js";
+import { UserError } from "../domain/errors.js";
+import { t, chooseLanguage, translatePage, languageAmong, OWN_LANGUAGES } from "./i18n.js";
 import { showLogin } from "./sign-in-screen.js";
 
 const THEME_STORE = "croquis-theme";
@@ -13,29 +15,34 @@ export function saveAndApplyTheme(next) {
   theme = next;
   localStorage.setItem(THEME_STORE, next);
   document.documentElement.dataset.theme = next;
-  $("toggleTheme").textContent = next === "dark" ? "Thème clair" : "Thème sombre";
+  showThemeLabel();
 }
+
+const showThemeLabel = () => ($("toggleTheme").textContent = t(theme === "dark" ? "menu.themeLight" : "menu.themeDark"));
 
 // Shows the save state in the home account card and in the editor island.
-export function showSync(state, message = "") {
+export const showSync = (state, key = "") => paintSync(state, t(key || (state === "saved" ? "sync.synced" : "sync.saving")), key && t(key));
+
+function paintSync(state, home, editor) {
   for (const box of document.querySelectorAll(".sync")) box.dataset.state = state;
-  $("homeSync").textContent = message || (state === "saved" ? "Synchronisé · privé" : "Enregistrement…");
-  $("editorSync").textContent = message;
+  $("homeSync").textContent = home;
+  $("editorSync").textContent = editor;
 }
 
-export const SESSION_ENDED = "Ta session GitHub a pris fin : reconnecte-toi. Ce qui est ouvert reste ouvert, et une modification en attente sera enregistrée.";
-
 export function describeError(err) {
-  if (err.status === 403) return "GitHub refuse l'accès : vérifie que Skizz est installé sur ce dépôt.";
-  if (err.status === 404) return "Introuvable sur GitHub : recharge la page pour voir la liste à jour.";
-  return err.status ? `GitHub a refusé l'opération (code ${err.status}), réessaie.` : err.message;
+  if (err instanceof UserError) return t(err.key, err.params);
+  if (err instanceof ConflictError) return t("error.changedElsewhere");
+  if (err.status === 403) return t("error.forbidden");
+  if (err.status === 404) return t("error.notFound");
+  return err.status ? t("error.refused", { status: err.status }) : err.message;
 }
 
 // A refused session swaps the screen for the login form; any other error shows in the sync state.
 export function showErrorOrLogin(err) {
-  if (err instanceof AuthError) return showLogin(SESSION_ENDED);
+  if (err instanceof AuthError) return showLogin(t("error.sessionEnded"));
   console.error(err);
-  showSync("error", describeError(err));
+  const text = describeError(err);
+  paintSync("error", text, text);
 }
 
 // The account card: the GitHub profile picture, once it has loaded (until then, or offline, the initial).
@@ -48,15 +55,32 @@ export function showAccount(owner) {
   picture.src = `https://avatars.githubusercontent.com/${encodeURIComponent(owner)}?s=64`;
 }
 
+/** Fills the account menu's language list, with each language named in itself. */
+export function showLanguages(languages) {
+  $("language").replaceChildren(...languages.map(({ code, label }) => new Option(label, code)));
+  $("language").value = languageAmong(languages.map((l) => l.code));
+}
+
 /**
- * Wires the theme switch and sign-out.
+ * Wires the language list, the theme switch and sign-out.
  * @param {object} deps
  * @param {() => void} deps.signOut   forgets the session
+ * @param {() => void} deps.onLanguageChange   redraws the texts written by script
  */
-export function setupShell({ signOut, engine }) {
-  $("logout").addEventListener("click", () => runBusy($("logout"), "Enregistrement…", async () => {
+export function setupShell({ signOut, engine, onLanguageChange }) {
+  showLanguages(OWN_LANGUAGES);
+  $("language").addEventListener("change", () => {
+    chooseLanguage($("language").value, localStorage);
+    translatePage();
+    showThemeLabel();
+    if (document.querySelector(".sync").dataset.state === "saved") showSync("saved");
+    // shortcut: an error or a pending message keeps its language until the next change of state; re-translate it if that ever bothers.
+    onLanguageChange();
+  });
+
+  $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {
     await engine.flush();
-    if (engine.current?.dirty) return showSync("error", "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.");
+    if (engine.current?.dirty) return showSync("error", "error.logoutUnsaved");
     signOut();
     location.hash = "";
     location.reload();

@@ -1,6 +1,7 @@
 // One authenticated request to the GitHub API. The only place, with github-session.js, that puts a
 // GitHub credential in a request, and only in its Authorization header, only to api.github.com (F8).
 import { AuthError } from "../ports/storage.js";
+import { UserError } from "../domain/errors.js";
 
 export const GITHUB_API = "https://api.github.com";
 
@@ -23,7 +24,7 @@ export function createGitHubApi(getToken) {
         body: body && JSON.stringify(body),
       });
     } catch {
-      throw new Error("Pas de connexion à GitHub : vérifie ton réseau.");
+      throw new UserError("error.offline");
     }
     if (res.status === 401) throw new AuthError("GitHub refused the session.");
     if (!res.ok) {

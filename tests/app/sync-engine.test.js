@@ -63,7 +63,7 @@ test("a drawing changed elsewhere is kept, and the edit goes to a conflict copy"
   assert.equal(s.fake.textAt(PATH), "from another device");
   assert.match(s.engine.current.path, /^cours\/plan \(conflit 2026-12-10 09h00m02s\)\.excalidraw$/);
   assert.equal(s.fake.textAt(s.engine.current.path), s.editor.scene);
-  assert.equal(s.statuses.at(-1).message, "Modifié ailleurs : ta version est dans la copie « conflit ».");
+  assert.equal(s.statuses.at(-1).message, "sync.conflict");
 });
 
 test("a refused session is reported, the edit stays unsaved, and the next flush saves it", async () => {
@@ -82,7 +82,7 @@ test("an operation after a failed save is refused, so leaving cannot drop the ed
   const s = await openDrawing();
   s.fake.failNext("network");
   edit(s);
-  await assert.rejects(s.engine.exclusive(() => s.engine.saveBeforeOperation()), /n'a pas pu être enregistré/);
+  await assert.rejects(s.engine.exclusive(() => s.engine.saveBeforeOperation()), /error\.notSaved/);
   assert.ok(s.engine.current.dirty);
 });
 

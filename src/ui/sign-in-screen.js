@@ -2,6 +2,8 @@
 import { $ } from "./dom.js";
 import { AuthError } from "../ports/storage.js";
 import { showView } from "./screens.js";
+import { t } from "./i18n.js";
+import { UserError } from "../domain/errors.js";
 
 export function showLogin(message = "") {
   showView("login");
@@ -14,10 +16,8 @@ export function showLogin(message = "") {
 
 const SIGN_IN_STEPS = ["github", "repo", "open"];
 
-const INSTALL_HINT = "Termine dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt existant.";
-
 /** The welcome screen; `reason` says why sign-in stopped there. */
-export const showWelcome = (reason) => showLogin(reason === "needs-install" ? "Il reste à installer Skizz sur GitHub : continue avec GitHub." : "");
+export const showWelcome = (reason) => showLogin(reason === "needs-install" ? t("login.needsInstall") : "");
 
 /**
  * Shows sign-in as a list of steps in place of the button, `step` being the one in progress.
@@ -26,8 +26,8 @@ export const showWelcome = (reason) => showLogin(reason === "needs-install" ? "I
  *   window, and a link to open it again
  */
 export function showSignInStep(step, help) {
-  const hint = help ? (help.install ? INSTALL_HINT : "Termine dans la fenêtre GitHub.") : "";
-  const actions = help ? [{ label: "Rouvrir la fenêtre GitHub", run: help.reopen }] : [];
+  const hint = help ? t(help.install ? "login.installHint" : "login.finishInWindow") : "";
+  const actions = help ? [{ label: t("login.reopen"), run: help.reopen }] : [];
   showView("login");
   $("signInGitHub").hidden = true;
   $("repoChoices").hidden = true;
@@ -78,9 +78,9 @@ export function showRepoChoices(choices, pick) {
 }
 
 export const SIGN_IN_FAILED = (err) =>
-  err instanceof AuthError ? "GitHub a refusé la connexion : réessaie."
-  : err.status === 403 ? "GitHub refuse l'accès : vérifie que Skizz est installé sur ton dépôt de dessins."
-  : `Connexion impossible (${err.message}).`;
+  err instanceof AuthError ? t("login.refused")
+  : err.status === 403 ? t("login.forbidden")
+  : t("login.failed", { message: err instanceof UserError ? t(err.key, err.params) : err.message });
 
 /** @param {() => Promise<void>} signIn   the whole sign-in, from GitHub's screen to the open drawings */
 export function setupSignIn(signIn) {

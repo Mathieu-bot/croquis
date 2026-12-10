@@ -2,6 +2,7 @@
 // F1, F2 and F3 of docs/03-data-safety.md live here; tests/app/sync-engine.test.js checks them on the fake storage.
 import { AuthError, ConflictError } from "../ports/storage.js";
 import { conflictPath } from "../domain/paths.js";
+import { UserError } from "../domain/errors.js";
 
 const SAVE_DELAY = 2000;
 const RETRY_DELAY = 10000;
@@ -11,7 +12,7 @@ const RETRY_DELAY = 10000;
  * @param {import("../ports/storage.js").Storage} deps.storage
  * @param {import("../ports/clock.js").Clock} deps.clock
  * @param {import("../ports/editor.js").Editor} deps.editor
- * @param {(state: "saved" | "dirty" | "saving" | "error", message?: string) => void} deps.onStatus
+ * @param {(state: "saved" | "dirty" | "saving" | "error", key?: string) => void} deps.onStatus   `key` names the text to show (ui/locales)
  * @param {(path: string, sha: string, date: Date) => void} deps.onSaved   a version of the open drawing was stored
  * @param {(path: string) => void} deps.onRetarget   the open drawing now lives at another path
  * @param {(err: Error) => void} deps.onError   a failure the screen must show (or a refused session)
@@ -64,7 +65,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     clock.clearTimeout(saveTimer);
     saveTimer = null;
     await saveNow();
-    if (current?.dirty) throw new Error("Le dessin ouvert n'a pas pu être enregistré : réessaie dans un instant.");
+    if (current?.dirty) throw new UserError("error.notSaved");
   }
 
   // Points the open drawing at its new path, after a move or a conflict copy.
@@ -87,7 +88,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     doc.dirty = false;
     const json = editor.serialize();
     if (json === doc.json) return onStatus("saved");
-    onStatus("saving", "Enregistrement…");
+    onStatus("saving", "sync.saving");
     try {
       doc.sha = await storage.write(doc.path, json, doc.sha);
       doc.json = json;
@@ -106,7 +107,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
       doc.json = json;
       retarget(path);
       recordSave(doc);
-      onStatus("error", "Modifié ailleurs : ta version est dans la copie « conflit ».");
+      onStatus("error", "sync.conflict");
     } catch (err) {
       keepForRetry(doc, err);
     }
@@ -120,7 +121,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     doc.dirty = true;
     if (err instanceof AuthError) return onError(err);
     console.error(err);
-    onStatus("error", "Pas enregistré, nouvel essai…");
+    onStatus("error", "sync.retry");
     saveTimer = clock.setTimeout(flush, RETRY_DELAY);
   }
 

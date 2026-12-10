@@ -21,16 +21,16 @@ async function home(files, wrap = (storage) => storage) {
 
 test("creating a drawing or folder that already exists fails and changes nothing", async () => {
   const { fake, workspace, run } = await home({ "a.excalidraw": "x", "d/.keep": "" });
-  await assert.rejects(run(() => workspace.createDrawing("a.excalidraw")), /existe déjà/);
-  await assert.rejects(run(() => workspace.createFolder("d")), /existe déjà/);
+  await assert.rejects(run(() => workspace.createDrawing("a.excalidraw")), /error\.exists/);
+  await assert.rejects(run(() => workspace.createFolder("d")), /error\.exists/);
   assert.deepEqual(fake.paths(), ["a.excalidraw", "d/.keep"]);
 });
 
 test("an incomplete listing refuses move and delete", async () => {
   const incomplete = (storage) => ({ ...storage, list: async () => ({ ...(await storage.list()), complete: false }) });
   const { fake, workspace, run } = await home({ "d/a.excalidraw": "a" }, incomplete);
-  await assert.rejects(run(() => workspace.moveItem("d", "e")), /trop grand/);
-  await assert.rejects(run(() => workspace.deleteItem("d")), /trop grand/);
+  await assert.rejects(run(() => workspace.moveItem("d", "e")), /error\.tooBig/);
+  await assert.rejects(run(() => workspace.deleteItem("d")), /error\.tooBig/);
   assert.deepEqual(fake.paths(), ["d/a.excalidraw"]);
 });
 
@@ -144,7 +144,7 @@ test("a listing kept from an earlier visit only shows: operations list again bef
   const again = createWorkspace({ storage: fake.storage, engine, editor });
   again.restoreListing(kept);
   assert.deepEqual(again.visibleDrawings().map((d) => d.path), ["a.excalidraw"], "shown at once, before any request");
-  await assert.rejects(engine.exclusive(() => again.createDrawing("b.excalidraw")), /existe déjà/, "the stale listing did not hide b");
+  await assert.rejects(engine.exclusive(() => again.createDrawing("b.excalidraw")), /error\.exists/, "the stale listing did not hide b");
   await engine.exclusive(() => again.moveItem("a.excalidraw", "c.excalidraw"));
   assert.deepEqual(fake.paths(), ["b.excalidraw", "c.excalidraw"], "the move built on the fresh listing kept b");
 });
