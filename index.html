@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-wOypyJCZgjfb7XsWptYCVVqhu1kkwFOXPaxTJ/IaCII='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-OuEfCCt88VvFWnm4VQQW6rI6j+jCGzQeHEqV03pLT70='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,8 +16,9 @@
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=bc5f4cbba069",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=77c867369861",
+    "/src/main.js": "/src/main.js?v=60098772ad87",
+    "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=da0107308a00",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=9c9d41ccc99d",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -26,6 +27,7 @@
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
     "/src/app/library.js": "/src/app/library.js?v=23c7dc794e85",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
+    "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=2a2986d8d19d",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
     "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=d7cb72327371",
@@ -35,6 +37,7 @@
     "/src/domain/paths.js": "/src/domain/paths.js?v=4dd68272f4ec",
     "/src/domain/time.js": "/src/domain/time.js?v=f8b740391238",
     "/src/ports/clock.js": "/src/ports/clock.js?v=085f7df43fbd",
+    "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
     "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
@@ -46,8 +49,8 @@
     "/src/ui/history.js": "/src/ui/history.js?v=1089ff6f88c1",
     "/src/ui/home.js": "/src/ui/home.js?v=87ab6b9ec143",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=f87b79872dee",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=89e023a711a4",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=5ffb9716d042",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=99cca95ad98e",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
     "/src/ui/shell.js": "/src/ui/shell.js?v=e508608997fb",
     "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
@@ -55,8 +58,9 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=bc5f4cbba069">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=77c867369861">
+  <link rel="modulepreload" href="/src/main.js?v=60098772ad87">
+  <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=da0107308a00">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=9c9d41ccc99d">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -65,6 +69,7 @@
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
   <link rel="modulepreload" href="/src/app/library.js?v=23c7dc794e85">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
+  <link rel="modulepreload" href="/src/app/offline-storage.js?v=2a2986d8d19d">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
   <link rel="modulepreload" href="/src/app/sync-engine.js?v=d7cb72327371">
@@ -74,6 +79,7 @@
   <link rel="modulepreload" href="/src/domain/paths.js?v=4dd68272f4ec">
   <link rel="modulepreload" href="/src/domain/time.js?v=f8b740391238">
   <link rel="modulepreload" href="/src/ports/clock.js?v=085f7df43fbd">
+  <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
   <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
@@ -85,8 +91,8 @@
   <link rel="modulepreload" href="/src/ui/history.js?v=1089ff6f88c1">
   <link rel="modulepreload" href="/src/ui/home.js?v=87ab6b9ec143">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=f87b79872dee">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=89e023a711a4">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=5ffb9716d042">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=99cca95ad98e">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
   <link rel="modulepreload" href="/src/ui/shell.js?v=e508608997fb">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
@@ -250,6 +256,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=bc5f4cbba069"></script>
+  <script type="module" src="/src/main.js?v=60098772ad87"></script>
 </body>
 </html>

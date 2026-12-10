@@ -13,6 +13,8 @@ import { recoverDrafts } from "./app/recover-drafts.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createLibrary } from "./app/library.js";
+import { createOfflineStorage } from "./app/offline-storage.js";
+import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
@@ -80,6 +82,11 @@ const editor = createEditor({
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
 });
 
+// A drawing saved without a network is on this device only: say so instead of "Synced".
+function showStatus(state, key) {
+  showSync(state, state === "saved" && engine.current?.sha?.startsWith("local:") ? "sync.device" : key);
+}
+
 const drafts = createIndexedDbDrafts({ repo: () => openRepo });
 
 const engine = createSyncEngine({
@@ -87,7 +94,7 @@ const engine = createSyncEngine({
   storage,
   clock: systemClock,
   editor,
-  onStatus: showSync,
+  onStatus: showStatus,
   onSaved: (path, sha, date) => {
     workspace.recordModified(path, sha, date);
     showSaveTime(date);
@@ -138,7 +145,7 @@ const navigation = createNavigation({
     showOpenedDrawing(path) {
       showEditorReady();
       showDrawingTitle(path);
-      showSync("saved");
+      showStatus("saved");
     },
     showEditorAgain: showEditorReady,
   },
@@ -173,21 +180,23 @@ async function followHash() {
 }
 
 function useRepo(repo) {
-  github = createGitHubStorage({ owner: repo.owner, repo: repo.name, request });
   openRepo = `${repo.owner}/${repo.name}`;
+  github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store: createCacheStore(openRepo) });
   library.forget();
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
 }
 
-// Saves what closed tabs left behind, then shows it.
+// Saves what closed tabs left behind and sends what was written offline, then shows it.
 async function recover() {
   try {
-    const { saved, conflicts } = await engine.exclusive(() => recoverDrafts({ drafts, storage }));
-    if (!saved && !conflicts) return;
+    const closed = await engine.exclusive(() => recoverDrafts({ drafts, storage }));
+    const offline = await engine.exclusive(() => github.sync());
+    if (!closed.saved && !closed.conflicts && !offline.saved && !offline.conflicts) return;
     await engine.exclusive(() => workspace.fetchListing());
-    if (conflicts) showSync("error", "sync.conflict");
+    if (closed.conflicts || offline.conflicts) showSync("error", "sync.conflict");
+    else showSync("saved");
     if (!engine.current) home.render();
   } catch (err) {
     showErrorOrLogin(err);
@@ -220,12 +229,13 @@ setupShell({
     localStorage.removeItem(LISTING_STORE);
     localStorage.removeItem(DATES_STORE);
     previews.clear();
+    clearCacheStores().catch((err) => console.error(err));
   },
   engine,
   // Edits a closed tab left on this device are saved before signing out, or sign-out is refused.
   async hasDrafts() {
     await recover();
-    return (await drafts.orphans().catch(() => [])).length > 0;
+    return (await drafts.orphans().catch(() => [])).length > 0 || (await github.waiting()) > 0;
   },
   onLanguageChange: () => home.render(),
 });
