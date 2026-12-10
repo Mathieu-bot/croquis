@@ -1,0 +1,140 @@
+// The space routes: who may do what, and no write on a stale version.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleSpaces, LIMITS } from "../../functions/_lib/spaces.js";
+import { signTicket, readTicket } from "../../functions/_lib/ticket.js";
+import { createD1 } from "../fakes/d1.js";
+
+const ORIGIN = "https://skizz.pages.dev";
+const SECRET = "ticket-secret";
+const WRITE = "w".repeat(43);
+const INVITE = "i".repeat(43);
+
+async function server() {
+  const env = { DB: createD1(), TICKET_SECRET: SECRET };
+  const ticket = {
+    alice: await signTicket(SECRET, { id: 1, login: "alice" }),
+    bob: await signTicket(SECRET, { id: 2, login: "bob" }),
+  };
+  async function call(method, path, { as, headers = {}, body, origin = ORIGIN } = {}) {
+    const res = await handleSpaces({
+      request: new Request(`${ORIGIN}/api/spaces${path}`, {
+        method,
+        headers: { Origin: origin, ...(as && { "X-Skizz-Ticket": ticket[as] }), ...headers },
+        body: body === undefined || typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body),
+      }),
+      env,
+    });
+    const type = res.headers.get("Content-Type");
+    const data = res.status === 204 || res.status === 304 ? null : type?.includes("json") ? await res.json() : new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, data, etag: res.headers.get("ETag") };
+  }
+  const create = async (extra = {}) => (await call("POST", "", { as: "alice", body: { kind: "share", mode: "read", comments: "off", ...extra } })).data.id;
+  return { env, call, create };
+}
+
+const put = (call, id, doc, bytes, ifMatch, options = {}) =>
+  call("PUT", `/${id}/docs/${doc}`, { ...options, headers: { "If-Match": ifMatch, ...options.headers }, body: bytes });
+
+test("creating a space needs an account, from our own page", async () => {
+  const { call } = await server();
+  const body = { kind: "share", mode: "read", comments: "off" };
+  assert.equal((await call("POST", "", { body })).status, 401);
+  assert.equal((await call("POST", "", { as: "alice", body, origin: "https://evil.example" })).status, 403);
+  assert.equal((await call("POST", "", { as: "alice", body: { ...body, kind: "x" } })).status, 400);
+  assert.equal((await call("POST", "", { as: "alice", body })).status, 201);
+});
+
+test("a read link is read by anyone, written only by its owner, and never over a newer version", async () => {
+  const { call, create } = await server();
+  const id = await create();
+  const big = crypto.getRandomValues(new Uint8Array(65536));
+  const bytes = new Uint8Array(LIMITS.chunk * 2 + 5);
+  for (let at = 0; at < bytes.length; at += big.length) bytes.set(big.subarray(0, Math.min(big.length, bytes.length - at)), at);
+  assert.equal((await put(call, id, "main", bytes, "*", { as: "alice" })).status, 200);
+  const read = await call("GET", `/${id}/docs/main`);
+  assert.deepEqual(read.data, bytes);
+  assert.equal((await call("GET", `/${id}/docs/main`, { headers: { "If-None-Match": read.etag } })).status, 304);
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "1")).status, 401);
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "1", { as: "bob" })).status, 403);
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "1", { as: "alice" })).status, 200);
+  assert.equal((await put(call, id, "main", Uint8Array.of(2), "1", { as: "alice" })).status, 412);
+  assert.equal((await put(call, id, "main", Uint8Array.of(2), "*", { as: "alice" })).status, 412);
+  assert.deepEqual((await call("GET", `/${id}/docs/main`)).data, Uint8Array.of(1));
+});
+
+test("an edit link writes with its secret only", async () => {
+  const { call, create } = await server();
+  const id = await create({ mode: "edit", writeToken: WRITE });
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": "x".repeat(43) } })).status, 401);
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": WRITE } })).status, 200);
+});
+
+test("revoking removes everything, and only the owner can", async () => {
+  const { call, create } = await server();
+  const id = await create();
+  await put(call, id, "main", Uint8Array.of(1), "*", { as: "alice" });
+  assert.equal((await call("DELETE", `/${id}`, { as: "bob" })).status, 403);
+  assert.equal((await call("DELETE", `/${id}`, { as: "alice" })).status, 204);
+  assert.equal((await call("GET", `/${id}`)).status, 404);
+  assert.equal((await call("GET", `/${id}/docs/main`)).status, 404);
+});
+
+test("too large a drawing is refused, and so is a flood of posts", async () => {
+  const { call, create } = await server();
+  const id = await create({ mode: "edit", writeToken: WRITE, comments: "anyone" });
+  assert.equal((await put(call, id, "main", new Uint8Array(LIMITS.doc + 1), "*", { as: "alice" })).status, 413);
+  let last;
+  for (let i = 0; i <= LIMITS.posts; i++) last = await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": `c${i}` }, body: Uint8Array.of(1) });
+  assert.equal(last.status, 429);
+});
+
+test("comments follow the link's policy", async () => {
+  const { call, create } = await server();
+  const off = await create();
+  const add = (id, options) => call("POST", `/${id}/comments`, { ...options, headers: { "X-Comment-Id": "c1" }, body: Uint8Array.of(7) });
+  assert.equal((await add(off)).status, 403);
+  const signed = await create({ comments: "signed-in" });
+  assert.equal((await add(signed)).status, 401);
+  assert.equal((await add(signed, { as: "bob" })).status, 201);
+  const [comment] = (await call("GET", `/${signed}/comments`)).data.comments;
+  assert.deepEqual([comment.login, comment.resolved, comment.data], ["bob", false, "Bw=="]);
+  assert.equal((await call("PATCH", `/${signed}/comments/c1`, { as: "alice", body: { resolved: true } })).status, 204);
+  assert.equal((await call("GET", `/${signed}/comments`)).data.comments[0].resolved, true);
+});
+
+test("a folder is for its members: invited in, removed out", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE, publicKey: "pa" });
+  await put(call, id, "d1", Uint8Array.of(1), "*", { as: "alice" });
+  assert.equal((await call("GET", `/${id}`, { as: "bob" })).status, 403);
+  assert.equal((await call("GET", `/${id}/docs/d1`)).status, 403);
+  assert.equal((await call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": "x".repeat(43) }, body: { publicKey: "pb" } })).status, 403);
+  assert.equal((await call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": INVITE }, body: { publicKey: "pb" } })).status, 204);
+  assert.equal((await put(call, id, "d1", Uint8Array.of(2), "1", { as: "bob" })).status, 200);
+  assert.equal((await call("DELETE", `/${id}/members/2`, { as: "alice" })).status, 204);
+  assert.equal((await call("GET", `/${id}/docs/d1`, { as: "bob" })).status, 403);
+  assert.equal((await put(call, id, "d1", Uint8Array.of(3), "2", { as: "bob" })).status, 403);
+  // The new key goes to those who remain.
+  assert.equal((await call("PATCH", `/${id}`, { as: "alice", body: { epoch: 2, wrappedKeys: { 1: "wrapped" } } })).status, 204);
+  const meta = (await call("GET", `/${id}`, { as: "alice" })).data;
+  assert.deepEqual([meta.epoch, meta.wrappedKey, meta.members.length], [2, "wrapped", 1]);
+});
+
+test("a deleted document is marked, and can be created again", async () => {
+  const { call, create } = await server();
+  const id = await create();
+  await put(call, id, "d", Uint8Array.of(1), "*", { as: "alice" });
+  assert.equal((await call("DELETE", `/${id}/docs/d`, { as: "alice", headers: { "If-Match": "1" } })).status, 200);
+  assert.deepEqual((await call("GET", `/${id}`)).data.docs, [{ docId: "d", version: 2, deleted: true, epoch: 1 }]);
+  assert.equal((await put(call, id, "d", Uint8Array.of(2), "*", { as: "alice" })).status, 200);
+});
+
+test("without its database the server says so, and a ticket cannot be forged or outlive its time", async () => {
+  const res = await handleSpaces({ request: new Request(`${ORIGIN}/api/spaces/x`), env: {} });
+  assert.equal(res.status, 503);
+  const ticket = await signTicket(SECRET, { id: 1, login: "alice" }, 1000);
+  assert.deepEqual(await readTicket(SECRET, ticket, 2000), { id: 1, login: "alice" });
+  assert.equal(await readTicket(SECRET, ticket, 1000 + 10 * 3600 * 1000), null);
+  assert.equal(await readTicket("other", ticket, 2000), null);
+});
