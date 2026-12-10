@@ -12,7 +12,7 @@ Before a milestone starts, its open questions (O…) are settled by a small prot
 
 | Milestone | Content | Requirements | Formal | Open questions | Verify |
 |---|---|---|---|---|---|
-| M0 Foundations | behavior-preserving refactor into layers; storage port with the GitHub adapter and the fake; `SaveSync.tla` and its failing variants; sync-engine property tests | R2, R3, R4 | F1, F2, F3, F4 | — | `npm test`; `npm run model` (correct model passes, each variant fails); checklist 0–10 |
+| M0 Foundations | behavior-preserving refactor into layers; React 19; storage port with the GitHub adapter and the fake; `SaveSync.tla` and its failing variants; sync-engine property tests | R2, R3, R4 | F1, F2, F3, F4 | — | `npm test`; `npm run model` (correct model passes, each variant fails); checklist 0–10 |
 | M1 Sign-in | serve new versions on Cloudflare Pages, with `github.io` frozen on a `stable` branch (D18); welcome screen; GitHub App and the Worker for the code exchange and renewal; French and English | R1, R13, R15 | F8 | O1 | static tests (credentials, both dictionaries); checklist 1, 11 |
 | M2 Google Drive | Drive adapter behind the same port, with detect and repair (D19); Google sign-in in code mode | R1, R4 on Drive | F2 on Drive | O2, O7 | the adapter contract tests; checklist 4, 10 on Drive |
 | M3 Never lose | offline drafts and app cache; recently deleted; history and restore; synced library | R5, R6 | F1 (tab close), F5 | — | `npm run model` with drafts; property tests; checklist 6, 12 |

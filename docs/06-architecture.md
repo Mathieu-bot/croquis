@@ -55,6 +55,7 @@ Each review answers six questions, for our code and for generated code alike:
 6. **Duplication**: is one business rule written in two places? Each rule has one home in `domain/`, with its test.
 
 Other rules:
-- No build step. At run time, only the editor component and Google's sign-in library are loaded, at pinned versions. Development tools (property-testing library, model checker) never ship.
+- No build step. At run time, only the editor component and Google's sign-in library are loaded, at pinned versions.
+- Pinned versions are the **latest stable releases**, checked at the start of each milestone. On 2026-12-10 the editor is at 0.18.1, its latest stable release. Daily `next` builds are not releases. React moves from 18.3.1 to 19 (supported by the editor) in M0. Development tools (property-testing library, model checker) never ship.
 - User text goes through `textContent` and `t()` (R13). Never `innerHTML` with data.
 - A shortcut with a known limit says so in a comment: `shortcut: <limit>, <when to upgrade>`.
