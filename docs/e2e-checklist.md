@@ -26,5 +26,5 @@ Work in a test folder (for example `zz-test/`) and delete it at the end (step 21
 | 17 | Three frames; present from the computer, then control from a phone; export PDF | slides in the chosen order; the phone moves them; the PDF has one page per slide | M7 |
 | 18 | AI without configuration, then with a key; generate from a selection | no AI control before configuration; the request leaves only on the action, with only the selection | M8 |
 | 19 | Add a shape to the library; reload; open another drawing on another device | the shape is there | M3 |
-| 20 | Home with 200 drawings: measure page memory in the browser's task manager | under 150 MB | M0 |
+| 20 | Home with 200 drawings: open `tests/browser/budget.html` (fake storage, 200 generated drawings), scroll the whole grid, then read page memory in the browser's task manager | under 150 MB | done (harness) |
 | 21 | Delete the test folder | the storage is back to its earlier state, apart from history | — |

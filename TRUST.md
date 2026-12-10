@@ -14,11 +14,11 @@ The principle: **a human checks the choices and the formulas; tools check that t
 
 | Check | Result |
 |---|---|
-| Example tests (`npm test`) | 13 passing (path rules, listing, order, search) |
-| Model of the save protocol (F1–F3, F5) | not written yet (M0) |
-| Property tests | not written yet (M0) |
-| Static checks (layers, credentials, languages) | not written yet (M0, M1) |
-| End-to-end checklist | steps 1 and 3–9 replayed by hand for the redesign; steps 2, 10 and 20 not yet |
+| Tests (`npm test`) | 50 passing: examples, property tests of the pure rules, of the save engine (F1–F3) and of moves and deletes (F4) on an in-memory fake storage, and the storage contract against the fake and the GitHub adapter's requests. Planted bugs (no queue, unsaved cleared after the write, no version check, stale base) each make one fail |
+| Model of the save protocol (`npm run model`) | F1–F3 hold on 7,800 states; each of the 3 bug variants is caught. F5 (tab closed before saving) comes with drafts in M3 |
+| Static checks | layer dependency rule, exact and shared esm.sh versions, CSP hosts (M0); credentials and languages come in M1 |
+| End-to-end checklist | M0: steps 0, 2–7, 9 and 10 (two-tab conflict) passed in Chrome on 2026-12-10; step 1 needs the owner (signing in again with a token); step 8 not replayed (CSS unchanged since the last pass) |
+| Home memory with 200 drawings (step 20) | JS heap 14 MB used, 33 MB allocated, with all 200 previews drawn (`tests/browser/budget.html`, fake storage). Full page memory in the task manager: to read by hand, budget 150 MB |
 | Provider facts | checked in the official docs on 2026-12-09 (marked *verified* in docs/04-assumptions.md) |
 | Open questions | O3 and O6 settled; O1, O2 (remaining part), O4, O5 and O7 settled by a prototype before their milestone |
 
