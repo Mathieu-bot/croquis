@@ -49,3 +49,10 @@ test("the Content-Security-Policy allows only this site, esm.sh and the GitHub A
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
   assert.match(csp, /script-src 'self' https:\/\/esm\.sh;/);
 });
+
+test("the page preloads every module, so they load in parallel instead of one import level at a time", () => {
+  const html = read(join(ROOT, "index.html"));
+  const preloaded = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]).sort();
+  const modules = sourceFiles().map(rel).sort();
+  assert.deepEqual(preloaded, modules);
+});

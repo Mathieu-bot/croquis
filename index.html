@@ -7,7 +7,29 @@
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/index.css">
+  <!-- Every module at once, instead of one import level after the other (checked by tests/static). -->
+  <link rel="modulepreload" href="src/main.js">
+  <link rel="modulepreload" href="src/adapters/editor.js">
+  <link rel="modulepreload" href="src/adapters/github-api.js">
+  <link rel="modulepreload" href="src/adapters/github-session.js">
+  <link rel="modulepreload" href="src/adapters/github-setup.js">
+  <link rel="modulepreload" href="src/adapters/github-storage.js">
+  <link rel="modulepreload" href="src/adapters/preview-cache.js">
+  <link rel="modulepreload" href="src/app/navigation.js">
+  <link rel="modulepreload" href="src/app/sync-engine.js">
+  <link rel="modulepreload" href="src/app/workspace.js">
+  <link rel="modulepreload" href="src/domain/listing.js">
+  <link rel="modulepreload" href="src/domain/paths.js">
+  <link rel="modulepreload" href="src/domain/time.js">
+  <link rel="modulepreload" href="src/ports/clock.js">
+  <link rel="modulepreload" href="src/ports/editor.js">
+  <link rel="modulepreload" href="src/ports/storage.js">
+  <link rel="modulepreload" href="src/ui/address.js">
+  <link rel="modulepreload" href="src/ui/dialog.js">
+  <link rel="modulepreload" href="src/ui/dom.js">
+  <link rel="modulepreload" href="src/ui/editor-chrome.js">
+  <link rel="modulepreload" href="src/ui/home.js">
+  <link rel="modulepreload" href="src/ui/shell.js">
   <style>
     /* Excalidraw's own fonts, from the same pinned package as the editor. */
     @font-face { font-family: Excalifont; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2) format("woff2"); }
@@ -186,6 +208,9 @@
 
     /* Editor */
     #editorView { position: fixed; inset: 0; }
+    /* While a drawing loads: the paper and the pencil line, under the island that already names it. */
+    #editorView .opening { display: none; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; background-color: var(--ground); }
+    #editorView[data-opening] .opening { display: flex; }
     #editor { position: absolute; inset: 0; }
     .island { position: absolute; z-index: 4; top: 16px; left: 64px; display: flex; align-items: center; gap: 2px; height: 40px; max-width: calc(50vw - 300px); padding: 0 12px 0 4px; border-radius: 10px; background: var(--island); box-shadow: var(--shadow); }
     .island .name { min-width: 0; height: 32px; padding: 0 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -332,6 +357,9 @@
 
   <div id="editorView" hidden>
     <div id="editor"></div>
+    <div class="opening paper" aria-hidden="true">
+      <svg class="scribble" viewBox="0 0 132 22"><path d="M3 13c14-8 22 7 36 1s20-11 34-3 22 6 30 0 16-6 26-2"/></svg>
+    </div>
     <div class="island">
       <button class="icon-button" id="backHome" aria-label="Retour à mes dessins" title="Mes dessins">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>

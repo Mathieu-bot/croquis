@@ -13,8 +13,10 @@ const dateKey = (path, sha) => `${path}\n${sha}`;
  * @param {[string, string][]} [deps.savedDates]   dates kept from an earlier visit, as saveDates gave them
  * @param {(dates: [string, string][]) => void} [deps.saveDates]   keeps the dates for the next visit: a file
  *   version's date never changes, so a returning user does not wait for them again
+ * @param {(listing: { entries: object[], base: object, complete: boolean }) => void} [deps.saveListing]
+ *   keeps each fresh listing, for restoreListing on the next visit
  */
-export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {} }) {
+export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {}, saveListing = () => {} }) {
   let entries = [];
   let base = null; // commit + tree the current `entries` were listed from
   let complete = true; // false when the storage could not list everything
@@ -31,6 +33,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
   // Replaces the listing with the storage's current state, and fills in missing commit dates.
   async function fetchListing() {
     ({ entries, base, complete } = await storage.list());
+    saveListing({ entries, base, complete });
     const missing = entries.filter((e) => e.type === "blob" && isDrawing(e.path) && !commitDates.has(dateKey(e.path, e.sha)));
     if (missing.length) {
       try {
@@ -48,6 +51,12 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     const modified = new Map();
     for (const e of entries) if (commitDates.has(dateKey(e.path, e.sha))) modified.set(e.path, commitDates.get(dateKey(e.path, e.sha)));
     return listDrawings(entries, modified);
+  }
+
+  // Shows the listing kept from an earlier visit while the storage is asked for the current one. Only
+  // for display: every operation below, and opening a drawing, lists again before acting.
+  function restoreListing(listing) {
+    ({ entries, base, complete } = listing);
   }
 
   const pathExists = (path) => entries.some((e) => e.path === path);
@@ -116,6 +125,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
 
   return {
     fetchListing,
+    restoreListing,
     saveThenFetchListing,
     visibleDrawings,
     folders: () => listFolders(entries),

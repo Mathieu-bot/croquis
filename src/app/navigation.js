@@ -7,8 +7,9 @@ import { drawingName } from "../domain/paths.js";
  * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
  * @param {ReturnType<import("./workspace.js").createWorkspace>} deps.workspace
  * @param {import("../ports/editor.js").Editor} deps.editor
- * @param {{ showHome: () => void, showOpenedDrawing: (path: string) => void, showEditorAgain: () => void }} deps.screen
- *   showOpenedDrawing: a drawing was just loaded (it is saved); showEditorAgain: back to the drawing already open
+ * @param {{ showHome: () => void, showOpening: (path: string) => void, showOpenedDrawing: (path: string) => void, showEditorAgain: () => void }} deps.screen
+ *   showOpening: a drawing was asked for and is loading; showOpenedDrawing: it was just loaded (it is saved);
+ *   showEditorAgain: back to the drawing already open
  */
 export function createNavigation({ storage, engine, workspace, editor, screen }) {
   // Reads the wanted path inside the queue, so a quick Back/Forward is judged against the state left by the
@@ -26,6 +27,7 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
 
   // Only call inside the queue.
   async function mountDrawing(path) {
+    screen.showOpening(path);
     await workspace.saveThenFetchListing(); // fresh sha, or the first save would look like a conflict
     const entry = workspace.drawingEntry(path);
     if (!entry) throw new Error(`Le dessin « ${drawingName(path)} » est introuvable.`);
