@@ -6,10 +6,10 @@ const XV = "0.18.1";
 export async function loadEditorLibraries() {
   // Fonts and lazy chunks must come from esm.sh: it is the only CDN the CSP allows.
   window.EXCALIDRAW_ASSET_PATH = `https://esm.sh/@excalidraw/excalidraw@${XV}/dist/prod/`;
-  const React = (await import("https://esm.sh/react@18.3.1")).default;
-  const { createRoot } = await import("https://esm.sh/react-dom@18.3.1/client");
+  const React = (await import("https://esm.sh/react@19.3.1")).default;
+  const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
   const { Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg } = await import(
-    `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@18.3.1,react-dom@18.3.1`
+    `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
   return { React, createRoot, Excalidraw, serializeAsJSON, loadFromBlob, exportToSvg };
 }
