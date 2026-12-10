@@ -2,6 +2,8 @@
 // Exchanges a GitHub sign-in code, or renews a session, with the GitHub App's client secret, which the
 // browser must never see (D6). It returns the tokens to the page and keeps and logs none of them (F8).
 // Body: { "code": "..." } or { "refresh_token": "..." }.
+// With TICKET_SECRET set it also returns a signed ticket naming the user, for our other routes (D10).
+import { signTicket } from "../../_lib/ticket.js";
 
 const CLIENT_ID = "Iv23liOY7XXrUC9H2OIf"; // public identifier of the "Skizz App" GitHub App
 const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
@@ -11,6 +13,20 @@ const reply = (status, body) =>
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+
+// Who the new token belongs to, signed. Sign-in never fails for the lack of it.
+async function ticketFor(token, secret) {
+  if (!secret) return undefined;
+  try {
+    const res = await fetch("https://api.github.com/user", {
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "User-Agent": "skizz" },
+    });
+    const user = await res.json();
+    return Number.isInteger(user?.id) ? await signTicket(secret, user) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function onRequestPost({ request, env }) {
   // Only the Skizz page itself may ask: a request from another site carries its own Origin.
@@ -43,5 +59,6 @@ export async function onRequestPost({ request, env }) {
   // GitHub answers 200 with { error } for a used, expired or unknown code or renewal token.
   if (!data?.access_token) return reply(401, { error: data?.error ?? "exchange_failed" });
   const { access_token, expires_in, refresh_token, refresh_token_expires_in } = data;
-  return reply(200, { access_token, expires_in, refresh_token, refresh_token_expires_in });
+  const ticket = await ticketFor(access_token, env.TICKET_SECRET);
+  return reply(200, { access_token, expires_in, refresh_token, refresh_token_expires_in, ticket });
 }

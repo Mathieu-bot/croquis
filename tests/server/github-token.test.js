@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { onRequestPost } from "../../functions/api/github/token.js";
+import { readTicket } from "../../functions/_lib/ticket.js";
 
 const ORIGIN = "https://skizz.pages.dev";
 const call = (body, { origin = ORIGIN, secret = "s3cret" } = {}) =>
@@ -54,4 +55,19 @@ test("another site, a missing secret, a bad body, a refused code or an unreachab
   assert.deepEqual(await refused.json(), { error: "bad_verification_code" });
   stubGitHub(new TypeError("fetch failed"));
   assert.equal((await call({ code: "c" })).status, 502);
+});
+
+test("with a ticket secret, the user is named in a signed ticket; without GitHub's answer, sign-in still works", async () => {
+  const signIn = async (userAnswer) => {
+    globalThis.fetch = async (url) => (url.endsWith("/user") ? userAnswer() : new Response(JSON.stringify(TOKENS)));
+    const res = await onRequestPost({
+      request: new Request(`${ORIGIN}/api/github/token`, { method: "POST", headers: { Origin: ORIGIN }, body: '{"code":"c"}' }),
+      env: { GITHUB_CLIENT_SECRET: "s", TICKET_SECRET: "t" },
+    });
+    return res.json();
+  };
+  const { ticket } = await signIn(() => new Response(JSON.stringify({ id: 7, login: "alice" })));
+  assert.deepEqual(await readTicket("t", ticket), { id: 7, login: "alice" });
+  const without = await signIn(() => Promise.reject(new TypeError("offline")));
+  assert.deepEqual([without.access_token, without.ticket], ["a", undefined]);
 });
