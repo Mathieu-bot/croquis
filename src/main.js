@@ -1,6 +1,5 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $ } from "./ui/dom.js";
-import { AuthError } from "./ports/storage.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
@@ -11,10 +10,10 @@ import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
-import {
-  currentTheme, showView, showLoading, saveAndApplyTheme, showSync, showErrorOrLogin, showLogin, showAccount,
-  showSignInStep, showRepoChoices, setupSignIn, setupShell, SIGN_IN_FAILED,
-} from "./ui/shell.js";
+import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
+import { showView, showLoading } from "./ui/screens.js";
+import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccount, setupShell } from "./ui/shell.js";
+import { showLogin, showWelcome, showSignInStep, showRepoChoices, setupSignIn, SIGN_IN_FAILED } from "./ui/sign-in-screen.js";
 import { setupDialog } from "./ui/dialog.js";
 import { setupHome, renderHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
@@ -23,92 +22,15 @@ import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/add
 saveAndApplyTheme(currentTheme());
 const session = createGitHubSession();
 const request = createGitHubApi(() => session.accessToken());
-const REPO_STORE = "skizz-drawings-repo"; // "owner/name" of the drawings repository opened last
-const LISTING_STORE = "skizz-listing"; // its last listing, shown at once on the next visit
 const DATES_STORE = "skizz-commit-dates";
 const EDITOR_UNAVAILABLE = new Error("Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.");
 
-// Everything the sign-in button needs is declared here, before the page starts: it can be clicked
-// while the editor is still loading.
+// A failed sign-in, from the return from GitHub on: back to the welcome screen with the reason.
 function failSignIn(err) {
   console.error(err);
   if (err === EDITOR_UNAVAILABLE) showLoading(err.message);
   else showLogin(SIGN_IN_FAILED(err));
 }
-const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
-const INSTALL_HINT = "Termine dans la fenêtre GitHub. Choisis « All repositories » pour que Skizz crée ton dépôt de dessins, ou seulement ton dépôt existant.";
-
-// True once Skizz is known to be installed nowhere: the next click opens GitHub's install screen.
-let installNext = false;
-
-// The whole sign-in, from the click. It starts by authorizing, which GitHub passes through without a
-// screen for a user who already did; GitHub's install screen comes next only if Skizz is installed
-// nowhere. Starting with the install screen would strand a user who already installed it: GitHub then
-// offers its settings, and never comes back.
-async function signIn({ install = installNext } = {}) {
-  showSignInStep("github", install ? INSTALL_HINT : "Termine dans la fenêtre GitHub.", [restart("Rouvrir la fenêtre GitHub", { install })]);
-  await session.signIn({ install });
-  await openDrawingsRepo();
-}
-
-// A returning user: opens the repository of last time directly, without looking for it again on
-// GitHub. Only if it is gone, or Skizz lost access to it, does the search start over.
-async function reopenDrawings() {
-  const remembered = localStorage.getItem(REPO_STORE);
-  const [owner, name] = remembered.split("/");
-  const kept = JSON.parse(localStorage.getItem(LISTING_STORE) || "null");
-  try {
-    if (kept?.repo !== remembered) {
-      showLoading("Ouverture de tes dessins…");
-      return await connect({ owner, name });
-    }
-    // At once: the drawings as they were last time (or the linked drawing, which lists again before
-    // opening). Then the current listing, in the queue like any operation.
-    useRepo({ owner, name });
-    workspace.restoreListing(kept);
-    await followHash();
-    try {
-      await engine.exclusive(() => workspace.fetchListing());
-      if (!engine.current) renderHome();
-    } catch (err) {
-      if (err.status === 403 || err.status === 404) throw err;
-      showErrorOrLogin(err); // offline: the kept drawings stay on screen
-    }
-  } catch (err) {
-    if (err.status !== 403 && err.status !== 404) throw err;
-    // The repository is gone, or Skizz lost access to it: look for the drawings again.
-    localStorage.removeItem(REPO_STORE);
-    localStorage.removeItem(LISTING_STORE);
-    await openDrawingsRepo({ quiet: true });
-  }
-}
-
-// Once signed in: finds the drawings repository (Skizz creates it if needed) and opens it. `quiet`
-// is for a returning user at start-up: the plain loading screen, which names what it opens only
-// once there is a repository to open.
-async function openDrawingsRepo({ quiet = false } = {}) {
-  if (!quiet) showSignInStep("repo");
-  let found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
-  if (found.needsInstall && !quiet) {
-    // The GitHub window, still open after authorizing, goes on to the install screen.
-    showSignInStep("github", INSTALL_HINT, [restart("Rouvrir la fenêtre GitHub", { install: true })]);
-    if (await session.continueWithInstall()) {
-      showSignInStep("repo");
-      found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
-    }
-  }
-  session.closeSignInWindow();
-  installNext = Boolean(found.needsInstall);
-  if (found.needsInstall) {
-    localStorage.removeItem(REPO_STORE);
-    return showLogin(quiet ? "" : "Il reste à installer Skizz sur GitHub : continue avec GitHub.");
-  }
-  if (quiet) showLoading("Ouverture de tes dessins…");
-  if (found.choices) return showRepoChoices(found.choices, (repo) => connect(repo).catch(failSignIn));
-  if (!quiet) showSignInStep("open");
-  await connect(found.repo);
-}
-
 
 // 1. A return from GitHub comes first. In the GitHub window, the code goes back to the page that
 //    asked for it and the window closes, without ever loading the editor.
@@ -235,13 +157,24 @@ function useRepo(repo) {
   showSync("saved");
 }
 
-async function connect(repo) {
-  useRepo(repo);
-  await workspace.fetchListing();
-  localStorage.setItem(REPO_STORE, openRepo);
-  await followHash();
-  if (engine.current?.dirty) engine.flush(); // edits left unsaved by an expired token go out with the new one
-}
+const signIn = createSignIn({
+  session,
+  findDrawingsRepo: (remembered) => findDrawingsRepo(request, remembered),
+  store: localStorage,
+  workspace,
+  engine,
+  useRepo,
+  followAddress: followHash,
+  screen: {
+    showStep: showSignInStep,
+    showChoices: showRepoChoices,
+    showWelcome,
+    showOpeningDrawings: () => showLoading("Ouverture de tes dessins…"),
+    refreshHome: renderHome,
+    showError: showErrorOrLogin,
+    showFailure: failSignIn,
+  },
+});
 
 setupShell({
   signOut() {
@@ -279,7 +212,5 @@ window.addEventListener("beforeunload", (e) => {
 document.addEventListener("visibilitychange", () => document.hidden && engine.hasUnsavedEdit && engine.flush());
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
-setupSignIn(signIn);
-if (back === "signed-in") openDrawingsRepo().catch(failSignIn); // came back from GitHub in this tab
-else if (session.signedIn && localStorage.getItem(REPO_STORE)) reopenDrawings().catch((err) => (err instanceof AuthError ? showLogin() : failSignIn(err))); // an ended session: just sign in again
-else if (back === "none") showLogin();
+setupSignIn(() => signIn.signIn());
+signIn.start(back);

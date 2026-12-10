@@ -36,6 +36,7 @@ index.html    stays at the root; loads src/main.js as an ES module and src/style
 - **Drafts:** `put`, `get`, `remove`, `list` (IndexedDB).
 - **Server:** sends and receives **ciphertext only** (F6).
 - **Clock:** `now`, timers (fake in tests).
+- **Session:** sign in through GitHub, go on to its install screen, close its window (`src/ports/session.js`).
 - **Editor:** mount, unmount, serialize, scene version.
 
 ## Code rules (checked at every review)

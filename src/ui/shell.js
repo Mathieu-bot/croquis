@@ -1,25 +1,13 @@
-// The page frame: which screen is visible, the theme, the save state, error messages and the login form.
+// The page frame: the theme, the save state, error messages, the account card and sign-out.
 import { $ } from "./dom.js";
 import { AuthError } from "../ports/storage.js";
+import { showLogin } from "./sign-in-screen.js";
 
 const THEME_STORE = "croquis-theme";
 
 let theme = localStorage.getItem(THEME_STORE) === "dark" ? "dark" : "light";
 
 export const currentTheme = () => theme;
-
-export function showView(name) {
-  $("loading").hidden = true;
-  for (const menu of document.querySelectorAll(".menu:popover-open")) menu.hidePopover();
-  for (const view of ["login", "home", "editorView"]) $(view).hidden = view !== name;
-}
-
-/** The loading screen, alone, with what is happening. */
-export function showLoading(message) {
-  showView(null);
-  $("loading").hidden = false;
-  $("loadingText").textContent = message;
-}
 
 export function saveAndApplyTheme(next) {
   theme = next;
@@ -53,92 +41,6 @@ export function showErrorOrLogin(err) {
 export function showAccount(owner) {
   $("avatar").textContent = owner.slice(0, 1).toUpperCase();
   $("accountName").textContent = owner;
-}
-
-// ---------- sign-in ----------
-
-export function showLogin(message = "") {
-  showView("login");
-  showLoginStatus("");
-  $("signInSteps").hidden = true;
-  $("repoChoices").hidden = true;
-  $("signInGitHub").hidden = false;
-  $("loginError").textContent = message;
-}
-
-const SIGN_IN_STEPS = ["github", "repo", "open"];
-
-/**
- * Shows sign-in as a list of steps in place of the button, `step` being the one in progress.
- * @param {"github" | "repo" | "open"} step
- * @param {string} [hint]   what the user should do now, shown under the steps
- * @param {{ label: string, run: () => void }[]} [actions]   link-like buttons after the hint
- */
-export function showSignInStep(step, hint = "", actions = []) {
-  showView("login");
-  $("signInGitHub").hidden = true;
-  $("repoChoices").hidden = true;
-  $("loginError").textContent = "";
-  const current = SIGN_IN_STEPS.indexOf(step);
-  for (const item of $("signInSteps").children) {
-    const index = SIGN_IN_STEPS.indexOf(item.dataset.step);
-    item.dataset.state = index < current ? "done" : index === current ? "active" : "todo";
-  }
-  $("signInSteps").hidden = false;
-  showLoginStatus(hint, actions);
-}
-
-function showLoginStatus(message, actions = []) {
-  $("loginStatus").textContent = message;
-  if (!actions.length) return;
-  const row = document.createElement("span");
-  row.className = "actions";
-  for (const action of actions) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = action.label;
-    button.addEventListener("click", action.run);
-    row.append(button);
-  }
-  $("loginStatus").append(row);
-}
-
-/** Lists the repositories Skizz is installed on, and calls `pick` with the one the user clicks. */
-export function showRepoChoices(choices, pick) {
-  showView("login");
-  showLoginStatus("");
-  $("signInGitHub").hidden = true;
-  $("signInSteps").hidden = true;
-  $("repoList").replaceChildren(...choices.map((repo) => {
-    const button = document.createElement("button");
-    button.className = "secondary";
-    button.textContent = `${repo.owner}/${repo.name}`;
-    button.addEventListener("click", () => {
-      for (const other of $("repoList").querySelectorAll("button")) other.disabled = true; // one pick only
-      pick(repo);
-    });
-    const item = document.createElement("li");
-    item.append(button);
-    return item;
-  }));
-  $("repoChoices").hidden = false;
-}
-
-export const SIGN_IN_FAILED = (err) =>
-  err instanceof AuthError ? "GitHub a refusé la connexion : réessaie."
-  : err.status === 403 ? "GitHub refuse l'accès : vérifie que Skizz est installé sur ton dépôt de dessins."
-  : `Connexion impossible (${err.message}).`;
-
-/** @param {() => Promise<void>} signIn   the whole sign-in, from GitHub's screen to the open drawings */
-export function setupSignIn(signIn) {
-  $("signInGitHub").addEventListener("click", async () => {
-    try {
-      await signIn();
-    } catch (err) {
-      console.error(err);
-      showLogin(SIGN_IN_FAILED(err));
-    }
-  });
 }
 
 /**
