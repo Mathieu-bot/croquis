@@ -36,13 +36,14 @@ Each threat points to what covers it, or is declared **not covered**.
 
 ## Known limits (said plainly)
 
-1. **Shared `github.io` origin.**
+1. **Shared `github.io` origin, until M1.**
    - Every Pages site of one GitHub account shares the same origin. Any other site of that account could read Croquis's sign-in tokens.
-   - Fix to decide in O6: serve Croquis from its own origin.
+   - Fixed by D18: Croquis moves to its own `pages.dev` origin.
 2. **CDN supply chain.**
    - The editor loads from esm.sh at pinned versions. Dynamic ES module imports cannot carry integrity hashes, and esm.sh builds on demand (A-CDN-1).
    - Mitigation to evaluate: serve a fixed copy of the bundle from our own origin.
-3. **Metadata.** Our server and the TURN relay see who connects, when, and how much, even though they cannot read the content.
+3. **Metadata.** Our server sees who connects, when, and how much, even though it cannot read the content.
 4. **A link is a key.** A forwarded link gives access until revoked, and a removed member keeps what they had already copied.
-5. **Drive conflict window.** If O2 is answered "no", two devices saving the same drawing within one request on Drive could overwrite each other.
+5. **Drive replaces, then repairs.** Drive cannot refuse a stale write, so two devices saving the same drawing can replace each other's version for a moment. Croquis detects it and restores the replaced version as a conflict copy (D19). This relies on A-GD-6, which is still open.
 6. **Until M3**, a tab closed within 2 seconds of an edit may lose that edit (A-BROWSER-1).
+7. **Tokens pass through the Worker.** To exchange and renew sign-in codes, our Worker sees each token for an instant. It stores and logs none (F8), but whoever controls the Cloudflare account could change that code. Tokens reach only the user's own Drive folder or drawings repository.

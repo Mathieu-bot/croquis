@@ -29,14 +29,13 @@ Every storage adapter (GitHub, Drive, and the in-memory fake used by the tests) 
 |---|---|
 | `list()` | every drawing and folder, each with its version and last change date. Says when the list may be incomplete |
 | `read(p)` | content and version of `p` |
-| `write(p, content, expected)` | applies **only if** `version(p) = expected` (`⊥` for a new file). Otherwise fails with `Conflict` and changes nothing |
+| `write(p, content, expected)` | either refuses with `Conflict` when `version(p) ≠ expected` and changes nothing (**exact** adapters), or writes and reports every version it replaced that was not `expected` (**repairing** adapters) |
 | `apply(changes, base)` | a move or delete of many paths, applied entirely or not at all, and refused if the storage changed since `base` |
 | `trash(p)`, `restore(p)` | delete recoverably, and bring back |
 | `history(p)`, `readAt(p, v)` | past versions |
 
-- GitHub meets `write` and `apply` exactly (A-GH-1, A-GH-2).
-- Drive's `write` depends on open question O2. If Drive cannot reject a stale write, the adapter checks the version right before writing.
-  - That leaves a race window of one request, which is declared as a limit, not hidden.
+- **GitHub** is exact for `write` and `apply` (A-GH-1, A-GH-2).
+- **Drive** cannot refuse a stale write (A-GD-2), so its adapter is repairing (D19). It compares the revision list before and after writing, and reports the replaced revision, which Drive still keeps (A-GD-3). The sync engine turns every reported version into a conflict copy, so the formulas below hold for both kinds.
 
 ## F1 — No edit is lost
 ```
@@ -52,16 +51,18 @@ Every storage adapter (GitHub, Drive, and the in-memory fake used by the tests) 
 
 ## F2 — Nothing is overwritten silently
 ```
-∀ write w to p. applied(w) → version(p) = expected(w) when w applies
-∀w. rejected(w, Conflict) → ◇ conflictCopy(content(w))
+exact:      ∀ write w to p. applied(w) → version(p) = expected(w) when w applies
+            ∀w. rejected(w, Conflict) → ◇ conflictCopy(content(w))
+repairing:  ∀ version v replaced by w. v ≠ expected(w) → ◇ conflictCopy(v)
+both:       no version that was ever stored is lost without a copy
 ```
 - **Translation:** the adapters' `write` (`src/adapters/*-storage.js`) and conflict handling in `src/app/sync-engine.js`.
 - **Checked by:**
-  - TLC: a second device writes the same path (invariant `NoSilentOverwrite`).
+  - TLC: a second device writes the same path (invariant `NoSilentOverwrite`), once with an exact storage and once with a repairing one.
   - Property tests on the fake storage.
   - An adapter contract test run against each real adapter's request builder.
   - Checklist step 10, with two real tabs.
-- **Relies on:** A-GH-1, A-GD-2 (O2).
+- **Relies on:** A-GH-1 for GitHub; A-GD-3 and A-GD-6 for Drive.
 - **Milestone:** M0 (GitHub), M2 (Drive).
 
 ## F3 — One tab never runs two storage operations at once
@@ -123,12 +124,13 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ## F8 — Credentials go only to their owner
 ```
 ∀ request r carrying a credential c. host(r) = provider(c) ∧ c ∈ header(r)
-∀c. c ∉ URL ∪ logs ∪ storage files ∪ server
+∀c. c ∉ URL ∪ logs ∪ storage files ∪ server storage
 ```
 - **Translation:** one module per provider builds the authorization header.
 - **Checked by:**
   - A static test: no other module reads a credential; no `console.*` receives one; the content security policy lists only allowed hosts.
-  - Review of the Worker: it relays the GitHub code exchange and returns the token without storing it.
+  - Review of the Worker: it exchanges and renews GitHub and Google codes with the app secrets, returns the tokens to the browser, and stores and logs none of them.
+- **Does not hide:** the Worker sees each token while it passes through. Whoever controls the Worker could keep them ([05-threats.md](05-threats.md)).
 - **Relies on:** A-BROWSER-3 (the limit that motivates O6).
 - **Milestone:** M1, and every milestone after it.
 
@@ -138,6 +140,6 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 
 | Must hold | Must fail (proves the property is not empty) |
 |---|---|
-| `SaveSync.cfg`: F1, F2, F3, F5 | `SaveSyncNoQueue`, `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearBeforeAck` (marks saved before the storage confirms) |
+| `SaveSync.cfg` and `SaveSyncRepairing.cfg`: F1, F2, F3, F5 | `SaveSyncNoQueue`, `SaveSyncNoVersion` (writes without `expected`), `SaveSyncClearBeforeAck` (marks saved before the storage confirms) |
 
 `npm run model` runs TLC on each configuration. The model covers the protocol, not the JavaScript. The gap between the two is covered by the property tests, which drive the real sync engine through the same failures. That is a test, not a proof.

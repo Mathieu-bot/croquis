@@ -19,6 +19,7 @@ The principle: **a human checks the choices and the formulas; tools check that t
 | Property tests | not written yet (M0) |
 | Static checks (layers, credentials, languages) | not written yet (M0, M1) |
 | End-to-end checklist | steps 1 and 3–9 replayed by hand for the redesign; steps 2, 10 and 20 not yet |
-| Open questions O1–O6 | not settled; each is settled before its milestone |
+| Provider facts | checked in the official docs on 2026-12-09 (marked *verified* in docs/04-assumptions.md) |
+| Open questions | O3 and O6 settled; O1, O2 (remaining part), O4, O5 and O7 settled by a prototype before their milestone |
 
 Every "not yet" has its milestone in [docs/07-roadmap.md](docs/07-roadmap.md).
