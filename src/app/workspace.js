@@ -124,7 +124,24 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     await fetchListing();
   }
 
+  async function versionsOf(path) {
+    await saveThenFetchListing();
+    return storage.history(path);
+  }
+
+  // Restoring writes the old content as a new version: no version is erased.
+  async function restoreVersion(path, version) {
+    await saveThenFetchListing();
+    const entry = drawingEntry(path);
+    if (!entry) throw new UserError("error.missing", { name: drawingName(path) });
+    const sha = await storage.write(path, await storage.readAt(version), entry.sha, `restore ${path}`);
+    recordModified(path, sha, new Date());
+    await fetchListing();
+  }
+
   return {
+    versionsOf,
+    restoreVersion,
     fetchListing,
     restoreListing,
     saveThenFetchListing,

@@ -19,6 +19,9 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
 
+// shortcut: the history lists the latest 100 versions of each name a drawing had, page further if someone needs older ones.
+const HISTORY_PAGE = 100;
+
 /**
  * @param {object} config
  * @param {string} config.owner
@@ -98,6 +101,26 @@ export function createGitHubStorage({ owner, repo, request }) {
         throw asConflict(err);
       }
     },
+
+    // A drawing moved by Skizz continues under its previous name, as the "move" commit records it.
+    async history(path) {
+      const versions = [];
+      let name = path;
+      let from = BRANCH;
+      for (;;) {
+        const commits = await api(`/commits?path=${encodeURIComponent(name)}&sha=${from}&per_page=${HISTORY_PAGE}`);
+        versions.push(...commits.map((c) => ({ id: c.sha, path: name, date: new Date(c.commit.committer.date) })));
+        const oldest = commits.at(-1);
+        if (!oldest?.commit.message.startsWith("move ")) return versions;
+        const detail = await api(`/commits/${oldest.sha}`);
+        const previous = detail.files?.find((f) => f.filename === name)?.previous_filename;
+        if (!previous) return versions;
+        name = previous;
+        from = oldest.parents[0].sha;
+      }
+    },
+
+    readAt: ({ path, id }) => api(`/contents/${encodePath(path)}?ref=${id}`, { raw: true }),
 
     // One atomic commit on top of `base` (from list): each change is { path, sha }, sha=null deletes.
     async apply(changes, base, message) {

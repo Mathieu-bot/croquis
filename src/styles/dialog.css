@@ -5,3 +5,12 @@ dialog form { display: flex; flex-direction: column; gap: 16px; }
 dialog h2 { margin: 0; font-size: 18px; }
 dialog p { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* The history of a drawing: the picked version's preview above the list of versions. */
+#history[open] { display: flex; flex-direction: column; gap: 16px; width: min(560px, calc(100% - 32px)); }
+.version-preview { height: 240px; }
+.version-preview svg { width: 100%; height: 100%; }
+.versions { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow-y: auto; }
+.versions button { width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; }
+.versions button:hover { background: var(--hover); }
+.versions button[aria-current] { background: var(--accent-soft); font-weight: 600; }
