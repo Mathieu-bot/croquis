@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AuthError, ConflictError } from "../../src/ports/storage.js";
 import { createGitHubStorage, toBase64 } from "../../src/adapters/github-storage.js";
+import { createGitHubApi } from "../../src/adapters/github-api.js";
 
 test("toBase64 encodes UTF-8 text", () => {
   assert.equal(toBase64("é💡"), Buffer.from("é💡", "utf8").toString("base64"));
@@ -25,7 +26,7 @@ function stubFetch(responses) {
   return requests;
 }
 
-const storage = () => createGitHubStorage({ owner: "me", repo: "dessins", token: "t0k" });
+const storage = () => createGitHubStorage({ owner: "me", repo: "dessins", request: createGitHubApi(async () => "t0k") });
 
 test("write sends the expected sha on the main branch, with the token only in the header", async () => {
   const requests = stubFetch([{ json: { content: { sha: "new" } } }]);
