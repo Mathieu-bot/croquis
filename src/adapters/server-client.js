@@ -44,6 +44,13 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
   const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
   return {
+    /** The account the ticket names, as our server lists it among a folder's members. */
+    async me() {
+      const ticket = await getTicket();
+      if (!ticket) throw new UserError("error.shareRefused");
+      const { id, login } = JSON.parse(atob(ticket.split(".")[0].replaceAll("-", "+").replaceAll("_", "/")));
+      return { id, login };
+    },
     create: async (options) => (await (await json("POST", "", options)).json()).id,
     describe: async (id) => (await call("GET", `/${id}`)).json(),
     update: async (id, patch) => void (await json("PATCH", `/${id}`, patch)),
@@ -75,7 +82,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
     },
     resolveComment: async (id, commentId, resolved) => void (await json("PATCH", `/${id}/comments/${commentId}`, { resolved })),
 
-    join: async (id, inviteToken, publicKey) => void (await json("POST", `/${id}/members`, { publicKey }, { "X-Invite": inviteToken })),
+    join: async (id, inviteToken, publicKey, proof) => void (await json("POST", `/${id}/members`, { publicKey, proof }, { "X-Invite": inviteToken })),
     /** `userId` "me" leaves the folder. */
     removeMember: async (id, userId) => void (await call("DELETE", `/${id}/members/${userId}`)),
   };

@@ -18,6 +18,10 @@ export const LIMITS = {
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SECRET = /^[A-Za-z0-9_-]{20,128}$/;
+const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,200}$/;
+const PROOF = /^[A-Za-z0-9_-]{43}$/; // an HMAC-SHA-256, made and checked in the browser
+const WRAPPED_KEY = /^[A-Za-z0-9_-]{1,300}$/;
+const USER_ID = /^[0-9]{1,20}$/;
 
 const randomId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const hash = async (text) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))));
@@ -55,30 +59,31 @@ async function limit(db, request, user, now) {
 async function createSpace({ db, request, user, now }) {
   if (!user) refuse(401, "sign_in_required");
   const body = await readJson(request);
-  const { kind, mode, comments, writeToken, inviteToken, publicKey } = body ?? {};
+  const { kind, mode, comments, writeToken, inviteToken } = body ?? {};
   if (!["share", "folder"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
   for (const secret of [writeToken, inviteToken]) if (secret !== undefined && !SECRET.test(secret)) refuse(400, "bad_request");
-  if (kind === "folder" && (typeof publicKey !== "string" || publicKey.length > 200)) refuse(400, "bad_request");
   await limit(db, request, user, now);
   const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?", user.id);
   if (n >= LIMITS.spaces) refuse(413, "too_many_spaces");
   const id = randomId();
   await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, invite_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, inviteToken ? await hash(inviteToken) : null, now);
-  // The owner of a folder is its first member, so that a key rotation reaches them like the others.
-  if (kind === "folder") await run(db, "INSERT INTO members (space_id, user_id, login, public_key, epoch) VALUES (?, ?, ?, ?, 1)", id, user.id, user.login, publicKey);
   return reply(201, { id });
 }
 
-async function describeSpace({ db, space, rights }) {
+async function describeSpace({ db, space, user, rights }) {
   const docs = await all(db, "SELECT doc_id AS docId, version, blob IS NULL AS deleted, epoch FROM docs WHERE space_id = ?", space.id);
   const body = {
     kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner, ownerId: space.owner_id,
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
   if (space.kind === "folder") {
-    body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey FROM members WHERE space_id = ?", space.id);
-    if (rights.member) body.wrappedKey = rights.member.wrapped_key;
+    body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey, proof FROM members WHERE space_id = ?", space.id);
+    // Every key change so far, so that a member who missed some can check each one from the key they hold.
+    if (rights.member) {
+      const rotations = await all(db, "SELECT epoch, key_proof, wrapped_keys FROM rotations WHERE space_id = ? ORDER BY epoch", space.id);
+      body.rotations = rotations.map((r) => ({ epoch: r.epoch, keyProof: r.key_proof, wrappedKey: JSON.parse(r.wrapped_keys)[user.id] ?? null }));
+    }
   }
   return reply(200, body);
 }
@@ -95,11 +100,14 @@ async function changeSpace({ db, request, space }) {
     await run(db, "UPDATE spaces SET invite_hash = ? WHERE id = ?", body.inviteToken === null ? null : await hash(body.inviteToken), space.id);
   }
   if (body.epoch !== undefined) {
-    // A key rotation: the new key, wrapped for each remaining member.
-    if (!Number.isInteger(body.epoch) || body.epoch !== space.epoch + 1 || !body.wrappedKeys || typeof body.wrappedKeys !== "object") refuse(400, "bad_request");
-    const statements = Object.entries(body.wrappedKeys).map(([userId, wrapped]) =>
-      db.prepare("UPDATE members SET wrapped_key = ?, epoch = ? WHERE space_id = ? AND user_id = ?").bind(String(wrapped), body.epoch, space.id, Number(userId)));
-    await db.batch([...statements, db.prepare("UPDATE spaces SET epoch = ? WHERE id = ?").bind(body.epoch, space.id)]);
+    // A key rotation: the new key wrapped for each remaining member, and the old key's proof of it.
+    const { epoch, keyProof, wrappedKeys } = body;
+    if (!Number.isInteger(epoch) || epoch !== space.epoch + 1 || !PROOF.test(keyProof ?? "") || !wrappedKeys || typeof wrappedKeys !== "object") refuse(400, "bad_request");
+    if (!Object.entries(wrappedKeys).every(([userId, wrapped]) => USER_ID.test(userId) && WRAPPED_KEY.test(wrapped))) refuse(400, "bad_request");
+    await db.batch([
+      db.prepare("INSERT INTO rotations (space_id, epoch, key_proof, wrapped_keys) VALUES (?, ?, ?, ?)").bind(space.id, epoch, keyProof, JSON.stringify(wrappedKeys)),
+      db.prepare("UPDATE spaces SET epoch = ? WHERE id = ?").bind(epoch, space.id),
+    ]);
   }
   return reply(204);
 }
@@ -111,6 +119,7 @@ async function deleteSpace({ db, space }) {
     of("DELETE FROM docs WHERE space_id = ?"),
     of("DELETE FROM comments WHERE space_id = ?"),
     of("DELETE FROM members WHERE space_id = ?"),
+    of("DELETE FROM rotations WHERE space_id = ?"),
     of("DELETE FROM spaces WHERE id = ?"),
   ]);
   return reply(204);
@@ -225,9 +234,10 @@ async function join({ db, request, space, user, now }) {
   const body = await readJson(request);
   const invite = request.headers.get("X-Invite");
   if (!space.invite_hash || !invite || (await hash(invite)) !== space.invite_hash) refuse(403, "invitation_refused");
-  if (typeof body?.publicKey !== "string" || body.publicKey.length > 200) refuse(400, "bad_request");
-  await run(db, "INSERT INTO members (space_id, user_id, login, public_key, epoch) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET login = excluded.login, public_key = excluded.public_key",
-    space.id, user.id, user.login, body.publicKey, space.epoch);
+  if (!PUBLIC_KEY.test(body?.publicKey ?? "") || !PROOF.test(body?.proof ?? "")) refuse(400, "bad_request");
+  // Kept as sent: only the owner's browser can check the proof.
+  await run(db, "INSERT INTO members (space_id, user_id, login, public_key, proof) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET login = excluded.login, public_key = excluded.public_key, proof = excluded.proof",
+    space.id, user.id, user.login, body.publicKey, body.proof);
   return reply(204);
 }
 

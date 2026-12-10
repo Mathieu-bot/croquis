@@ -9,13 +9,15 @@
  * @property {number} epoch   how many times the key was changed, plus one
  * @property {boolean} owner  whether the caller owns it
  * @property {{ docId: string, version: number, deleted: boolean, epoch: number }[]} docs
- * @property {{ id: number, login: string, publicKey: string }[]} [members]   folders only
- * @property {string} [wrappedKey]   the current key, wrapped for the calling member
+ * @property {{ id: number, login: string, publicKey: string, proof: string }[]} [members]   folders only
+ * @property {{ epoch: number, keyProof: string, wrappedKey: string | null }[]} [rotations]
+ *   to a member, every key change: its proof by the key before, and the new key wrapped for that member
  *
  * @typedef {{ writeToken?: string, epoch?: number }} WriteRights
  *
  * @typedef {object} Spaces
- * @property {(options: { kind: string, mode: string, comments: string, writeToken?: string, inviteToken?: string, publicKey?: string }) => Promise<string>} create
+ * @property {() => Promise<{ id: number, login: string }>} me   the signed-in account, as our server knows it
+ * @property {(options: { kind: string, mode: string, comments: string, writeToken?: string, inviteToken?: string }) => Promise<string>} create
  * @property {(id: string) => Promise<SpaceMeta>} describe
  * @property {(id: string, patch: object) => Promise<void>} update
  * @property {(id: string) => Promise<void>} destroy
@@ -27,7 +29,7 @@
  * @property {(id: string) => Promise<{ id: string, parentId: string|null, login: string|null, resolved: boolean, created: number, data: Uint8Array }[]>} comments
  * @property {(id: string, commentId: string, bytes: Uint8Array, parentId?: string) => Promise<void>} addComment
  * @property {(id: string, commentId: string, resolved: boolean) => Promise<void>} resolveComment
- * @property {(id: string, inviteToken: string, publicKey: string) => Promise<void>} join
+ * @property {(id: string, inviteToken: string, publicKey: string, proof: string) => Promise<void>} join
  * @property {(id: string, userId: number) => Promise<void>} removeMember
  */
 export {};

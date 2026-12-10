@@ -55,6 +55,54 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     return made;
   }
 
+  // Joins as a member, with a proof that whoever publishes this public key holds the folder's key.
+  async function enter(id, key, invite) {
+    const { publicKey } = await identity();
+    await spaces.join(id, invite, publicKey, await proofOf(key, id, { ...(await spaces.me()), publicKey }));
+  }
+  const proofOf = (key, id, member) => cipher.mac(key, "member", JSON.stringify([id, member.id, member.login, member.publicKey]));
+
+  // Which members' public keys the owner trusts. A member's first key is pinned (record.members) only with a
+  // proof made with the folder's current key, which the server never sees; after that only the pinned key
+  // counts, so proofs made with an older key are never needed. A changed key is trusted again only once the
+  // owner has removed that member (which drops the pin) and they joined anew.
+  async function vouch(record, members) {
+    const pins = { ...record.members };
+    const trusted = [];
+    for (const member of members) {
+      const print = await cipher.fingerprint(member.publicKey);
+      if (!(member.id in pins) && member.proof === (await proofOf(record.key, record.id, member))) pins[member.id] = print;
+      if (pins[member.id] === print) trusted.push(member);
+    }
+    return { pins, trusted };
+  }
+
+  async function pinMembers(record, members) {
+    const { pins } = await vouch(record, members);
+    if (Object.keys(pins).length === Object.keys(record.members ?? {}).length) return record;
+    const pinned = { ...record, members: pins };
+    await save(pinned);
+    return pinned;
+  }
+
+  // Made by the owner with the key it replaces: a member checks it before taking the new key.
+  const keyProofOf = async (oldKey, epoch, newKey) => cipher.mac(oldKey, "rotation", `${epoch}|${await cipher.fingerprint(newKey)}`);
+
+  // The newest key handed to us, taken only if every rotation since the key we hold carries a proof made
+  // with the key before it; a member who missed several rotations checks them one after the other.
+  async function provenKey(record, meta) {
+    const { privateKey } = await identity();
+    let { key } = record;
+    for (let epoch = record.epoch + 1; epoch <= meta.epoch; epoch++) {
+      const rotation = meta.rotations?.find((r) => r.epoch === epoch);
+      if (!rotation?.wrappedKey) return null; // not handed to us
+      const next = await cipher.unwrapKey(privateKey, rotation.wrappedKey);
+      if (rotation.keyProof !== (await keyProofOf(key, epoch, next))) throw new UserError("error.keyRefused");
+      key = next;
+    }
+    return key;
+  }
+
   // A hidden file marks the folder as there: without it nothing is synchronised, so a folder that
   // vanished here never deletes anything for the others.
   const marker = (record) => `${record.path}/.keep`;
@@ -75,9 +123,13 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
   async function rotate(record) {
     const meta = await spaces.describe(record.id);
     if (meta.epoch < record.epoch) {
+      // Only pinned keys: a proof made with the old key could come from the member just removed.
       const wrappedKeys = {};
-      for (const member of meta.members) wrappedKeys[member.id] = await cipher.wrapKey(member.publicKey, record.key);
-      await spaces.update(record.id, { epoch: record.epoch, wrappedKeys, inviteToken: record.invite });
+      for (const member of meta.members) {
+        if (record.members?.[member.id] === (await cipher.fingerprint(member.publicKey))) wrappedKeys[member.id] = await cipher.wrapKey(member.publicKey, record.key);
+      }
+      const keyProof = await keyProofOf(record.oldKey, record.epoch, record.key);
+      await spaces.update(record.id, { epoch: record.epoch, wrappedKeys, keyProof, inviteToken: record.invite });
     }
     const before = storeOf(record, record.oldKey);
     const after = storeOf(record);
@@ -91,9 +143,10 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     if (record.rotating) return rotate(record);
     const meta = await spaces.describe(record.id);
     let current = record;
-    if (meta.epoch > record.epoch) {
-      if (!meta.wrappedKey) return; // not handed to us yet
-      const key = await cipher.unwrapKey((await identity()).privateKey, meta.wrappedKey);
+    if (record.owner) current = await pinMembers(record, meta.members);
+    else if (meta.epoch > record.epoch) {
+      const key = await provenKey(record, meta);
+      if (!key) return; // not handed to us yet
       current = { ...record, key, epoch: meta.epoch };
       await save(current);
     }
@@ -146,10 +199,10 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
         await engine.saveBeforeOperation();
         await records.refresh();
         if (folders().some((r) => isInside(path, r.path) || isInside(r.path, path))) throw new UserError("error.alreadyShared");
-        const { publicKey } = await identity();
         const invite = cipher.newKey();
-        const id = await spaces.create({ kind: "folder", mode: "edit", comments: "off", inviteToken: invite, publicKey });
+        const id = await spaces.create({ kind: "folder", mode: "edit", comments: "off", inviteToken: invite });
         const record = { id, kind: "folder", key: cipher.newKey(), epoch: 1, path, owner: true, invite };
+        await enter(id, record.key, invite); // the owner is the first member, so a key rotation reaches them like the others
         await keepMarker(path);
         await save(record);
         await settle(record);
@@ -163,8 +216,7 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
         await engine.saveBeforeOperation();
         const known = (await records.refresh()).find((r) => r.id === id);
         if (known?.owner) return known.path;
-        const { publicKey } = await identity();
-        await spaces.join(id, invite, publicKey);
+        await enter(id, key, invite);
         const { epoch } = await spaces.describe(id);
         let path = known?.path ?? joinPath(SHARED, validName(name) ? name : SHARED);
         for (let n = 2; !known && (await storage.list()).entries.some((e) => isInside(e.path, path)); n++) {
@@ -179,8 +231,13 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
       });
     },
 
-    /** Who is in the folder, and which of them owns it. */
-    describe: (record) => spaces.describe(record.id),
+    /** Who is in the folder, and which of them owns it. For the owner, `doubtful` marks a member whose key cannot be trusted. */
+    async describe(record) {
+      const meta = await spaces.describe(record.id);
+      if (!record.owner) return meta;
+      const { trusted } = await vouch(record, meta.members);
+      return { ...meta, members: meta.members.map((member) => ({ ...member, doubtful: !trusted.includes(member) })) };
+    },
 
     // The removed member keeps their copy; nothing written from now on reaches them.
     remove(record, userId) {
@@ -188,7 +245,9 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
         await settle(record); // everything is here before the key changes
         const latest = folders().find((r) => r.id === record.id);
         await spaces.removeMember(latest.id, userId);
-        const next = { ...latest, oldKey: latest.key, key: cipher.newKey(), epoch: latest.epoch + 1, invite: cipher.newKey(), rotating: true };
+        const members = { ...latest.members };
+        delete members[userId]; // should they come back, only a new proof counts
+        const next = { ...latest, members, oldKey: latest.key, key: cipher.newKey(), epoch: latest.epoch + 1, invite: cipher.newKey(), rotating: true };
         await save(next);
         await rotate(next);
       });

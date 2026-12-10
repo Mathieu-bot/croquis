@@ -42,6 +42,12 @@ async function agreedKey(privateKey, publicBytes) {
   return crypto.subtle.deriveKey({ name: "ECDH", public: publicKey }, privateKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 
+async function tokenFor(key, purpose) {
+  const base = await crypto.subtle.importKey("raw", fromBase64Url(key), "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: utf8(`skizz:${purpose}`) }, base, 256);
+  return toBase64Url(new Uint8Array(bits));
+}
+
 export function createCipher() {
   async function seal(key, context, bytes) {
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
@@ -66,11 +72,14 @@ export function createCipher() {
     seal,
     open,
 
-    async tokenFor(key, purpose) {
-      const base = await crypto.subtle.importKey("raw", fromBase64Url(key), "HKDF", false, ["deriveBits"]);
-      const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: utf8(`skizz:${purpose}`) }, base, 256);
-      return toBase64Url(new Uint8Array(bits));
+    tokenFor,
+
+    async mac(key, purpose, text) {
+      const secret = await crypto.subtle.importKey("raw", fromBase64Url(await tokenFor(key, purpose)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", secret, utf8(text))));
     },
+
+    fingerprint: async (text) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(text)))),
 
     async newIdentity() {
       const pair = await crypto.subtle.generateKey(ECDH, true, ["deriveKey"]);
