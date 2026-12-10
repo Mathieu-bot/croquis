@@ -25,6 +25,19 @@ export function viewLink() {
   return /^[\w-]{1,64}$/.test(id) && /^[\w-]{20,128}$/.test(key ?? "") ? { id, key } : null;
 }
 
+/**
+ * An invitation to a shared folder ("#join=<space>.<key>.<invite>.<name>"): returns it and puts the address
+ * back home. Null for any other address.
+ */
+export function takeJoinLink() {
+  const value = new URLSearchParams(location.hash.slice(1)).get("join");
+  if (!value) return null;
+  history.replaceState(null, "", location.pathname);
+  const [id, key, invite, ...name] = value.split(".");
+  const valid = /^[\w-]{1,64}$/.test(id) && /^[\w-]{20,128}$/.test(key ?? "") && /^[\w-]{20,128}$/.test(invite ?? "");
+  return valid ? { id, key, invite, name: name.join(".") } : null;
+}
+
 export function navigateToDrawing(path) {
   location.hash = encodeURIComponent(path);
 }

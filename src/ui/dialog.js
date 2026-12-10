@@ -13,7 +13,7 @@ import { t, plural } from "./i18n.js";
  * @param {ReturnType<import("../app/sync-engine.js").createSyncEngine>} deps.engine
  * @param {() => void} deps.onChanged   redraws the screen after an action succeeded
  */
-export function createDialog({ workspace, engine, onChanged, isShared = () => false }) {
+export function createDialog({ workspace, engine, onChanged, sharingNote = () => null }) {
   let dialogAction = null;
 
   $("dialogForm").addEventListener("submit", async (e) => {
@@ -115,9 +115,10 @@ export function createDialog({ workspace, engine, onChanged, isShared = () => fa
   function askDelete({ kind, path }) {
     const isFolder = kind === "folder";
     const inside = workspace.visibleDrawings().filter((d) => isInside(d.path, path)).length;
+    const note = sharingNote(kind, path);
     openDialog({
       title: t("dialog.deleteTitle", { name: isFolder ? baseName(path) : drawingName(path) }),
-      text: [isFolder ? t("dialog.deleteFolder", { count: plural("count.drawings", inside) }) : t("dialog.deleteDrawing"), isShared(path) && t("dialog.deleteShared")].filter(Boolean).join(" "),
+      text: [isFolder ? t("dialog.deleteFolder", { count: plural("count.drawings", inside) }) : t("dialog.deleteDrawing"), note && t(note)].filter(Boolean).join(" "),
       confirm: t("dialog.delete"),
       busy: t("dialog.deleting"),
       danger: true,
@@ -125,5 +126,10 @@ export function createDialog({ workspace, engine, onChanged, isShared = () => fa
     });
   }
 
-  return { askNewDrawing, askNewFolder, askRename, askDelete };
+  /** Asks before joining a shared folder; `join` adds it. */
+  function askJoin(name, join) {
+    openDialog({ title: t("dialog.joinTitle", { name }), text: t("dialog.joinText"), confirm: t("dialog.join"), busy: t("dialog.joining"), action: join });
+  }
+
+  return { askNewDrawing, askNewFolder, askRename, askDelete, askJoin };
 }

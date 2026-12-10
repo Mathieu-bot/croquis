@@ -81,7 +81,8 @@ test("a folder that vanished here, or that a member deletes, takes nothing from 
   const { base } = await bob.fake.storage.list();
   await bob.fake.storage.apply(bob.fake.paths().filter((p) => p.startsWith(`${there}/`)).map((path) => ({ path, sha: null })), base, `delete ${there}`);
   await bob.sync();
-  await bob.folders.deleted(there, async () => bob.id);
+  await bob.folders.deleted(there);
+  assert.deepEqual((await alice.folders.describe(alice.folders.at("team"))).members.map((m) => m.login), ["alice"]);
   await alice.sync();
   assert.equal(alice.drawings()["team/plan.excalidraw"], "v1");
 });

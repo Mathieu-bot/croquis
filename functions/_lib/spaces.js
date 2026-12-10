@@ -73,7 +73,7 @@ async function createSpace({ db, request, user, now }) {
 async function describeSpace({ db, space, rights }) {
   const docs = await all(db, "SELECT doc_id AS docId, version, blob IS NULL AS deleted, epoch FROM docs WHERE space_id = ?", space.id);
   const body = {
-    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner,
+    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner, ownerId: space.owner_id,
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
   if (space.kind === "folder") {
@@ -232,7 +232,7 @@ async function join({ db, request, space, user, now }) {
 }
 
 async function removeMember({ db, space, user, rights }, userId) {
-  const id = Number(userId);
+  const id = userId === "me" ? user?.id : Number(userId); // "me": a member leaving
   if (!rights.owner && user?.id !== id) refuse(403, "forbidden"); // the owner removes anyone; a member leaves
   if (id === space.owner_id) refuse(400, "bad_request");
   await run(db, "DELETE FROM members WHERE space_id = ? AND user_id = ?", space.id, id);

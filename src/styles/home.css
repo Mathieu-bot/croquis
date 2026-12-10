@@ -102,3 +102,4 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
   .search { width: 100%; order: 3; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
 }
+.shared-mark { width: 14px; height: 14px; flex: none; color: var(--accent); }

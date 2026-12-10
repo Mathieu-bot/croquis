@@ -8,6 +8,7 @@ import { navigateToDrawing } from "./address.js";
 
 const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
+const PEOPLE_ICON = "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.500 3 5";
 const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "home.earlier" };
 
 /**
@@ -18,7 +19,7 @@ const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "hom
  * @param {(path: string) => void} deps.showHistory   the versions of a drawing
  * @returns {{ render: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ workspace, renderPreview, dialog, showHistory, showShare }) {
+export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false }) {
   const { askNewDrawing, askNewFolder, askRename, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -33,7 +34,8 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
   });
   $("itemShare").addEventListener("click", () => {
     $("itemMenu").hidePopover();
-    showShare(menuItem.path);
+    if (menuItem.kind === "folder") showMembers(menuItem.path);
+    else showShare(menuItem.path);
   });
   $("itemHistory").addEventListener("click", () => {
     $("itemMenu").hidePopover();
@@ -80,6 +82,10 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
       count.className = "count";
       count.textContent = folder.count;
       open.append(svgIcon(FOLDER_ICON, { class: "folder-icon" }), label, count);
+      if (isSharedFolder(folder.path)) {
+        count.before(svgIcon(PEOPLE_ICON, { class: "shared-mark", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round" }));
+        open.title = t("home.sharedFolder", { name: folder.name });
+      }
       open.addEventListener("click", () => selectFolder(folder.path));
       const row = document.createElement("li");
       row.className = "folder-row";
@@ -188,7 +194,8 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
 
   function openItemMenu(button, item) {
     menuItem = item;
-    $("itemHistory").hidden = $("itemShare").hidden = item.kind !== "drawing";
+    $("itemHistory").hidden = item.kind !== "drawing";
+    $("itemShare").querySelector("span").textContent = t(item.kind === "folder" ? "menu.shareFolder" : "menu.share");
     const menu = $("itemMenu");
     menu.showPopover();
     const rect = button.getBoundingClientRect();

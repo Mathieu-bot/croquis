@@ -50,3 +50,10 @@ dialog[open] { animation: pop .14s ease-out; }
 .restore.copied .glyph { width: 15px; height: 15px; }
 @keyframes copied { 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .restore.copied { animation: none; } }
+
+/* Shared folders: the invitation, then who is in. */
+#membersBody { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.invite-row, #members .rows li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--hover); }
+.invite-row input { min-width: 0; padding: 0; border: 0; background: none; font-size: 12.5px; color: var(--muted); text-overflow: ellipsis; }
+#membersBody .hint { font-size: 12.5px; color: var(--muted); }
+#membersBody > .primary, #membersBody > .secondary { align-self: flex-start; }
