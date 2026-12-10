@@ -43,6 +43,7 @@ export function createGitHubSession({
       expiresAt: at + tokens.expires_in * 1000,
       refreshToken: tokens.refresh_token,
       refreshExpiresAt: at + tokens.refresh_token_expires_in * 1000,
+      ticket: tokens.ticket,
     }));
   };
 
@@ -260,7 +261,16 @@ export function createGitHubSession({
     return renewing;
   }
 
+  // Who is signed in, for our own server (never the GitHub token). A session older than tickets is renewed.
+  async function ticket() {
+    if (!load()) return null;
+    await accessToken();
+    if (!load().ticket) await renew();
+    return load().ticket ?? null;
+  }
+
   return {
+    ticket,
     get signedIn() {
       return load() !== null;
     },
