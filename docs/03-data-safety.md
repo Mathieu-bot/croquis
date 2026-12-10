@@ -42,7 +42,7 @@ Every storage adapter (GitHub, Drive, and the in-memory fake used by the tests) 
 ∀e. edit(e) → ◇(stored(e) ∨ conflictCopy(e))
 ∀e. edit(e) ∧ ¬(stored(e) ∨ conflictCopy(e)) → □(status ≠ saved ∨ a later edit is stored)
 ```
-- **Translation:** `src/app/sync-engine.js` (today in `app.js`: `onChange`, `saveNow`, `saveConflictCopy`, `keepForRetry`).
+- **Translation:** `src/app/sync-engine.js`.
 - **Checked by:**
   - TLC on `models/tla/SaveSync.tla`, properties `EditNeverLost` and `NoFalseSaved`, under the fairness assumption A-NET-1.
   - Property tests of the sync engine on the fake storage, which fails, conflicts and expires sessions at random.

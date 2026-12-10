@@ -1,0 +1,123 @@
+// The drawings and folders in storage: the listing, its dates, the folder being viewed, and the operations
+// that change them (create, move, delete). Every operation that writes runs inside the sync engine's queue.
+import { isDrawing, isInside, drawingName, movePaths } from "../domain/paths.js";
+import { listDrawings, listFolders } from "../domain/listing.js";
+
+const dateKey = (path, sha) => `${path}\n${sha}`;
+
+/**
+ * @param {object} deps
+ * @param {import("../ports/storage.js").Storage} deps.storage
+ * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
+ * @param {import("../ports/editor.js").Editor} deps.editor
+ */
+export function createWorkspace({ storage, engine, editor }) {
+  let entries = [];
+  let base = null; // commit + tree the current `entries` were listed from
+  let complete = true; // false when the storage could not list everything
+  const commitDates = new Map(); // `${path}\n${sha}` -> Date of the last commit touching that file version
+  let selectedFolder = ""; // "" = all drawings
+
+  // Replaces the listing with the storage's current state, and fills in missing commit dates.
+  async function fetchListing() {
+    ({ entries, base, complete } = await storage.list());
+    const missing = entries.filter((e) => e.type === "blob" && isDrawing(e.path) && !commitDates.has(dateKey(e.path, e.sha)));
+    if (!missing.length) return;
+    try {
+      const dates = await storage.lastModified(missing.map((e) => e.path));
+      for (const e of missing) if (dates.has(e.path)) commitDates.set(dateKey(e.path, e.sha), dates.get(e.path));
+    } catch (err) {
+      // Dates only sort the grid: a failed date query must never block a save, a move or opening a drawing.
+      console.error("Dates de modification indisponibles :", err);
+    }
+  }
+
+  function visibleDrawings() {
+    const modified = new Map();
+    for (const e of entries) if (commitDates.has(dateKey(e.path, e.sha))) modified.set(e.path, commitDates.get(dateKey(e.path, e.sha)));
+    return listDrawings(entries, modified);
+  }
+
+  const pathExists = (path) => entries.some((e) => e.path === path);
+
+  const drawingEntry = (path) => entries.find((e) => e.type === "blob" && e.path === path && isDrawing(path));
+
+  function recordModified(path, sha, date) {
+    commitDates.set(dateKey(path, sha), date);
+  }
+
+  // Only call inside the queue. Saves the open drawing first, so the listing has its fresh sha.
+  async function saveThenFetchListing() {
+    await engine.saveBeforeOperation();
+    await fetchListing();
+  }
+
+  // Moves and deletes act on every listed file below a path: on an incomplete listing they would miss some.
+  function refuseIfIncomplete() {
+    if (!complete) throw new Error("Le dépôt est trop grand pour être listé en entier : déplacer et supprimer sont désactivés.");
+  }
+
+  // Every function below writes to storage: only call it inside the queue.
+
+  async function createDrawing(path) {
+    await saveThenFetchListing();
+    if (pathExists(path)) throw new Error(`« ${drawingName(path)} » existe déjà dans ce dossier.`);
+    const sha = await storage.write(path, editor.emptyDrawing(), undefined, `create ${path}`);
+    recordModified(path, sha, new Date());
+    await fetchListing();
+  }
+
+  async function createFolder(path) {
+    await saveThenFetchListing();
+    if (pathExists(path)) throw new Error(`« ${path} » existe déjà.`);
+    // Git has no empty folders: a hidden .keep file makes the folder exist.
+    await storage.write(`${path}/.keep`, "", undefined, `create folder ${path}`);
+    await fetchListing();
+  }
+
+  // Also follows the move in the selected folder and the open drawing.
+  async function moveItem(from, to) {
+    if (from === to) return;
+    await saveThenFetchListing();
+    refuseIfIncomplete();
+    const changes = movePaths(entries, from, to);
+    await storage.apply(
+      changes.flatMap((c) => [{ path: c.to, sha: c.sha }, { path: c.from, sha: null }]),
+      base,
+      `move ${from} to ${to}`,
+    );
+    if (selectedFolder && isInside(selectedFolder, from)) selectedFolder = to + selectedFolder.slice(from.length);
+    const open = engine.current;
+    if (open && isInside(open.path, from)) engine.retarget(to + open.path.slice(from.length));
+    await fetchListing();
+  }
+
+  // Also leaves the selected folder if it was deleted.
+  async function deleteItem(path) {
+    await saveThenFetchListing();
+    refuseIfIncomplete();
+    const doomed = entries.filter((e) => e.type === "blob" && isInside(e.path, path));
+    if (doomed.length) await storage.apply(doomed.map((e) => ({ path: e.path, sha: null })), base, `delete ${path}`);
+    if (selectedFolder && isInside(selectedFolder, path)) selectedFolder = "";
+    await fetchListing();
+  }
+
+  return {
+    fetchListing,
+    saveThenFetchListing,
+    visibleDrawings,
+    folders: () => listFolders(entries),
+    drawingEntry,
+    recordModified,
+    createDrawing,
+    createFolder,
+    moveItem,
+    deleteItem,
+    get selectedFolder() {
+      return selectedFolder;
+    },
+    selectFolder(path) {
+      selectedFolder = path;
+    },
+  };
+}
