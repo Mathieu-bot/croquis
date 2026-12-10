@@ -9,7 +9,10 @@
 .island .name:hover { background: var(--hover); }
 .island .sync { margin-left: 4px; white-space: nowrap; }
 .island .sync-text:empty { display: none; }
+/* An error is a sentence: it hangs under the island, which would otherwise cover the editor's tools. */
+.island .sync[data-state="error"] .sync-text:not(:empty) { position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 8px 12px; border-radius: 10px; background: var(--island); box-shadow: var(--shadow); white-space: normal; }
 
 @media (max-width: 1100px) {
   .island { max-width: calc(100% - 24px); top: auto; bottom: 72px; left: 12px; }
+  .island .sync[data-state="error"] .sync-text:not(:empty) { top: auto; bottom: calc(100% + 6px); }
 }
