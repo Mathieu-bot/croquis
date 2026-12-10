@@ -65,9 +65,10 @@ export function showLanguages(languages) {
  * Wires the language list, the theme switch and sign-out.
  * @param {object} deps
  * @param {() => void} deps.signOut   forgets the session
+ * @param {() => Promise<boolean>} deps.hasDrafts   whether edits still wait on this device
  * @param {() => void} deps.onLanguageChange   redraws the texts written by script
  */
-export function setupShell({ signOut, engine, onLanguageChange }) {
+export function setupShell({ signOut, engine, hasDrafts, onLanguageChange }) {
   showLanguages(OWN_LANGUAGES);
   $("language").addEventListener("change", () => {
     chooseLanguage($("language").value, localStorage);
@@ -80,7 +81,7 @@ export function setupShell({ signOut, engine, onLanguageChange }) {
 
   $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {
     await engine.flush();
-    if (engine.current?.dirty) return showSync("error", "error.logoutUnsaved");
+    if (engine.current?.dirty || (await hasDrafts())) return showSync("error", "error.logoutUnsaved");
     signOut();
     location.hash = "";
     location.reload();

@@ -8,6 +8,8 @@ import { createGitHubApi } from "./adapters/github-api.js";
 import { createGitHubSession } from "./adapters/github-session.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
+import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
+import { recoverDrafts } from "./app/recover-drafts.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createWorkspace } from "./app/workspace.js";
@@ -73,7 +75,10 @@ const editor = createEditor({
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
 });
 
+const drafts = createIndexedDbDrafts({ repo: () => openRepo });
+
 const engine = createSyncEngine({
+  drafts,
   storage,
   clock: systemClock,
   editor,
@@ -165,6 +170,20 @@ function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
   showAccount(repo.owner);
   showSync("saved");
+  recover(); // queued before any drawing opens, so it opens with its recovered edits
+}
+
+// Saves what closed tabs left behind, then shows it.
+async function recover() {
+  try {
+    const { saved, conflicts } = await engine.exclusive(() => recoverDrafts({ drafts, storage }));
+    if (!saved && !conflicts) return;
+    await engine.exclusive(() => workspace.fetchListing());
+    if (conflicts) showSync("error", "sync.conflict");
+    if (!engine.current) home.render();
+  } catch (err) {
+    showErrorOrLogin(err);
+  }
 }
 
 const signIn = createSignIn({
@@ -195,6 +214,11 @@ setupShell({
     previews.clear();
   },
   engine,
+  // Edits a closed tab left on this device are saved before signing out, or sign-out is refused.
+  async hasDrafts() {
+    await recover();
+    return (await drafts.orphans().catch(() => [])).length > 0;
+  },
   onLanguageChange: () => home.render(),
 });
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
@@ -212,6 +236,8 @@ const home = createHome({
 setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => github && followHash());
+window.addEventListener("online", () => github && recover());
+window.addEventListener("pagehide", () => engine.writeDraft());
 
 window.addEventListener("beforeunload", (e) => {
   if (engine.hasPendingWork) {
@@ -221,7 +247,11 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 // Mobile browsers often skip beforeunload: save as soon as the tab is hidden.
-document.addEventListener("visibilitychange", () => document.hidden && engine.hasUnsavedEdit && engine.flush());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden || !engine.hasUnsavedEdit) return;
+  engine.writeDraft();
+  engine.flush();
+});
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
 setupSignIn(() => signIn.signIn());
