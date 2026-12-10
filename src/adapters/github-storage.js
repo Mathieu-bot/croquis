@@ -1,5 +1,6 @@
 // Storage adapter for a private GitHub repository (implements src/ports/storage.js).
-import { AuthError, ConflictError } from "../ports/storage.js";
+import { ConflictError } from "../ports/storage.js";
+import { GITHUB_API } from "./github-api.js";
 
 export function toBase64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -18,39 +19,19 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
 
-export function createGitHubStorage({ owner, repo, token }) {
-  const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-
-  async function request(url, { method = "GET", body, raw = false } = {}) {
-    let res;
-    try {
-      res = await fetch(url, {
-        method,
-        cache: "no-store", // GitHub sends max-age=60: a cached read would undo a fresh save
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-          ...(body && { "Content-Type": "application/json" }),
-        },
-        body: body && JSON.stringify(body),
-      });
-    } catch {
-      throw new Error("Pas de connexion à GitHub : vérifie ton réseau.");
-    }
-    if (res.status === 401) throw new AuthError("Jeton invalide ou expiré.");
-    if (!res.ok) {
-      const err = new Error(`GitHub ${res.status} : ${(await res.text()).slice(0, 200)}`);
-      err.status = res.status;
-      throw err;
-    }
-    return raw ? res.text() : res.json();
-  }
+/**
+ * @param {object} config
+ * @param {string} config.owner
+ * @param {string} config.repo
+ * @param {ReturnType<import("./github-api.js").createGitHubApi>} config.request
+ */
+export function createGitHubStorage({ owner, repo, request }) {
+  const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   const api = (path, options) => request(base + path, options);
 
   async function graphql(query, variables) {
-    const data = await request("https://api.github.com/graphql", { method: "POST", body: { query, variables } });
+    const data = await request(`${GITHUB_API}/graphql`, { method: "POST", body: { query, variables } });
     if (data.errors) throw new Error(`GitHub : ${data.errors.map((e) => e.message).join(" ; ")}`);
     return data.data;
   }

@@ -45,6 +45,7 @@ test("the Content-Security-Policy allows only this site, esm.sh and the GitHub A
   const csp = read(join(ROOT, "index.html")).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const hosts = new Set(csp.split(/[\s;]+/).filter((s) => /^https?:/.test(s)));
   assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://esm.sh"]);
+  assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh;/, "the page talks only to its own server, GitHub and esm.sh");
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
   assert.match(csp, /script-src 'self' https:\/\/esm\.sh;/);
 });

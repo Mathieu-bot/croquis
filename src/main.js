@@ -1,15 +1,17 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $ } from "./ui/dom.js";
-import { AuthError } from "./ports/storage.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
+import { createGitHubApi } from "./adapters/github-api.js";
+import { createGitHubSession } from "./adapters/github-session.js";
+import { findDrawingsRepo, NEW_REPO_NAME } from "./adapters/github-setup.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import {
   currentTheme, showView, showLoading, saveAndApplyTheme, showSync, showErrorOrLogin, showLogin, showAccount,
-  savedLogin, setupShell, TOKEN_EXPIRED,
+  showLoginStatus, showRepoChoices, setupShell, SIGN_IN_FAILED,
 } from "./ui/shell.js";
 import { setupDialog } from "./ui/dialog.js";
 import { setupHome, renderHome } from "./ui/home.js";
@@ -25,8 +27,12 @@ try {
 }
 showLoading("Connexion à GitHub…");
 
+const session = createGitHubSession();
+const request = createGitHubApi(() => session.accessToken());
+const REPO_STORE = "skizz-drawings-repo";
+
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
-// so a new sign-in (after an expired token) keeps the open drawing and its unsaved edits.
+// so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
 let github = null;
 const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply"].map((op) => [op, (...args) => github[op](...args)]));
 
@@ -91,16 +97,39 @@ async function followHash() {
   }
 }
 
-async function connect(config) {
-  github = createGitHubStorage(config);
+async function connect(repo) {
+  github = createGitHubStorage({ owner: repo.owner, repo: repo.name, request });
   await workspace.fetchListing();
-  showAccount(config.owner);
+  localStorage.setItem(REPO_STORE, `${repo.owner}/${repo.name}`);
+  showAccount(repo.owner);
   showSync("saved");
   await followHash();
   if (engine.current?.dirty) engine.flush(); // edits left unsaved by an expired token go out with the new one
 }
 
-setupShell({ connect, engine });
+// Skizz must be installed on the drawings repository before it can open it; the next click installs.
+let installNext = false;
+
+// After GitHub sign-in: finds (or creates) the drawings repository and opens it.
+async function openDrawingsRepo() {
+  showLoginStatus("Préparation de ton dépôt de dessins…");
+  const found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
+  installNext = Boolean(found.needsInstall);
+  if (found.repo) return connect(found.repo);
+  if (found.choices) {
+    return showRepoChoices(found.choices, (repo) => connect(repo).catch((err) => showLogin(SIGN_IN_FAILED(err))));
+  }
+  showLogin(found.created
+    ? `Dernière étape : installe Skizz sur le dépôt privé « ${NEW_REPO_NAME} » qui vient d'être créé pour tes dessins.`
+    : "Dernière étape : installe Skizz sur le dépôt privé où ranger tes dessins.");
+}
+
+async function signIn() {
+  await session.signIn({ install: installNext });
+  await openDrawingsRepo();
+}
+
+setupShell({ signIn, signOut: () => session.signOut(), engine });
 setupDialog({ workspace, engine, onChanged: renderHome });
 setupHome({ workspace, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 setupEditorChrome({ engine });
@@ -118,6 +147,16 @@ window.addEventListener("beforeunload", (e) => {
 document.addEventListener("visibilitychange", () => document.hidden && engine.hasUnsavedEdit && engine.flush());
 
 saveAndApplyTheme(currentTheme());
-const login = savedLogin();
-if (login) connect(login).catch((err) => showLogin(err instanceof AuthError ? TOKEN_EXPIRED : `Connexion impossible (${err.message}).`));
-else showLogin();
+try {
+  if ((await session.receiveCallback()) === "handed-off") {
+    showLoading("Connecté : tu peux fermer cette fenêtre.");
+    window.close();
+  } else if (session.signedIn) {
+    await openDrawingsRepo();
+  } else {
+    showLogin();
+  }
+} catch (err) {
+  console.error(err);
+  showLogin(SIGN_IN_FAILED(err));
+}

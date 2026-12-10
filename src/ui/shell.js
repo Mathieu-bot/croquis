@@ -2,7 +2,6 @@
 import { $ } from "./dom.js";
 import { AuthError } from "../ports/storage.js";
 
-const LOGIN_STORE = "croquis";
 const THEME_STORE = "croquis-theme";
 
 let theme = localStorage.getItem(THEME_STORE) === "dark" ? "dark" : "light";
@@ -33,17 +32,17 @@ export function showSync(state, message = "") {
   $("editorSync").textContent = message;
 }
 
-export const TOKEN_EXPIRED = "Ton jeton est invalide ou a expiré : colle un nouveau jeton.";
+export const SESSION_ENDED = "Ta session GitHub a pris fin : reconnecte-toi. Ce qui est ouvert reste ouvert, et une modification en attente sera enregistrée.";
 
 export function describeError(err) {
-  if (err.status === 403) return "GitHub refuse l'accès : vérifie que le jeton a le droit Contents en écriture sur ce dépôt.";
+  if (err.status === 403) return "GitHub refuse l'accès : vérifie que Skizz est installé sur ce dépôt.";
   if (err.status === 404) return "Introuvable sur GitHub : recharge la page pour voir la liste à jour.";
   return err.status ? `GitHub a refusé l'opération (code ${err.status}), réessaie.` : err.message;
 }
 
 // A refused session swaps the screen for the login form; any other error shows in the sync state.
 export function showErrorOrLogin(err) {
-  if (err instanceof AuthError) return showLogin(TOKEN_EXPIRED);
+  if (err instanceof AuthError) return showLogin(SESSION_ENDED);
   console.error(err);
   showSync("error", describeError(err));
 }
@@ -53,40 +52,64 @@ export function showAccount(owner) {
   $("accountName").textContent = owner;
 }
 
-// ---------- login ----------
-
-export const savedLogin = () => JSON.parse(localStorage.getItem(LOGIN_STORE) || "null");
+// ---------- sign-in ----------
 
 export function showLogin(message = "") {
   showView("login");
-  const saved = savedLogin() || {};
-  $("owner").value = saved.owner || "";
-  $("repo").value = saved.repo || "croquis-dessins";
-  $("token").value = "";
+  showLoginStatus("");
+  $("repoChoices").hidden = true;
   $("loginError").textContent = message;
 }
 
-/** Wires the login form, the theme switch and sign-out. */
-export function setupShell({ connect, engine }) {
-  $("login").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const config = { owner: $("owner").value.trim(), repo: $("repo").value.trim(), token: $("token").value.trim() };
+/** Progress shown under the sign-in button while GitHub is being prepared. */
+export function showLoginStatus(message) {
+  $("loginStatus").textContent = message;
+}
+
+/** Lists the repositories Skizz is installed on, and calls `pick` with the one the user clicks. */
+export function showRepoChoices(choices, pick) {
+  showView("login");
+  showLoginStatus("");
+  $("repoList").replaceChildren(...choices.map((repo) => {
+    const button = document.createElement("button");
+    button.className = "secondary";
+    button.textContent = `${repo.owner}/${repo.name}`;
+    button.addEventListener("click", () => pick(repo));
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  }));
+  $("repoChoices").hidden = false;
+}
+
+export const SIGN_IN_FAILED = (err) =>
+  err instanceof AuthError ? "GitHub a refusé la connexion : réessaie."
+  : err.status === 403 ? "GitHub refuse l'accès : vérifie que Skizz est installé sur ton dépôt de dessins."
+  : `Connexion impossible (${err.message}).`;
+
+/**
+ * Wires the sign-in button, the theme switch and sign-out.
+ * @param {object} deps
+ * @param {() => Promise<void>} deps.signIn   the whole sign-in, from GitHub's screen to the open drawings
+ * @param {() => void} deps.signOut   forgets the session
+ */
+export function setupShell({ signIn, signOut, engine }) {
+  // The button stays enabled: a user who closes GitHub's popup simply clicks again (a new attempt
+  // replaces the old one, whose code would no longer match).
+  $("signInGitHub").addEventListener("click", async () => {
+    $("loginError").textContent = "";
     try {
-      await connect(config);
-      localStorage.setItem(LOGIN_STORE, JSON.stringify(config));
+      await signIn();
     } catch (err) {
-      $("loginError").textContent =
-        err instanceof AuthError ? "Jeton refusé par GitHub : vérifie qu'il est complet et pas expiré."
-        : err.status === 404 ? "Dépôt introuvable : vérifie le nom, et que le jeton a accès à ce dépôt."
-        : err.status === 409 ? "Ce dépôt est vide : ajoute-lui un README sur GitHub, puis réessaie."
-        : `Connexion impossible (${err.message}).`;
+      console.error(err);
+      showLogin(SIGN_IN_FAILED(err));
     }
   });
 
   $("logout").addEventListener("click", async () => {
     await engine.flush();
     if (engine.current?.dirty) return showSync("error", "Le dessin ouvert n'est pas enregistré : déconnexion annulée, réessaie dans un instant.");
-    localStorage.removeItem(LOGIN_STORE);
+    signOut();
     location.hash = "";
     location.reload();
   });
