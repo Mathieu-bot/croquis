@@ -18,11 +18,13 @@ const POLL = 10_000;
  * @param {import("../ports/cipher.js").Cipher} deps.cipher
  * @param {import("../ports/clock.js").Clock} deps.clock
  * @param {(onSceneChange: (fingerprint: string) => void) => object} deps.makeEditor
+ * @param {(editor: object) => { show: (spaces: object[]) => void, hide: () => void }} deps.makeComments
  */
-export async function openVisit({ link, spaces, cipher, clock, makeEditor }) {
+export async function openVisit({ link, spaces, cipher, clock, makeEditor, makeComments }) {
   showLoading(t("visit.opening"));
   let engine = null;
   const editor = makeEditor((fingerprint) => engine.noteChange(fingerprint));
+  const commentsPanel = makeComments(editor);
   const writeToken = await cipher.tokenFor(link.key, "write");
   const storage = createSpaceStorage({ spaces, cipher, space: { id: link.id, key: link.key, writeToken } });
   engine = createSyncEngine({
@@ -39,7 +41,7 @@ export async function openVisit({ link, spaces, cipher, clock, makeEditor }) {
     const { entries, meta } = await storage.list();
     const docId = engine.current?.sha.split(":")[0] ?? "main";
     const entry = entries.find((e) => e.sha.startsWith(`${docId}:`));
-    return { entry, canEdit: meta.mode === "edit" };
+    return { entry, canEdit: meta.mode === "edit", policy: meta.comments };
   }
 
   // Shows what the others saved, unless this visitor's own edit is on its way: the next save settles that.
@@ -58,13 +60,16 @@ export async function openVisit({ link, spaces, cipher, clock, makeEditor }) {
       }
     } catch (err) {
       console.error(err);
-      if (err.key === "error.shareGone") return showLoading(describeError(err)); // revoked: stop asking
+      if (err.key === "error.shareGone") {
+        commentsPanel.hide();
+        return showLoading(describeError(err)); // revoked: stop asking
+      }
     }
     setTimeout(poll, POLL);
   }
 
   try {
-    const { entry, canEdit } = await load();
+    const { entry, canEdit, policy } = await load();
     if (!entry) return showLoading(t("error.shareGone"));
     const json = await storage.read(entry.sha);
     const scene = await editor.parse(json);
@@ -74,6 +79,7 @@ export async function openVisit({ link, spaces, cipher, clock, makeEditor }) {
     $("visitBadge").textContent = t(canEdit ? "visit.edit" : "visit.read");
     editor.mount(entry.path, scene, { readOnly: !canEdit });
     showView("editorView");
+    commentsPanel.show([{ id: link.id, key: link.key, comments: policy }]);
     window.addEventListener("beforeunload", (e) => {
       if (!engine.hasPendingWork) return;
       engine.flush();

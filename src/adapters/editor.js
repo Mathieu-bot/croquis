@@ -58,6 +58,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
+  let view = null; // its scroll, zoom and position on the page
+  let viewListener = () => {};
 
   async function parse(json) {
     loaded = await libraries;
@@ -66,6 +68,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
   function onChange(elements, appState, files) {
     if (appState.theme !== getTheme()) onThemeChange(appState.theme);
+    view = appState;
+    viewListener();
     onSceneChange(sceneFingerprint(elements, appState, files));
   }
 
@@ -100,6 +104,15 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       return loaded.loadLibraryFromBlob(new Blob([json], { type: "application/json" }), "published");
     },
 
+    /** Calls `run` whenever the canvas may have moved under what is drawn over it. */
+    watchView: (run) => (viewListener = run),
+
+    /** Where a point of the drawing is on the page, or null when no drawing is shown. */
+    toScreen: ({ x, y }) => view && { x: (x + view.scrollX) * view.zoom.value + view.offsetLeft, y: (y + view.scrollY) * view.zoom.value + view.offsetTop },
+
+    /** The point of the drawing under a point of the page. */
+    toScene: (x, y) => view && { x: (x - view.offsetLeft) / view.zoom.value - view.scrollX, y: (y - view.offsetTop) / view.zoom.value - view.scrollY },
+
     /** Shows a newer version of the open drawing, keeping where the user is looking. */
     refresh(scene) {
       api?.addFiles(Object.values(scene.files ?? {}));
@@ -111,6 +124,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     unmount() {
       api = null;
+      view = null;
       root?.render(null);
     },
 

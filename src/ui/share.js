@@ -10,15 +10,16 @@ const COPIED_FOR = 2000;
 
 export const shareLink = (record) => `${location.origin}/#view=${record.id}.${record.key}`;
 
-/** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing> }} deps */
-export function createShare({ sharing }) {
+/** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void }} deps */
+export function createShare({ sharing, onChanged = () => {} }) {
   let path = null;
 
   $("shareCreate").addEventListener("click", () => runBusy($("shareCreate"), t("share.creating"), async () => {
     const asked = path;
     $("shareError").textContent = "";
     try {
-      const record = await sharing.create(asked, { mode: $("shareMode").value });
+      const record = await sharing.create(asked, { mode: $("shareMode").value, comments: $("shareComments").value });
+      onChanged(asked);
       if (path !== asked) return;
       render();
       copy(record, $("shareLinks").querySelector(`[data-id="${CSS.escape(record.id)}"] .restore`));
@@ -51,7 +52,7 @@ export function createShare({ sharing }) {
 
   function row(record) {
     const mode = document.createElement("strong");
-    mode.textContent = t(record.mode === "edit" ? "share.edit" : "share.read");
+    mode.textContent = [t(record.mode === "edit" ? "share.edit" : "share.read"), record.comments !== "off" && t("comments.title")].filter(Boolean).join(" · ");
     const link = document.createElement("input");
     link.readOnly = true;
     link.value = shareLink(record);
@@ -74,6 +75,7 @@ export function createShare({ sharing }) {
     revoke.addEventListener("click", () => runBusy(revoke, "", async () => {
       try {
         await sharing.revoke(record.id);
+        onChanged(path);
         render();
       } catch (err) {
         console.error(err);

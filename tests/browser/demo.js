@@ -19,6 +19,8 @@ import { createServerClient } from "../../src/adapters/server-client.js";
 import { createSpaceRecords } from "../../src/app/space-records.js";
 import { createSharing } from "../../src/app/sharing.js";
 import { createShare } from "../../src/ui/share.js";
+import { createComments } from "../../src/app/comments.js";
+import { createCommentsPanel } from "../../src/ui/comments.js";
 
 const { convertToExcalidrawElements, serializeAsJSON } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.1?deps=react@19.3.1,react-dom@19.3.1");
 
@@ -127,6 +129,7 @@ const sharing = createSharing({
   onError: console.error,
 });
 const share = createShare({ sharing });
+const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch("/dev/ticket?login=demo")).text() }), cipher: createCipher() }), editor, signedIn: () => true });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
@@ -149,6 +152,7 @@ window.openDemo = async (name) => {
   const json = await storage.read(workspace.drawingEntry(`${name}.excalidraw`).sha);
   showView("editorView");
   editor.mount(name, await editor.parse(json));
+  comments.show(sharing.links(`${name}.excalidraw`));
 };
 window.theme = saveAndApplyTheme;
 window.demo = { engine, sharing, storage, workspace, share };

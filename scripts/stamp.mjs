@@ -16,7 +16,7 @@ const sourceFiles = (dir, ext) =>
     e.isDirectory() ? sourceFiles(join(dir, e.name), ext) : e.name.endsWith(ext) ? [join(dir, e.name)] : [],
   );
 // Stylesheets apply in this order: later screens may override the shared rules.
-const STYLES = ["base", "login", "home", "dialog", "editor"].map((name) => `/src/styles/${name}.css`);
+const STYLES = ["base", "login", "home", "dialog", "editor", "comments"].map((name) => `/src/styles/${name}.css`);
 const versionOf = (url) => `${url}?v=${hash(readFileSync(join(ROOT, url)), "hex").slice(0, 12)}`;
 const hash = (data, encoding) => createHash("sha256").update(data).digest(encoding);
 
