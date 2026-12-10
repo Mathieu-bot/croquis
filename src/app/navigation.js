@@ -8,9 +8,9 @@ import { drawingName } from "../domain/paths.js";
  * @param {ReturnType<import("./workspace.js").createWorkspace>} deps.workspace
  * @param {import("../ports/editor.js").Editor} deps.editor
  * @param {{ showHome: () => void, showPending: (path: string) => void, showLeaving: () => void, showOpening: (path: string) => void, showOpenedDrawing: (path: string) => void, showEditorAgain: () => void }} deps.screen
- *   showPending: on the click, a drawing was asked for and waits its turn; showLeaving: on the click, the open
- *   drawing is being saved before home shows; showOpening: the drawing is loading; showOpenedDrawing: it was
- *   just loaded (it is saved); showEditorAgain: back to the drawing already open
+ *   showPending: on the click, a drawing was asked for and waits its turn; showLeaving: on the click, home
+ *   shows while the drawing, still open out of sight, saves; showOpening: the drawing is loading;
+ *   showOpenedDrawing: it was just loaded (it is saved); showEditorAgain: back to the drawing already open
  */
 export function createNavigation({ storage, engine, workspace, editor, screen }) {
   // Reads the wanted path inside the queue, so a quick Back/Forward is judged against the state left by the
@@ -37,7 +37,8 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
     }
     const open = engine.current;
     if (path && path !== open?.path) screen.showPending(path);
-    else if (!path && open) screen.showLeaving();
+    else if (path) screen.showEditorAgain(); // back to it while it was saving out of sight
+    else if (open) screen.showLeaving();
   }
 
   // Only call inside the queue.
@@ -53,7 +54,8 @@ export function createNavigation({ storage, engine, workspace, editor, screen })
     screen.showOpenedDrawing(path);
   }
 
-  // Only call inside the queue. Saves first, and stays on the drawing if that fails.
+  // Only call inside the queue. Saves first; the drawing stays open until then, and comes back on screen
+  // if that fails (see main.js followHash).
   async function unmountDrawing() {
     await workspace.saveThenFetchListing();
     engine.close();

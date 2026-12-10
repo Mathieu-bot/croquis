@@ -38,12 +38,12 @@ test("a click on a drawing shows it is opening at once, even while a save holds 
   assert.deepEqual(shown.slice(-1), ["showOpenedDrawing a.excalidraw"]);
 });
 
-test("leaving a drawing says so at once; the drawing already open is not announced again", async () => {
+test("leaving a drawing shows home at once; the drawing already open is not opened again", async () => {
   const { navigation, engine, shown } = await setup();
   await navigation.follow(() => "a.excalidraw");
   shown.length = 0;
   await navigation.follow(() => "a.excalidraw");
-  assert.deepEqual(shown, ["showEditorAgain"]);
+  assert.deepEqual(shown, ["showEditorAgain", "showEditorAgain"], "shown at once, then confirmed by the queue; never reloaded");
   shown.length = 0;
   const release = await busyQueue(engine);
   const left = navigation.follow(() => "");
@@ -51,6 +51,21 @@ test("leaving a drawing says so at once; the drawing already open is not announc
   release();
   await left;
   assert.deepEqual(shown, ["showLeaving", "showHome"]);
+});
+
+test("going back to a drawing still saving out of sight shows it again at once", async () => {
+  const { navigation, engine, shown } = await setup();
+  await navigation.follow(() => "a.excalidraw");
+  shown.length = 0;
+  const release = await busyQueue(engine);
+  let address = "";
+  const left = navigation.follow(() => address);
+  address = "a.excalidraw"; // Forward before the save ended
+  const back = navigation.follow(() => address);
+  assert.deepEqual(shown, ["showLeaving", "showEditorAgain"], "both before the queue is free");
+  release();
+  await Promise.all([left, back]);
+  assert.equal(engine.current?.path, "a.excalidraw", "the drawing was never closed");
 });
 
 test("a malformed address announces nothing, and the queued step reports it", async () => {
