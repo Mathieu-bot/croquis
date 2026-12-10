@@ -1,12 +1,34 @@
+<div align="center">
+
+<img src="logo.png" alt="" width="96">
+
 # Skizz
 
-A free alternative to the paid tier of Excalidraw. It is built step by step towards the same features (folders, autosave, history, sharing, comments, live collaboration, presentations), with every drawing kept in **your own storage** (today a private GitHub repository; Google Drive is planned). No subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
+**Your Excalidraw drawings, organized, saved and yours.**<br>
+Folders, previews, autosave, history and trash, in your own private storage. Free.
 
-**Open the app:** https://skizz.pages.dev/
+[**▶ Open Skizz**](https://skizz.pages.dev/) · [Can I trust it?](TRUST.md) · [Roadmap](docs/07-roadmap.md)
+
+![MIT license](https://img.shields.io/badge/license-MIT-6965db) ![No build step](https://img.shields.io/badge/build-none-2f9e44) ![No subscription](https://img.shields.io/badge/price-free-f59f00) ![Your storage](https://img.shields.io/badge/data-your%20repository-1971c2)
+
+<img src="docs/images/tour.webp" alt="A tour of Skizz: the drawings with their previews, the editor, a drawing's history, recently deleted items and the dark theme" width="900">
+
+</div>
+
+A free alternative to the paid tier of Excalidraw. It is built step by step towards the same features (folders, autosave, history, sharing, comments, live collaboration, presentations), with every drawing kept in **your own storage** (today a private GitHub repository; Google Drive is planned). No subscription, and nothing that exists only on your computer: wipe your system, sign in again, and every drawing is still there.
 
 The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw/excalidraw) component (MIT license), embedded unchanged.
 
 **To judge how far you can trust it, read [TRUST.md](TRUST.md).**
+
+## A look inside
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/light.webp" alt="Home screen with a preview of every drawing, folders in the sidebar"> | <img src="docs/images/dark.webp" alt="The same home screen in the dark theme"> |
+| **Every drawing at a glance**, in folders, newest first | **Light or dark**, the editor follows |
+| <img src="docs/images/history.webp" alt="History of a drawing: a preview of the picked version above the list of versions"> | <img src="docs/images/trash.webp" alt="Recently deleted: a folder and a drawing, each with a restore button"> |
+| **Every version kept**, restore any of them | **Deleted by mistake?** Bring it back |
 
 ## What it does today
 
@@ -60,7 +82,7 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 
 ## Development
 
-No build step and no runtime dependency: plain HTML and JavaScript modules. Sign-in needs the Pages Function, so a plain local server shows the sign-in screen only; `tests/browser/` runs the screens on fake data.
+No build step and no runtime dependency: plain HTML and JavaScript modules. Sign-in needs the Pages Function, so a plain local server shows the sign-in screen only; `tests/browser/` runs the screens on fake data (`demo.html` is where the pictures above are taken).
 
 ```sh
 python3 -m http.server 8137   # then open http://127.0.0.1:8137
