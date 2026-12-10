@@ -13,13 +13,15 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - One-click sign-in with GitHub. Skizz finds or creates your private drawings repository: nothing to type, no token to paste.
 - A home screen with a preview of every drawing, newest first, grouped by recency, with accent-insensitive search (press `/`).
 - Nested folders: create, rename, move, delete.
+- Nothing is lost: unsaved edits wait on the device if a tab closes or the network drops; every drawing has its history; deleted items can be restored.
+- Your shape library follows you on every device.
 - A full-screen editor with only a back button, the drawing's name and a save dot.
 - Autosave about 2 seconds after each edit; every save is a commit.
 - If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
 - The editor in every language it offers; Skizz's own screens in French and English.
 - Light and dark themes, shared by the home screen and the editor.
 
-Planned, and specified before being built: offline editing, history and recently deleted, a synced library (next), Google Drive storage, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
+Planned, and specified before being built: full offline editing (next), Google Drive storage, share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
 ## Your account and your drawings
 

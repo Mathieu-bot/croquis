@@ -33,8 +33,9 @@ function sceneFingerprint(elements, appState, files) {
  * @param {() => "light" | "dark"} deps.getTheme
  * @param {(theme: "light" | "dark") => void} deps.onThemeChange   the editor's own theme switch was used
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
+ * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -55,6 +56,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     mount(path, scene) {
       const { React, createRoot, Excalidraw } = loaded;
       root ??= createRoot(container);
+      // Changes count only once the stored library has arrived: an empty one reported before would erase it.
+      let libraryArrived = false;
+      const libraryItems = library?.load().then((items) => ((libraryArrived = true), items));
       // A fresh `key` remounts the editor, so undo history never leaks between drawings.
       root.render(
         React.createElement(Excalidraw, {
@@ -62,7 +66,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
           UIOptions: { canvasActions: { toggleTheme: true } },
-          initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true },
+          initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
+          onLibraryChange: (items) => libraryArrived && library.changed(items),
           excalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
         }),

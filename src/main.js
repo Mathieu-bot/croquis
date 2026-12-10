@@ -12,6 +12,7 @@ import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
 import { recoverDrafts } from "./app/recover-drafts.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
+import { createLibrary } from "./app/library.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
@@ -75,6 +76,7 @@ const editor = createEditor({
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
+  library: { load: () => library.load(), changed: (items) => library.changed(items) },
 });
 
 const drafts = createIndexedDbDrafts({ repo: () => openRepo });
@@ -95,6 +97,8 @@ const engine = createSyncEngine({
   },
   onError: showErrorOrLogin,
 });
+
+const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
 
 let openRepo = null; // "owner/name" of the repository in use
 const workspace = createWorkspace({
@@ -170,6 +174,7 @@ async function followHash() {
 function useRepo(repo) {
   github = createGitHubStorage({ owner: repo.owner, repo: repo.name, request });
   openRepo = `${repo.owner}/${repo.name}`;
+  library.forget();
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
