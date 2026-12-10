@@ -15,7 +15,7 @@ async function setup() {
   const shown = [];
   const record = (name) => (path) => shown.push(path ? `${name} ${path}` : name);
   const screen = Object.fromEntries(["showHome", "showPending", "showLeaving", "showOpening", "showOpenedDrawing", "showEditorAgain"].map((n) => [n, record(n)]));
-  return { navigation: createNavigation({ storage, engine, workspace, editor, screen }), engine, shown };
+  return { navigation: createNavigation({ storage, engine, workspace, editor, screen }), engine, editor, storage, shown };
 }
 
 // Holds the queue, as a save in progress does, until `release` is called.
@@ -74,4 +74,53 @@ test("a malformed address announces nothing, and the queued step reports it", as
     throw new Error("Lien de dessin invalide");
   }), /invalide/);
   assert.deepEqual(shown, []);
+});
+
+// Makes the next call of `object[name]` wait until released.
+function hold(object, name) {
+  const original = object[name];
+  let release;
+  let reached;
+  const held = new Promise((r) => (release = r));
+  const called = new Promise((r) => (reached = r));
+  object[name] = async (...args) => {
+    object[name] = original;
+    reached();
+    await held;
+    return original(...args);
+  };
+  return { release, called };
+}
+
+test("back while a drawing is loading shows home at once, and the drawing is never opened", async () => {
+  const { navigation, engine, editor, shown } = await setup();
+  const loading = hold(editor, "parse");
+  let address = "a.excalidraw";
+  const opened = navigation.follow(() => address);
+  await loading.called;
+  address = "";
+  shown.length = 0;
+  const left = navigation.follow(() => address);
+  assert.deepEqual(shown, ["showLeaving"], "before the drawing has loaded");
+  loading.release();
+  await Promise.all([opened, left]);
+  assert.deepEqual(shown, ["showLeaving", "showHome"]);
+  assert.equal(engine.current, null);
+});
+
+test("returning to a drawing while it is being left keeps it open, without flashing home", async () => {
+  const { navigation, engine, storage, shown } = await setup();
+  let address = "a.excalidraw";
+  await navigation.follow(() => address);
+  const listing = hold(storage, "list");
+  address = "";
+  const left = navigation.follow(() => address);
+  await listing.called;
+  address = "a.excalidraw";
+  shown.length = 0;
+  const back = navigation.follow(() => address);
+  listing.release();
+  await Promise.all([left, back]);
+  assert.deepEqual(shown, ["showEditorAgain", "showEditorAgain"]);
+  assert.equal(engine.current?.path, "a.excalidraw");
 });
