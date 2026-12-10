@@ -41,10 +41,11 @@ test("one version per package across the page", () => {
   for (const [name, seen] of versions) assert.equal(new Set([...seen].map((v) => v.split(" ")[0])).size, 1, `${name}: ${[...seen].join(", ")}`);
 });
 
-test("the Content-Security-Policy allows only this site, esm.sh and the GitHub API", () => {
+test("the Content-Security-Policy allows only this site, esm.sh, the GitHub API and GitHub profile pictures", () => {
   const csp = read(join(ROOT, "index.html")).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const hosts = new Set(csp.split(/[\s;]+/).filter((s) => /^https?:/.test(s)));
-  assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://esm.sh"]);
+  assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://avatars.githubusercontent.com", "https://esm.sh"]);
+  assert.match(csp, /img-src 'self' data: blob: https:\/\/avatars\.githubusercontent\.com;/, "profile pictures are images only");
   assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh;/, "the page talks only to its own server, GitHub and esm.sh");
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
   assert.match(csp, /script-src 'self' https:\/\/esm\.sh 'sha256-[A-Za-z0-9+/]+=*';/, "scripts: this site, esm.sh and the import map's hash only");

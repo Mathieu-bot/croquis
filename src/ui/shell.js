@@ -38,9 +38,14 @@ export function showErrorOrLogin(err) {
   showSync("error", describeError(err));
 }
 
+// The account card: the GitHub profile picture, once it has loaded (until then, or offline, the initial).
 export function showAccount(owner) {
   $("avatar").textContent = owner.slice(0, 1).toUpperCase();
   $("accountName").textContent = owner;
+  const picture = new Image();
+  picture.alt = "";
+  picture.onload = () => $("accountName").textContent === owner && $("avatar").replaceChildren(picture);
+  picture.src = `https://avatars.githubusercontent.com/${encodeURIComponent(owner)}?s=64`;
 }
 
 /**
