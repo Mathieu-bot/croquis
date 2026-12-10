@@ -1,4 +1,5 @@
 // Path rules of the drawings storage: pure, no DOM, no network.
+import { UserError } from "./errors.js";
 
 export const EXT = ".excalidraw";
 
@@ -27,13 +28,13 @@ export function validName(name) {
 
 // Every file to move when `from` (a drawing or a folder) becomes `to`.
 export function movePaths(entries, from, to) {
-  if (isInside(to, from)) throw new Error("Impossible de déplacer un dossier dans lui-même.");
+  if (isInside(to, from)) throw new UserError("error.intoItself");
   const changes = entries
     .filter((e) => e.type === "blob" && isInside(e.path, from))
     .map((e) => ({ from: e.path, to: to + e.path.slice(from.length), sha: e.sha }));
-  if (!changes.length) throw new Error(`« ${from} » introuvable.`);
+  if (!changes.length) throw new UserError("error.missing", { name: from });
   const taken = new Set(entries.map((e) => e.path));
-  if (taken.has(to) || changes.some((c) => taken.has(c.to))) throw new Error(`« ${to} » existe déjà.`);
+  if (taken.has(to) || changes.some((c) => taken.has(c.to))) throw new UserError("error.exists", { name: to });
   return changes;
 }
 

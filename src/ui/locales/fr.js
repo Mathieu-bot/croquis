@@ -47,7 +47,6 @@ export default {
   "menu.themeLight": "Thème clair",
   "menu.themeDark": "Thème sombre",
   "menu.logout": "Se déconnecter",
-  "menu.language": "Langue",
 
   "sync.synced": "Synchronisé · privé",
   "sync.saving": "Enregistrement…",

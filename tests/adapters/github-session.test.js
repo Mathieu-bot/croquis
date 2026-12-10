@@ -115,7 +115,7 @@ test("with no page waiting (popup blocked), the callback page signs in by itself
 test("a callback whose state this browser did not create is refused, and nothing is exchanged", async () => {
   const w = world();
   w.goToCallback("stolen", "forged");
-  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /ne vient pas de cette page/);
+  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /error\.foreignReturn/);
   assert.equal(w.exchanges.length, 0);
   assert.equal(w.url.search, "");
 });
@@ -125,7 +125,7 @@ test("a return without state (GitHub drops it after an install) is accepted only
     const w = world();
     setup(w);
     w.goToCallback("c", null);
-    await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /ne vient pas de cette page/);
+    await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /error\.foreignReturn/);
     assert.equal(w.exchanges.length, 0);
   };
   await refused(() => {}); // nothing started
@@ -140,7 +140,7 @@ test("a return without state (GitHub drops it after an install) is accepted only
   w.goToCallback("c", null);
   assert.equal(await createGitHubSession(w.env()).receiveCallback(), "signed-in");
   w.goToCallback("c", null);
-  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /ne vient pas/, "accepted once only");
+  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /error\.foreignReturn/, "accepted once only");
 });
 
 test("a token close to expiry is renewed once, even when asked for twice at the same time", async () => {
@@ -163,7 +163,7 @@ test("a refused renewal ends the session with AuthError, a network failure keeps
   w.goToCallback("c", JSON.parse(w.store.getItem("skizz-signin-state")).state);
   await session.receiveCallback();
   w.setAnswer(() => { throw new TypeError("offline"); });
-  await assert.rejects(session.renew(), /Pas de connexion au serveur/);
+  await assert.rejects(session.renew(), /error\.serverOffline/);
   assert.ok(session.signedIn);
   w.setAnswer(() => ({ status: 401, body: { error: "bad_refresh_token" } }));
   await assert.rejects(session.renew(), AuthError);
@@ -179,7 +179,7 @@ test("cancelling on GitHub closes its window and brings the page that opened it 
   w.goToCallback(null, null);
   globalThis.history.replaceState(null, "", `/?error=access_denied&state=${state}`);
   assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
-  await assert.rejects(signedIn, /annulée/);
+  await assert.rejects(signedIn, /error\.cancelled/);
   assert.equal(w.closed.length, 1);
   assert.equal(w.exchanges.length, 0);
   assert.equal(w.url.search, "");

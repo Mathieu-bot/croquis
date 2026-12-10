@@ -39,9 +39,9 @@ test("movePaths moves a single drawing and refuses bad targets", () => {
   assert.deepEqual(movePaths(entries, "accueil.excalidraw", "vide/accueil.excalidraw"), [
     { from: "accueil.excalidraw", to: "vide/accueil.excalidraw", sha: "c" },
   ]);
-  assert.throws(() => movePaths(entries, "cours", "cours/maths/cours"), /dans lui-même/);
-  assert.throws(() => movePaths(entries, "accueil.excalidraw", "cours/intro.excalidraw"), /existe déjà/);
-  assert.throws(() => movePaths(entries, "absent", "x"), /introuvable/);
+  assert.throws(() => movePaths(entries, "cours", "cours/maths/cours"), /error\.intoItself/);
+  assert.throws(() => movePaths(entries, "accueil.excalidraw", "cours/intro.excalidraw"), /error\.exists/);
+  assert.throws(() => movePaths(entries, "absent", "x"), /error\.missing/);
 });
 
 test("conflictPath inserts a dated suffix before the extension", () => {
@@ -96,7 +96,7 @@ test("property: a move takes everything inside the source and nothing outside it
 test("property: a move into itself, or onto an existing path, is refused", () => {
   fc.assert(fc.property(folderPath, segment, (folder, child) => {
     const blobs = [{ path: drawingPath(folder, "a"), type: "blob", sha: "1" }, { path: drawingPath(folder, "b"), type: "blob", sha: "2" }];
-    assert.throws(() => movePaths(blobs, folder, `${folder}/${child}`), /dans lui-même/);
-    assert.throws(() => movePaths(blobs, blobs[0].path, blobs[1].path), /existe déjà/);
+    assert.throws(() => movePaths(blobs, folder, `${folder}/${child}`), /error\.intoItself/);
+    assert.throws(() => movePaths(blobs, blobs[0].path, blobs[1].path), /error\.exists/);
   }));
 });

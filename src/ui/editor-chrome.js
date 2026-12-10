@@ -2,6 +2,7 @@
 import { $ } from "./dom.js";
 import { drawingName, folderOf } from "../domain/paths.js";
 import { navigateHome } from "./address.js";
+import { t, uiLanguage } from "./i18n.js";
 
 /**
  * Wires the back button, and the name button that renames or moves the open drawing.
@@ -17,7 +18,7 @@ export function showDrawingTitle(path) {
   const folder = folderOf(path);
   document.title = `${name} — Skizz`;
   $("drawingName").textContent = name;
-  $("drawingName").title = `${folder ? `${folder} / ` : ""}${name} — cliquer pour renommer ou déplacer`;
+  $("drawingName").title = t("editor.rename", { path: folder ? `${folder} / ${name}` : name });
 }
 
 export function resetTitle() {
@@ -25,5 +26,6 @@ export function resetTitle() {
 }
 
 export function showSaveTime(date) {
-  document.querySelector(".island .sync").title = `Enregistré à ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  const time = date.toLocaleTimeString(uiLanguage(), { hour: "2-digit", minute: "2-digit" });
+  document.querySelector(".island .sync").title = t("editor.savedAt", { time });
 }

@@ -1,10 +1,11 @@
 // The address bar names the open drawing (`#` + encoded path): Back returns home, a reload reopens it.
+import { UserError } from "../domain/errors.js";
 
 export function hashPath() {
   try {
     return decodeURIComponent(location.hash.slice(1));
   } catch {
-    throw new Error("Lien de dessin invalide : retour à l'accueil.");
+    throw new UserError("error.badLink");
   }
 }
 

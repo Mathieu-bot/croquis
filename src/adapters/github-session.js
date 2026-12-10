@@ -2,6 +2,7 @@
 // drawing stays open; the code comes back to the page that asked for it, which exchanges it through our
 // Pages Function (functions/api/github/token.js). The tokens stay in this browser only (F8).
 import { AuthError } from "../ports/storage.js";
+import { UserError } from "../domain/errors.js";
 
 const CLIENT_ID = "Iv23liOY7XXrUC9H2OIf";
 const APP_SLUG = "skizz-app";
@@ -55,10 +56,10 @@ export function createGitHubSession({
         body: JSON.stringify(body),
       });
     } catch {
-      throw new Error("Pas de connexion au serveur de Skizz : vérifie ton réseau.");
+      throw new UserError("error.serverOffline");
     }
     if (res.status === 401) throw new AuthError("GitHub refused the sign-in code or the renewal.");
-    if (!res.ok) throw new Error(`Le serveur de Skizz n'a pas pu te connecter (code ${res.status}), réessaie.`);
+    if (!res.ok) throw new UserError("error.serverFailed", { status: res.status });
     save(await res.json());
   }
 
@@ -104,7 +105,7 @@ export function createGitHubSession({
         if (data?.state !== state || !(data.code || data.cancelled)) return;
         if (!data.cancelled) listener.postMessage({ received: state }); // before close: a closed channel cannot post
         listener.close();
-        if (data.cancelled) reject(new Error("Connexion annulée sur GitHub."));
+        if (data.cancelled) reject(new UserError("error.cancelled"));
         else resolve(data.code);
       };
     });
@@ -211,10 +212,10 @@ export function createGitHubSession({
     if (!code && !cancelled) return "none";
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
     const pending = trustedState(url.searchParams.get("state"));
-    if (!pending) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
+    if (!pending) throw new UserError("error.foreignReturn");
     store.removeItem(STATE_STORE);
     if (cancelled) {
-      if (!pending.popup) throw new Error("Connexion annulée sur GitHub.");
+      if (!pending.popup) throw new UserError("error.cancelled");
       channel().postMessage({ cancelled: true, state: pending.state });
       closeWindow();
       return "handed-off";

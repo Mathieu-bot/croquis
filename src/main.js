@@ -1,5 +1,7 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $ } from "./ui/dom.js";
+import { UserError } from "./domain/errors.js";
+import { t, translatePage } from "./ui/i18n.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
@@ -19,16 +21,17 @@ import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
 
+translatePage(); // before any screen shows
 saveAndApplyTheme(currentTheme());
 const session = createGitHubSession();
 const request = createGitHubApi(() => session.accessToken());
 const DATES_STORE = "skizz-commit-dates";
-const EDITOR_UNAVAILABLE = new Error("Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.");
+const EDITOR_UNAVAILABLE = new UserError("error.editorUnavailable");
 
 // A failed sign-in, from the return from GitHub on: back to the welcome screen with the reason.
 function failSignIn(err) {
   console.error(err);
-  if (err === EDITOR_UNAVAILABLE) showLoading(err.message);
+  if (err === EDITOR_UNAVAILABLE) showLoading(t(err.key));
   else showLogin(SIGN_IN_FAILED(err));
 }
 
@@ -42,7 +45,7 @@ try {
   failSignIn(err);
 }
 if (back === "handed-off") {
-  showLoading("Connecté : tu peux fermer cette fenêtre."); // only seen if the browser keeps it open
+  showLoading(t("login.handedOff")); // only seen if the browser keeps it open
   await new Promise(() => {}); // start nothing else in this window
 }
 
@@ -173,7 +176,7 @@ const signIn = createSignIn({
     showStep: showSignInStep,
     showChoices: showRepoChoices,
     showWelcome,
-    showOpeningDrawings: () => showLoading("Ouverture de tes dessins…"),
+    showOpeningDrawings: () => showLoading(t("login.opening")),
     refreshHome: () => home.render(),
     showError: showErrorOrLogin,
     showFailure: failSignIn,

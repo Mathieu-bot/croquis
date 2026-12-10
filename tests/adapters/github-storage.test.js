@@ -46,7 +46,7 @@ test("a stale sha (409 or 422) becomes ConflictError, 401 becomes AuthError, no 
   await assert.rejects(s.write("a.excalidraw", "x", "old"), ConflictError);
   await assert.rejects(s.write("a.excalidraw", "x", "old"), ConflictError);
   await assert.rejects(s.write("a.excalidraw", "x", "old"), AuthError);
-  await assert.rejects(s.write("a.excalidraw", "x", "old"), /Pas de connexion à GitHub/);
+  await assert.rejects(s.write("a.excalidraw", "x", "old"), /error\.offline/);
 });
 
 test("apply builds one commit on the listed base and moves the branch without force", async () => {

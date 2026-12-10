@@ -11,6 +11,7 @@ import { showSync, saveAndApplyTheme, currentTheme, showAccount } from "../../sr
 import { showView } from "../../src/ui/screens.js";
 import { createDialog } from "../../src/ui/dialog.js";
 import { createHome } from "../../src/ui/home.js";
+import { translatePage } from "../../src/ui/i18n.js";
 
 const DRAWINGS = 200;
 const ELEMENTS_PER_DRAWING = 40;
@@ -22,6 +23,7 @@ async function loadAppMarkup() {
   for (const node of page.head.querySelectorAll("style, link[rel=stylesheet]")) document.head.append(node);
   for (const img of page.body.querySelectorAll("img[src]")) img.src = new URL(img.getAttribute("src"), index); // relative to index.html
   document.body.replaceWith(document.adoptNode(page.body));
+  translatePage();
 }
 
 // A drawing of boxes and labels, in the file format the editor reads (it fills in missing fields).

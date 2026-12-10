@@ -32,7 +32,7 @@ export function createGitHubStorage({ owner, repo, request }) {
 
   async function graphql(query, variables) {
     const data = await request(`${GITHUB_API}/graphql`, { method: "POST", body: { query, variables } });
-    if (data.errors) throw new Error(`GitHub : ${data.errors.map((e) => e.message).join(" ; ")}`);
+    if (data.errors) throw new Error(`GitHub: ${data.errors.map((e) => e.message).join(" ; ")}`);
     return data.data;
   }
 
@@ -51,7 +51,7 @@ export function createGitHubStorage({ owner, repo, request }) {
       variables,
     );
     const commit = data.repository?.object;
-    if (!commit) throw new Error(`GitHub : dépôt ou branche « ${BRANCH} » introuvable pour les dates.`);
+    if (!commit) throw new Error(`GitHub: repository or branch "${BRANCH}" not found for the dates.`);
     return new Map(paths.flatMap((path, i) => {
       const date = commit[`f${i}`].nodes[0]?.committedDate;
       return date ? [[path, new Date(date)]] : [];
@@ -60,7 +60,7 @@ export function createGitHubStorage({ owner, repo, request }) {
 
   // 409 = stale sha, 422 = sha missing for an existing file or non fast-forward ref update.
   const asConflict = (err) =>
-    err.status === 409 || err.status === 422 ? new ConflictError("Modifié ailleurs entre-temps.") : err;
+    err.status === 409 || err.status === 422 ? new ConflictError("Changed elsewhere in the meantime.") : err;
 
   return {
     // Lists one exact commit; apply builds on that same commit, so a change pushed

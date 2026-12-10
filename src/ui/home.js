@@ -3,11 +3,12 @@ import { $, svgIcon } from "./dom.js";
 import { isInside, baseName } from "../domain/paths.js";
 import { folderColor, matchesSearch } from "../domain/listing.js";
 import { relativeTime, groupByRecency } from "../domain/time.js";
-import { countLabel } from "./dialog.js";
+import { t, plural, uiLanguage } from "./i18n.js";
 import { navigateToDrawing } from "./address.js";
 
 const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
+const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "home.earlier" };
 
 /**
  * @param {object} deps
@@ -73,7 +74,7 @@ export function createHome({ workspace, renderPreview, dialog }) {
       open.addEventListener("click", () => selectFolder(folder.path));
       const row = document.createElement("li");
       row.className = "folder-row";
-      row.append(open, moreButton(`Actions pour le dossier ${folder.name}`, { kind: "folder", path: folder.path }));
+      row.append(open, moreButton(t("home.folderActions", { name: folder.name }), { kind: "folder", path: folder.path }));
       return row;
     });
     $("folders").replaceChildren(...rows);
@@ -93,12 +94,12 @@ export function createHome({ workspace, renderPreview, dialog }) {
     renderSidebar(drawings.length);
     const query = $("search").value;
     const shown = drawings.filter((d) => (!selectedFolder || isInside(d.folder, selectedFolder)) && matchesSearch(d, query));
-    $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : "Tous les dessins";
-    $("drawingCount").textContent = countLabel(shown.length);
+    $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : t("home.all");
+    $("drawingCount").textContent = plural("count.drawings", shown.length);
     const now = new Date();
-    const groups = groupByRecency(shown, now).map(({ label, drawings: list }) => {
+    const groups = groupByRecency(shown, now).map(({ key, drawings: list }) => {
       const heading = document.createElement("h2");
-      heading.textContent = label;
+      heading.textContent = t(GROUP_LABELS[key]);
       const grid = document.createElement("div");
       grid.className = "grid";
       grid.append(...list.map((d) => drawingCard(d, now)));
@@ -112,15 +113,15 @@ export function createHome({ workspace, renderPreview, dialog }) {
 
   function emptyState(query) {
     const message = document.createElement("p");
-    message.textContent = query ? `Aucun dessin ne correspond à « ${query} ».`
-      : workspace.selectedFolder ? "Ce dossier est vide." : "Aucun dessin pour l'instant.";
+    message.textContent = query ? t("home.noMatch", { query })
+      : t(workspace.selectedFolder ? "home.emptyFolder" : "home.noDrawings");
     const box = document.createElement("div");
     box.className = "empty";
     box.append(message);
     if (!query) {
       const create = document.createElement("button");
       create.className = "primary";
-      create.textContent = "Nouveau dessin";
+      create.textContent = t("home.newDrawing");
       create.addEventListener("click", askNewDrawing);
       box.append(create);
     }
@@ -139,14 +140,14 @@ export function createHome({ workspace, renderPreview, dialog }) {
     const meta = document.createElement("span");
     meta.className = "card-meta";
     const folder = drawing.folder === workspace.selectedFolder ? "" : drawing.folder;
-    meta.textContent = [folder, relativeTime(drawing.modified, now)].filter(Boolean).join(" · ");
+    meta.textContent = [folder, relativeTime(drawing.modified, now, uiLanguage())].filter(Boolean).join(" · ");
     const open = document.createElement("button");
     open.className = "open";
     open.append(thumb, name, meta);
     open.addEventListener("click", () => navigateToDrawing(drawing.path));
     const card = document.createElement("article");
     card.className = "card";
-    card.append(open, moreButton(`Actions pour ${drawing.name}`, { kind: "drawing", path: drawing.path }));
+    card.append(open, moreButton(t("home.drawingActions", { name: drawing.name }), { kind: "drawing", path: drawing.path }));
     return card;
   }
 
@@ -156,11 +157,11 @@ export function createHome({ workspace, renderPreview, dialog }) {
     const sha = box.dataset.sha;
     if (!thumbnails.has(sha)) thumbnails.set(sha, renderPreview(sha));
     thumbnails.get(sha).then(
-      (svg) => box.replaceChildren(svg ? svg.cloneNode(true) : "Vide"),
+      (svg) => box.replaceChildren(svg ? svg.cloneNode(true) : t("home.thumbEmpty")),
       (err) => {
         console.error(err);
         thumbnails.delete(sha); // retried on the next render
-        box.textContent = "Aperçu indisponible";
+        box.textContent = t("home.thumbUnavailable");
       },
     );
   }

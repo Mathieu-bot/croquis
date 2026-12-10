@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-A+TDVo9cGXKvy7cSnyPdpqNwwW0z2WQV4dAKddTJylY='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-9ClfWlHmNLEibbRBQf6IY2FsRJ0Dm91qPO0xoe/d+OI='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,67 +16,69 @@
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=d0920a5c0522",
+    "/src/main.js": "/src/main.js?v=ef0f615fae22",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=1178473f2a7e",
-    "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=8f1a90bf0f81",
-    "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=cf42ac0f97c9",
+    "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
+    "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=9c9d41ccc99d",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
-    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=30aef184d961",
+    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=9ae4bd801c3b",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
     "/src/app/navigation.js": "/src/app/navigation.js?v=aa58507a8eae",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
-    "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=498640b4e249",
-    "/src/app/workspace.js": "/src/app/workspace.js?v=0be4b58b3225",
+    "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=d3dbf9363b1f",
+    "/src/app/workspace.js": "/src/app/workspace.js?v=b4c8aadbf628",
+    "/src/domain/errors.js": "/src/domain/errors.js?v=eccc537c9a79",
     "/src/domain/listing.js": "/src/domain/listing.js?v=06d402132e1a",
-    "/src/domain/paths.js": "/src/domain/paths.js?v=c36e02eb00d2",
-    "/src/domain/time.js": "/src/domain/time.js?v=0a65157e6b71",
+    "/src/domain/paths.js": "/src/domain/paths.js?v=440b34abe496",
+    "/src/domain/time.js": "/src/domain/time.js?v=f8b740391238",
     "/src/ports/clock.js": "/src/ports/clock.js?v=085f7df43fbd",
     "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/storage.js": "/src/ports/storage.js?v=e721b2398036",
-    "/src/ui/address.js": "/src/ui/address.js?v=a932c70e066c",
-    "/src/ui/dialog.js": "/src/ui/dialog.js?v=da6c884cf5dd",
+    "/src/ui/address.js": "/src/ui/address.js?v=683e715bbbb4",
+    "/src/ui/dialog.js": "/src/ui/dialog.js?v=ffd59aae4e5c",
     "/src/ui/dom.js": "/src/ui/dom.js?v=585e9f0f6bee",
-    "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=b16c1f394c56",
-    "/src/ui/home.js": "/src/ui/home.js?v=c2e1f0dd40af",
+    "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
+    "/src/ui/home.js": "/src/ui/home.js?v=526e51dc30b8",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=2f7de63d2358",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=6044e1e79f42",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=511c5d77af61",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=7baf7723c8a3",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=a27b60401b74",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
-    "/src/ui/shell.js": "/src/ui/shell.js?v=24153c63f134",
-    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=136d18ea8013"
+    "/src/ui/shell.js": "/src/ui/shell.js?v=65a48ec992da",
+    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=d0920a5c0522">
+  <link rel="modulepreload" href="/src/main.js?v=ef0f615fae22">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=1178473f2a7e">
-  <link rel="modulepreload" href="/src/adapters/github-api.js?v=8f1a90bf0f81">
-  <link rel="modulepreload" href="/src/adapters/github-session.js?v=cf42ac0f97c9">
+  <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
+  <link rel="modulepreload" href="/src/adapters/github-session.js?v=9c9d41ccc99d">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
-  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=30aef184d961">
+  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=9ae4bd801c3b">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
   <link rel="modulepreload" href="/src/app/navigation.js?v=aa58507a8eae">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
-  <link rel="modulepreload" href="/src/app/sync-engine.js?v=498640b4e249">
-  <link rel="modulepreload" href="/src/app/workspace.js?v=0be4b58b3225">
+  <link rel="modulepreload" href="/src/app/sync-engine.js?v=d3dbf9363b1f">
+  <link rel="modulepreload" href="/src/app/workspace.js?v=b4c8aadbf628">
+  <link rel="modulepreload" href="/src/domain/errors.js?v=eccc537c9a79">
   <link rel="modulepreload" href="/src/domain/listing.js?v=06d402132e1a">
-  <link rel="modulepreload" href="/src/domain/paths.js?v=c36e02eb00d2">
-  <link rel="modulepreload" href="/src/domain/time.js?v=0a65157e6b71">
+  <link rel="modulepreload" href="/src/domain/paths.js?v=440b34abe496">
+  <link rel="modulepreload" href="/src/domain/time.js?v=f8b740391238">
   <link rel="modulepreload" href="/src/ports/clock.js?v=085f7df43fbd">
   <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/storage.js?v=e721b2398036">
-  <link rel="modulepreload" href="/src/ui/address.js?v=a932c70e066c">
-  <link rel="modulepreload" href="/src/ui/dialog.js?v=da6c884cf5dd">
+  <link rel="modulepreload" href="/src/ui/address.js?v=683e715bbbb4">
+  <link rel="modulepreload" href="/src/ui/dialog.js?v=ffd59aae4e5c">
   <link rel="modulepreload" href="/src/ui/dom.js?v=585e9f0f6bee">
-  <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=b16c1f394c56">
-  <link rel="modulepreload" href="/src/ui/home.js?v=c2e1f0dd40af">
+  <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
+  <link rel="modulepreload" href="/src/ui/home.js?v=526e51dc30b8">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=2f7de63d2358">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=6044e1e79f42">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=511c5d77af61">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=7baf7723c8a3">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=a27b60401b74">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
-  <link rel="modulepreload" href="/src/ui/shell.js?v=24153c63f134">
-  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=136d18ea8013">
+  <link rel="modulepreload" href="/src/ui/shell.js?v=65a48ec992da">
+  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
   <!-- /modules -->
 </head>
 <body>
@@ -98,24 +100,24 @@
     </svg>
     <div class="welcome">
       <h1 class="logo"><img src="logo.png" alt="">Skizz</h1>
-      <p class="pitch">Dessine à main levée. Tes croquis sont rangés en dossiers et enregistrés tout seuls.</p>
+      <p class="pitch" data-t="login.pitch"></p>
       <div class="signin">
-        <p class="note" aria-hidden="true">un seul clic<svg viewBox="0 0 74 40"><path d="M4 6c22 0 46 8 62 26m-14 2 14-2-1-14"/></svg></p>
+        <p class="note" aria-hidden="true"><span data-t="login.oneClick"></span><svg viewBox="0 0 74 40"><path d="M4 6c22 0 46 8 62 26m-14 2 14-2-1-14"/></svg></p>
         <button class="provider" id="signInGitHub" type="button">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>Continuer avec GitHub
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span data-t="login.github"></span>
         </button>
         <ol class="steps" id="signInSteps" hidden>
-          <li data-step="github">Connexion à GitHub</li>
-          <li data-step="repo">Préparation de ton dépôt de dessins</li>
-          <li data-step="open">Ouverture de tes dessins</li>
+          <li data-step="github" data-t="login.stepGitHub"></li>
+          <li data-step="repo" data-t="login.stepRepo"></li>
+          <li data-step="open" data-t="login.stepOpen"></li>
         </ol>
         <p class="hint" id="loginStatus" role="status"></p>
         <div class="repo-choices" id="repoChoices" hidden>
-          <p>Skizz est installé sur plusieurs dépôts : lequel contient tes dessins ?</p>
+          <p data-t="login.choices"></p>
           <ul id="repoList"></ul>
         </div>
         <p class="error" id="loginError" role="alert"></p>
-        <p class="fine">Tes dessins vont dans un dépôt privé de ton compte GitHub, <code>skizz-drawings</code>. Skizz ne les garde nulle part ailleurs.</p>
+        <p class="fine"><span data-t="login.fineStart"></span> <code>skizz-drawings</code>. <span data-t="login.fineEnd"></span></p>
       </div>
     </div>
   </section>
@@ -123,16 +125,16 @@
   <div id="home" hidden>
     <aside>
       <span class="logo"><img src="logo.png" alt="">Skizz</span>
-      <nav class="views" aria-label="Vues">
+      <nav class="views" data-t-label="home.views">
         <button class="nav-item" id="allDrawings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
-          <span class="label">Tous les dessins</span><span class="count" id="allCount"></span>
+          <span class="label" data-t="home.all"></span><span class="count" id="allCount"></span>
         </button>
       </nav>
       <nav class="folder-nav" aria-labelledby="foldersTitle">
         <div class="folders-head">
-          <span id="foldersTitle">Dossiers</span>
-          <button class="icon-button" id="newFolder" aria-label="Nouveau dossier" title="Nouveau dossier">
+          <span id="foldersTitle" data-t="home.folders"></span>
+          <button class="icon-button" id="newFolder" data-t-label="home.newFolder" data-t-title="home.newFolder">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         </div>
@@ -144,26 +146,26 @@
           <strong id="accountName"></strong>
           <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="homeSync"></span></span>
         </span>
-        <button class="icon-button" popovertarget="accountMenu" aria-label="Compte et réglages">
+        <button class="icon-button" popovertarget="accountMenu" data-t-label="home.account">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
       </div>
       <div class="menu" id="accountMenu" popover>
         <button id="toggleTheme"></button>
-        <button id="logout">Se déconnecter</button>
+        <button id="logout" data-t="menu.logout"></button>
       </div>
     </aside>
     <main>
       <div class="home-head">
-        <h1 id="viewTitle">Tous les dessins</h1>
+        <h1 id="viewTitle"></h1>
         <span id="drawingCount"></span>
         <label class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input id="search" type="search" placeholder="Rechercher" aria-label="Rechercher un dessin" autocomplete="off">
+          <input id="search" type="search" data-t-placeholder="home.search" data-t-label="home.searchLabel" autocomplete="off">
           <kbd aria-hidden="true">/</kbd>
         </label>
         <button class="primary" id="newDrawing">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-t="home.new"></span>
         </button>
       </div>
       <div id="drawings"></div>
@@ -171,23 +173,23 @@
   </div>
 
   <div class="menu" id="itemMenu" popover>
-    <button id="itemRename">Renommer ou déplacer</button>
-    <button id="itemDelete" class="danger-text">Supprimer</button>
+    <button id="itemRename" data-t="menu.rename"></button>
+    <button id="itemDelete" class="danger-text" data-t="menu.delete"></button>
   </div>
 
   <dialog id="dialog">
     <form id="dialogForm">
       <h2 id="dialogTitle"></h2>
       <p id="dialogText"></p>
-      <label class="field" id="nameField">Nom
+      <label class="field" id="nameField"><span data-t="dialog.name"></span>
         <input id="nameInput" autocomplete="off" aria-describedby="dialogError">
       </label>
-      <label class="field" id="folderField"><span id="folderLabel">Dossier</span>
+      <label class="field" id="folderField"><span id="folderLabel"></span>
         <select id="folderSelect"></select>
       </label>
       <p class="error" id="dialogError" role="alert"></p>
       <div class="dialog-actions">
-        <button class="secondary" type="button" id="dialogCancel">Annuler</button>
+        <button class="secondary" type="button" id="dialogCancel" data-t="dialog.cancel"></button>
         <button class="primary" type="submit" id="dialogConfirm"></button>
       </div>
     </form>
@@ -199,13 +201,13 @@
       <svg class="scribble" viewBox="0 0 132 22"><path d="M3 13c14-8 22 7 36 1s20-11 34-3 22 6 30 0 16-6 26-2"/></svg>
     </div>
     <div class="island">
-      <button class="icon-button" id="backHome" aria-label="Retour à mes dessins" title="Mes dessins">
+      <button class="icon-button" id="backHome" data-t-label="editor.back" data-t-title="editor.myDrawings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <button class="name" id="drawingName"></button>
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=d0920a5c0522"></script>
+  <script type="module" src="/src/main.js?v=ef0f615fae22"></script>
 </body>
 </html>
