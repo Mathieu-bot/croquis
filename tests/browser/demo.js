@@ -24,7 +24,7 @@ import { createMembers } from "../../src/ui/members.js";
 import { createComments } from "../../src/app/comments.js";
 import { createCommentsPanel } from "../../src/ui/comments.js";
 
-const { convertToExcalidrawElements, serializeAsJSON } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.1?deps=react@19.3.1,react-dom@19.3.1");
+const { convertToExcalidrawElements, serializeAsJSON } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77?deps=react@19.3.1,react-dom@19.3.1");
 
 const BLUE = "#a5d8ff", GREEN = "#b2f2bb", YELLOW = "#ffec99", RED = "#ffc9c9", VIOLET = "#d0bfff", ORANGE = "#ffd8a8";
 const shape = (type, x, y, width, height, color, text, extra) =>

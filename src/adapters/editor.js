@@ -1,6 +1,6 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
 
-const XV = "0.18.1";
+const XV = "0.18.0-02fbf77";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
 // GitHub's mark, as in the welcome screen's sign-in button.
 const GITHUB_ICON = "M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z";
@@ -15,10 +15,10 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
-  const { Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportToSvg, languages } = await import(
+  const { Excalidraw, MainMenu, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1`
   );
-  return { React, createRoot, Excalidraw, MainMenu, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportToSvg, languages };
+  return { React, createRoot, Excalidraw, MainMenu, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -31,7 +31,7 @@ function sceneFingerprint(elements, appState, files) {
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
 function mainMenu({ React, MainMenu }, share) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
-  const { LoadScene, SaveToActiveFile, Export, SaveAsImage, SearchMenu, Help, ClearCanvas, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
+  const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
   const link = item("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, item("path", { d: SHARE_ICON }));
   const items = (...types) => types.map((type, i) => item(type, { key: i }));
@@ -40,11 +40,11 @@ function mainMenu({ React, MainMenu }, share) {
     null,
     ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage),
     share && item(MainMenu.Item, { key: "share", icon: link, onSelect: share.open }, share.label()),
-    ...items(SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
+    ...items(CommandPalette, SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
     item(MainMenu.Separator),
-    ...items(ToggleTheme, ChangeCanvasBackground),
+    ...items(Preferences, ToggleTheme, ChangeCanvasBackground).map((entry, i) => React.cloneElement(entry, { key: `end-${i}` })),
   );
 }
 
@@ -83,7 +83,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     parse,
 
     mount(path, scene, { readOnly = false } = {}) {
-      const { React, createRoot, Excalidraw } = loaded;
+      const { React, createRoot, Excalidraw, CommandPalette } = loaded;
       root ??= createRoot(container);
       // Changes count only once the stored library has arrived: an empty one reported before would erase it.
       let libraryArrived = false;
@@ -99,9 +99,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           UIOptions: { canvasActions: { toggleTheme: true } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
-          excalidrawAPI: (editorApi) => (api = editorApi),
+          onExcalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
-        }, mainMenu(loaded, share)),
+        }, mainMenu(loaded, share), React.createElement(CommandPalette)),
       );
     },
 
@@ -148,12 +148,10 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const scene = await parse(json);
       const elements = scene.elements.filter((el) => !el.isDeleted);
       if (!elements.length) return null;
-      return loaded.exportToSvg({
-        elements,
-        appState: { ...scene.appState, exportBackground: false },
-        files: scene.files,
-        exportPadding: 8,
-        skipInliningFonts: true, // the page already loads the editor's fonts
+      return loaded.exportScene({
+        type: "svg",
+        data: { elements, appState: scene.appState, files: scene.files },
+        config: { canvasBackgroundColor: false, padding: 8, skipInliningFonts: true }, // the page already loads the editor's fonts
       });
     },
   };

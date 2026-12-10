@@ -17,7 +17,7 @@ function esmUrls() {
   return urls;
 }
 
-// "@excalidraw/excalidraw@0.18.1/dist" and "deps=react@18.3.1,react-dom@18.3.1" -> [name, version] pairs
+// "@excalidraw/excalidraw@0.18.0-02fbf77/dist" and "deps=react@18.3.1,react-dom@18.3.1" -> [name, version] pairs
 const packagesIn = (url) => [...url.matchAll(/(@?[a-z][\w.-]*(?:\/[a-z][\w.-]*)?)@([^/?,&]+)/g)].map((m) => [m[1].replace(/^\/|^=/, ""), m[2]]);
 
 test("every esm.sh URL names exact versions", () => {
@@ -26,7 +26,7 @@ test("every esm.sh URL names exact versions", () => {
   for (const { file, url } of urls) {
     const packages = packagesIn(url.replace(/^https:\/\/esm\.sh\//, ""));
     assert.ok(packages.length, `${file}: ${url} names no version`);
-    for (const [name, version] of packages) assert.match(version, /^\d+\.\d+\.\d+$/, `${file}: ${name}@${version} is not an exact version`);
+    for (const [name, version] of packages) assert.match(version, /^\d+\.\d+\.\d+(-[0-9a-z]+)?$/, `${file}: ${name}@${version} is not an exact version`);
   }
 });
 

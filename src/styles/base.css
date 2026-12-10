@@ -1,10 +1,10 @@
 /* Shared by every screen: fonts, colors, buttons, fields, the logo, the dotted paper, the loading screen
    and the save state. */
 /* Excalidraw's own fonts, from the same pinned package as the editor. */
-@font-face { font-family: Excalifont; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2) format("woff2"); }
-@font-face { font-family: Assistant; font-weight: 400; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-Regular.woff2) format("woff2"); }
-@font-face { font-family: Assistant; font-weight: 600; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-SemiBold.woff2) format("woff2"); }
-@font-face { font-family: Assistant; font-weight: 700; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/fonts/Assistant/Assistant-Bold.woff2) format("woff2"); }
+@font-face { font-family: Excalifont; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77/dist/prod/fonts/Excalifont/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9.woff2) format("woff2"); }
+@font-face { font-family: Assistant; font-weight: 400; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77/dist/prod/fonts/Assistant/Assistant-Regular.woff2) format("woff2"); }
+@font-face { font-family: Assistant; font-weight: 600; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77/dist/prod/fonts/Assistant/Assistant-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: Assistant; font-weight: 700; font-display: swap; src: url(https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77/dist/prod/fonts/Assistant/Assistant-Bold.woff2) format("woff2"); }
 
 :root {
   --ground: #f6f6f9; --island: #ffffff; --ink: #1b1b1f; --muted: #62626e; --hover: #ebebf2;

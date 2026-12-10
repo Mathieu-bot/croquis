@@ -53,6 +53,6 @@ Each review answers six questions, for our code and for generated code alike:
 
 Other rules:
 - No build step. At run time, only the editor component and Google's sign-in library are loaded, at pinned versions.
-- Pinned versions are the **latest stable releases**, checked at the start of each milestone. On 2026-12-10 the editor is at 0.18.1, its latest stable release. Daily `next` builds are not releases. React is at 19.3.1, its latest stable release (the editor supports React 17 to 19). Development tools (property-testing library, model checker) never ship.
+- Pinned versions are exact and are the **latest stable releases**, checked at the start of each milestone, with one exception: the editor is pinned to a `next` build (0.18.0-02fbf77), because its stable release 0.18.1 lacks sticky notes, the minimap, the lasso and the command palette. It moves by hand, after the demo page has been checked. Drawings saved by a newer build may not open as before in an older one. React is at 19.3.1, its latest stable release (the editor supports React 17 to 19). Development tools (property-testing library, model checker) never ship.
 - User text goes through `textContent` and `t()` (R13). Never `innerHTML` with data. An error the user reads is a `UserError` carrying a dictionary key, translated when shown.
 - A shortcut with a known limit says so in a comment: `shortcut: <limit>, <when to upgrade>`.

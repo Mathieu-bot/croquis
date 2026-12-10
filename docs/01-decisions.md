@@ -149,7 +149,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
     - **Anthropic:** accepts browser calls with the `anthropic-dangerous-direct-browser-access` header.
     - **Google Gemini** and **OpenRouter:** reported to accept them. OpenRouter has free models (about 20 requests a minute and a small daily cap).
     - **OpenAI** and **Groq:** do not send CORS headers, so they are not offered. A proxy would see the key.
-  - The editor component exports its text-to-diagram dialog (`TTDDialog`, verified in 0.18.1). It calls our function with the prompt and expects Mermaid text back, so the user's provider plugs in there.
+  - The editor component exports its text-to-diagram dialog (`TTDDialog`, verified in the pinned build). It calls our function with the prompt and expects Mermaid text back, so the user's provider plugs in there.
 
 ## D15 — Offline
 - **Choice** (revised 2026-12-10):
@@ -161,7 +161,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Before:** drafts were the only drawing data ever kept on the device. Changed because offline work is worth a copy that lives only as long as the session.
 
 ## D16 — Interface languages
-- **The editor** is offered in every language the editor component itself offers (27 at 0.18.1). It loads only the chosen one.
+- **The editor** is offered in every language the editor component itself offers (30 in the pinned build). It loads only the chosen one.
 - **Skizz's own screens** are in French and English, in one dictionary per language. Any other language shows them in English. Dates and times use the browser's own formats.
 - **The choice:** the browser's language, French if the browser names none. The account menu changes it at once, without a reload, and the device remembers it.
 - **Rejected:** translating Skizz's screens into every language of the editor: nobody could check them, and each new sentence would need all of them.
