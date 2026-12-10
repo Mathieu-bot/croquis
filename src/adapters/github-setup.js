@@ -27,7 +27,9 @@ export async function findDrawingsRepo(request, remembered) {
   // Installed on all repositories (new ones included), or on none: create the drawings repository,
   // then check the installation reaches it.
   const created = await createRepo(request);
-  const reached = created && (onAll || (await reposOf(request, installations)).some((r) => r.owner === created.owner && r.name === created.name));
+  // An installation on all of an organization's repositories does not cover the user's own account.
+  const coversAll = installations.some((i) => i.repository_selection === "all" && i.account?.login === created?.owner);
+  const reached = created && (coversAll || (await reposOf(request, installations)).some((r) => r.owner === created.owner && r.name === created.name));
   return reached ? { repo: created } : { needsInstall: true };
 }
 

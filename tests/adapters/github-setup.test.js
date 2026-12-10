@@ -6,11 +6,11 @@ import { findDrawingsRepo } from "../../src/adapters/github-setup.js";
 // whether this user may create one.
 function github({ installations = [], owned = [], canCreate = true, createdIsReached = true }) {
   const calls = [];
-  const reach = (i) => (i.all ? owned : i.repos);
+  const reach = (i) => (i.all ? (i.org ? [] : owned) : i.repos); // an organization sees none of the user's own repositories
   const request = async (url, { method = "GET", body } = {}) => {
     calls.push(`${method} ${url.replace("https://api.github.com", "")}`);
     if (url.endsWith("/user/installations?per_page=100")) {
-      return { installations: installations.map((i, id) => ({ id, repository_selection: i.all ? "all" : "selected" })) };
+      return { installations: installations.map((i, id) => ({ id, account: { login: i.org ?? "me" }, repository_selection: i.all ? "all" : "selected" })) };
     }
     const m = url.match(/installations\/(\d+)\/repositories/);
     if (m) return { repositories: reach(installations[m[1]]).map((name) => ({ name, owner: { login: "me" } })) };
@@ -54,4 +54,9 @@ test("installed on no repository: the new one is used only if the installation r
   assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }] }).request, null), repo("skizz-drawings"));
   assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }], createdIsReached: false }).request, null), { needsInstall: true });
   assert.deepEqual(await findDrawingsRepo(github({ installations: [{ all: true }], canCreate: false }).request, null), { needsInstall: true });
+});
+
+test("an installation on all of an organization's repositories does not count for the user's new repository", async () => {
+  const { request } = github({ installations: [{ all: true, org: "school" }], owned: [], createdIsReached: false });
+  assert.deepEqual(await findDrawingsRepo(request, null), { needsInstall: true });
 });

@@ -3,14 +3,16 @@
 // Pages Function (functions/api/github/token.js). The tokens stay in this browser only (F8).
 import { AuthError } from "../ports/storage.js";
 
-export const CLIENT_ID = "Iv23liOY7XXrUC9H2OIf";
-export const APP_SLUG = "skizz-app";
+const CLIENT_ID = "Iv23liOY7XXrUC9H2OIf";
+const APP_SLUG = "skizz-app";
 const SESSION_STORE = "skizz-github-session";
 const STATE_STORE = "skizz-signin-state";
 const CHANNEL = "skizz-signin";
 const RENEW_BEFORE = 5 * 60 * 1000; // renew a token that expires within 5 minutes
-const HANDOFF_WAIT = 1500;
-const SIGN_IN_LIFETIME = 10 * 60 * 1000; // GitHub's codes expire after 10 minutes too // how long a callback page waits for the page that asked for the sign-in
+// How long the GitHub window waits for the page that opened it to take the code. Generous: that page
+// may be busy loading the editor, and a code exchanged by both would fail for one of them.
+const HANDOFF_WAIT = 10_000;
+const SIGN_IN_LIFETIME = 10 * 60 * 1000; // GitHub's codes expire after 10 minutes too
 
 /**
  * @param {object} [env]   browser services, replaced in tests
@@ -25,6 +27,8 @@ export function createGitHubSession({
   channel = () => new BroadcastChannel(CHANNEL),
   random = () => crypto.getRandomValues(new Uint8Array(16)),
   closeWindow = () => window.close(),
+  // One renewal at a time across this browser's tabs: they share the session.
+  withLock = (fn) => (globalThis.navigator?.locks ? navigator.locks.request("skizz-renew", fn) : fn()),
 } = {}) {
   let renewing = null;
 
@@ -64,11 +68,17 @@ export function createGitHubSession({
   // Remembers the sign-in this browser is starting, so only its own return from GitHub is accepted.
   function newState({ install }) {
     const state = [...random()].map((b) => b.toString(16).padStart(2, "0")).join("");
-    store.setItem(STATE_STORE, JSON.stringify({ state, install, at: now() }));
+    store.setItem(STATE_STORE, JSON.stringify({ state, install, popup: false, at: now() }));
     return state;
   }
 
-  // The state of the sign-in a return from GitHub belongs to, or null if it cannot be trusted.
+  // Notes that GitHub opened in a popup: its return then belongs to the page that opened it.
+  function markPopup() {
+    const pending = JSON.parse(store.getItem(STATE_STORE));
+    store.setItem(STATE_STORE, JSON.stringify({ ...pending, popup: true }));
+  }
+
+  // The sign-in a return from GitHub belongs to, or null if it cannot be trusted.
   // After "Install & Authorize", GitHub sends the user through its own authorization redirect, which
   // drops our state (GitHub docs, "Generating a user access token when a user installs your app"):
   // a return without state is accepted only while an installation started here is under way.
@@ -76,28 +86,30 @@ export function createGitHubSession({
     const pending = JSON.parse(store.getItem(STATE_STORE) || "null");
     if (!pending || now() - pending.at > SIGN_IN_LIFETIME) return null;
     if (returned ? returned !== pending.state : !pending.install) return null;
-    return pending.state;
+    return pending;
   }
 
   const authorizeUrl = (state) =>
     `https://github.com/login/oauth/authorize?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(callbackUrl())}&state=${state}`;
   const installUrl = (state) => `https://github.com/apps/${APP_SLUG}/installations/new?state=${state}`;
 
-  // Resolves with the code GitHub sends back for `state`, from whichever window receives it.
+  // Resolves with the code GitHub sends back for `state` to the window it opened in, or rejects
+  // if the user cancelled there.
   function codeFor(state) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const listener = channel();
       listener.onmessage = ({ data }) => {
-        if (data?.state !== state || !data.code) return;
-        listener.postMessage({ received: state });
+        if (data?.state !== state) return;
         listener.close();
+        if (data.cancelled) return reject(new Error("Connexion annulée sur GitHub."));
+        listener.postMessage({ received: state });
         resolve(data.code);
       };
     });
   }
 
-  // Asks every open sign-in window to say whether it is still there; true if one answers in time.
-  function askWindows(message, answer) {
+  // Gives the code to the page that opened this window; true once that page has taken it.
+  function handOff(code, state) {
     return new Promise((resolve) => {
       const link = channel();
       const timer = setTimeout(() => {
@@ -105,12 +117,12 @@ export function createGitHubSession({
         resolve(false);
       }, HANDOFF_WAIT);
       link.onmessage = ({ data }) => {
-        if (data?.[answer] !== message.state) return;
+        if (data?.received !== state) return;
         clearTimeout(timer);
         link.close();
         resolve(true);
       };
-      link.postMessage(message);
+      link.postMessage({ code, state });
     });
   }
 
@@ -121,54 +133,38 @@ export function createGitHubSession({
     const state = newState({ install });
     const code = codeFor(state);
     const url = install ? installUrl(state) : authorizeUrl(state);
-    if (!openPopup(url)) goTo(url);
+    if (!openPopup(url)) {
+      goTo(url);
+      return new Promise(() => {}); // this page is leaving for GitHub: nothing more to do here
+    }
+    markPopup();
     await exchange({ code: await code });
   }
 
-  // Sends the sign-in window that is still open, just after authorizing, on to the installation
-  // screen, so the user goes through GitHub's screens in one window. Without one, the whole page goes.
-  async function continueWithInstall() {
-    const state = newState({ install: true });
-    const code = codeFor(state);
-    const url = installUrl(state);
-    if (!(await askWindows({ next: url, state }, "following"))) goTo(url);
-    await exchange({ code: await code });
-  }
-
-  /** Closes the sign-in window, if one is still open. */
-  const closeSignInWindow = () => channel().postMessage({ close: true });
-
-  // In the sign-in window, once its code is handed off: follows what the page that asked says next.
-  function followAskingPage() {
-    const link = channel();
-    link.onmessage = ({ data }) => {
-      if (data?.next) {
-        link.postMessage({ following: data.state });
-        link.close();
-        goTo(data.next);
-      } else if (data?.close) {
-        link.close();
-        closeWindow();
-      }
-    };
-  }
-
-  // Called once at start-up. When this page is GitHub's redirect back (it carries ?code=&state=), hands
-  // the code to the page that asked for it, or exchanges it here if no page answers (popup blocked,
-  // or the user started from this tab). Returns "none", "handed-off" or "signed-in".
+  // Called once at start-up. When this page is GitHub's return (?code= or ?error=): in the window
+  // opened for GitHub, hands the code (or the cancellation) to the page that opened it and closes;
+  // in a tab that went to GitHub itself (popup blocked), exchanges the code here.
+  // Returns "none", "handed-off" or "signed-in".
   async function receiveCallback() {
     const url = pageUrl();
     const code = url.searchParams.get("code");
-    if (!code) return "none";
+    const cancelled = url.searchParams.has("error"); // e.g. error=access_denied when the user cancels
+    if (!code && !cancelled) return "none";
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
-    const state = trustedState(url.searchParams.get("state"));
-    if (!state) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
+    const pending = trustedState(url.searchParams.get("state"));
+    if (!pending) throw new Error("Connexion refusée : ce retour de GitHub ne vient pas de cette page. Réessaie.");
     store.removeItem(STATE_STORE);
-    if (await askWindows({ code, state }, "received")) {
-      followAskingPage();
+    if (cancelled) {
+      if (!pending.popup) throw new Error("Connexion annulée sur GitHub.");
+      channel().postMessage({ cancelled: true, state: pending.state });
+      closeWindow();
       return "handed-off";
     }
-    await exchange({ code });
+    if (pending.popup && (await handOff(code, pending.state))) {
+      closeWindow();
+      return "handed-off";
+    }
+    await exchange({ code }); // no popup, or the page that opened it is gone
     return "signed-in";
   }
 
@@ -182,11 +178,14 @@ export function createGitHubSession({
     return load().accessToken;
   }
 
-  // One renewal at a time: GitHub replaces the renewal token at each use, so a second parallel
-  // renewal would send a token that is already spent.
+  // One renewal at a time, in this tab and across tabs: GitHub replaces the renewal token at each
+  // use, so a second renewal would send a token that is already spent, and its refusal must not
+  // erase the session another tab just renewed.
   function renew() {
-    renewing ??= (async () => {
+    const seen = load()?.refreshToken;
+    renewing ??= withLock(async () => {
       const session = load();
+      if (session && session.refreshToken !== seen) return; // another tab renewed it meanwhile
       if (!session || session.refreshExpiresAt <= now()) {
         store.removeItem(SESSION_STORE);
         throw new AuthError("The session has ended.");
@@ -194,10 +193,10 @@ export function createGitHubSession({
       try {
         await exchange({ refresh_token: session.refreshToken });
       } catch (err) {
-        if (err instanceof AuthError) store.removeItem(SESSION_STORE);
+        if (err instanceof AuthError && load()?.refreshToken === session.refreshToken) store.removeItem(SESSION_STORE);
         throw err;
       }
-    })().finally(() => (renewing = null));
+    }).finally(() => (renewing = null));
     return renewing;
   }
 
@@ -206,8 +205,6 @@ export function createGitHubSession({
       return load() !== null;
     },
     signIn,
-    continueWithInstall,
-    closeSignInWindow,
     receiveCallback,
     accessToken,
     renew,

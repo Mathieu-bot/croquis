@@ -1,5 +1,6 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $ } from "./ui/dom.js";
+import { AuthError } from "./ports/storage.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
@@ -11,25 +12,95 @@ import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
 import {
   currentTheme, showView, showLoading, saveAndApplyTheme, showSync, showErrorOrLogin, showLogin, showAccount,
-  showSignInStep, showRepoChoices, setupShell, SIGN_IN_FAILED,
+  showSignInStep, showRepoChoices, setupSignIn, setupShell, SIGN_IN_FAILED,
 } from "./ui/shell.js";
 import { setupDialog } from "./ui/dialog.js";
 import { setupHome, renderHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress } from "./ui/address.js";
 
-let libraries;
-try {
-  libraries = await loadEditorLibraries();
-} catch (err) {
-  showLoading("Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.");
-  throw err;
-}
-showLoading("Connexion à GitHub…");
-
+saveAndApplyTheme(currentTheme());
 const session = createGitHubSession();
 const request = createGitHubApi(() => session.accessToken());
 const REPO_STORE = "skizz-drawings-repo";
+const EDITOR_UNAVAILABLE = new Error("Impossible de charger l'éditeur : esm.sh ne répond pas. Vérifie ta connexion, puis recharge la page.");
+
+// Everything the sign-in button needs is declared here, before the page starts: it can be clicked
+// while the editor is still loading.
+function failSignIn(err) {
+  console.error(err);
+  if (err === EDITOR_UNAVAILABLE) showLoading(err.message);
+  else showLogin(SIGN_IN_FAILED(err));
+}
+const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
+const INSTALL_HINT = "Dans la fenêtre GitHub, choisis « All repositories » pour que Skizz crée lui-même ton dépôt de dessins, ou seulement ton dépôt de dessins s'il existe déjà, puis valide.";
+
+// The whole sign-in, from the click. A browser that never opened drawings starts with GitHub's
+// "Install & Authorize" screen, which does both in one; a returning one only authorizes, which
+// GitHub usually passes through without a screen.
+async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
+  showSignInStep("github", install ? INSTALL_HINT : "Continue dans la fenêtre GitHub qui vient de s'ouvrir.", [
+    restart("Rouvrir la fenêtre GitHub", { install }),
+    ...(install ? [restart("Skizz est déjà installé ?", { install: false })] : []),
+  ]);
+  await session.signIn({ install });
+  await openDrawingsRepo();
+}
+
+// Once signed in: finds the drawings repository (Skizz creates it if needed) and opens it. `quiet`
+// is for a returning user at start-up: one loading screen, no sign-in steps.
+async function openDrawingsRepo({ quiet = false } = {}) {
+  if (quiet) showLoading("Ouverture de tes dessins…");
+  else showSignInStep("repo");
+  const found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
+  if (found.needsInstall) {
+    localStorage.removeItem(REPO_STORE); // the next click goes to GitHub's install screen
+    return showLogin(quiet ? "" : "Skizz n'est installé sur aucun dépôt où ranger tes dessins : continue avec GitHub pour l'installer.");
+  }
+  await appReady;
+  if (found.choices) return showRepoChoices(found.choices, (repo) => connect(repo).catch(failSignIn));
+  if (!quiet) showSignInStep("open");
+  await connect(found.repo);
+}
+
+
+// 1. A return from GitHub comes first. In the GitHub window, the code goes back to the page that
+//    asked for it and the window closes, without ever loading the editor.
+let back = "none";
+try {
+  back = await session.receiveCallback();
+} catch (err) {
+  back = "refused";
+  failSignIn(err);
+}
+if (back === "handed-off") {
+  showLoading("Connecté : tu peux fermer cette fenêtre."); // only seen if the browser keeps it open
+  await new Promise(() => {}); // start nothing else in this window
+}
+
+// 2. The right screen at once. The editor loads in the background meanwhile: the welcome screen
+//    does not wait for it, and the drawings open as soon as both are there.
+const editorLibraries = loadEditorLibraries();
+let markAppReady, markAppUnavailable;
+const appReady = new Promise((resolve, reject) => {
+  markAppReady = resolve;
+  markAppUnavailable = reject;
+});
+appReady.catch(() => {}); // reported by whoever awaits it, or on the loading screen below
+setupSignIn(signIn);
+if (back === "signed-in") openDrawingsRepo().catch(failSignIn); // came back from GitHub in this tab
+else if (session.signedIn) openDrawingsRepo({ quiet: true }).catch((err) => (err instanceof AuthError ? showLogin() : failSignIn(err))); // an ended session: just sign in again
+else if (back === "none") showLogin();
+
+// 3. The app itself, once the editor is loaded.
+let libraries;
+try {
+  libraries = await editorLibraries;
+} catch (err) {
+  showLoading(EDITOR_UNAVAILABLE.message);
+  markAppUnavailable(EDITOR_UNAVAILABLE);
+  throw err;
+}
 
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
@@ -107,48 +178,7 @@ async function connect(repo) {
   if (engine.current?.dirty) engine.flush(); // edits left unsaved by an expired token go out with the new one
 }
 
-const failSignIn = (err) => {
-  console.error(err);
-  showLogin(SIGN_IN_FAILED(err));
-};
-const restart = (label, options) => ({ label, run: () => signIn(options).catch(failSignIn) });
-const INSTALL_HINT = "Dans la fenêtre GitHub, choisis « All repositories » pour que Skizz crée lui-même ton dépôt de dessins, ou seulement ton dépôt de dessins s'il existe déjà, puis valide.";
-
-// The whole sign-in, from the click. A browser that never opened drawings starts with GitHub's
-// "Install & Authorize" screen, which does both in one; a returning one only authorizes, which
-// GitHub usually passes through without a screen.
-async function signIn({ install = !localStorage.getItem(REPO_STORE) } = {}) {
-  showSignInStep("github", install ? INSTALL_HINT : "Continue dans la fenêtre GitHub qui vient de s'ouvrir.", [
-    restart("Rouvrir la fenêtre GitHub", { install }),
-    ...(install ? [restart("Skizz est déjà installé ?", { install: false })] : []),
-  ]);
-  await session.signIn({ install });
-  await openDrawingsRepo();
-}
-
-// Once signed in: finds the drawings repository and opens it. The first time, the same GitHub window
-// goes on to install Skizz, which then creates the repository by itself. `quiet` is for a returning
-// user at start-up: the loading screen stays, and the welcome screen comes back only if Skizz must
-// still be installed.
-async function openDrawingsRepo({ quiet = false } = {}) {
-  if (!quiet) showSignInStep("repo");
-  let found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
-  if (found.needsInstall) {
-    if (quiet) return showLogin();
-    showSignInStep("github", INSTALL_HINT, [restart("Rouvrir la fenêtre GitHub", { install: true })]);
-    await session.continueWithInstall();
-    showSignInStep("repo");
-    found = await findDrawingsRepo(request, localStorage.getItem(REPO_STORE));
-  }
-  session.closeSignInWindow();
-  if (found.choices) return showRepoChoices(found.choices, (repo) => connect(repo).catch(failSignIn));
-  if (!found.repo) return showLogin("Skizz n'a accès à aucun dépôt où ranger tes dessins. Reconnecte-toi et installe-le sur « All repositories » ou sur ton dépôt de dessins.");
-  if (quiet) showLoading("Ouverture de tes dessins…");
-  else showSignInStep("open");
-  await connect(found.repo);
-}
-
-setupShell({ signIn, signOut: () => session.signOut(), engine });
+setupShell({ signOut: () => session.signOut(), engine });
 setupDialog({ workspace, engine, onChanged: renderHome });
 setupHome({ workspace, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 setupEditorChrome({ engine });
@@ -165,13 +195,4 @@ window.addEventListener("beforeunload", (e) => {
 // Mobile browsers often skip beforeunload: save as soon as the tab is hidden.
 document.addEventListener("visibilitychange", () => document.hidden && engine.hasUnsavedEdit && engine.flush());
 
-saveAndApplyTheme(currentTheme());
-try {
-  const back = await session.receiveCallback();
-  if (back === "handed-off") showLoading("C'est bon : Skizz continue dans l'autre fenêtre.");
-  else if (back === "signed-in") await openDrawingsRepo(); // came back from GitHub in this tab
-  else if (session.signedIn) await openDrawingsRepo({ quiet: true });
-  else showLogin();
-} catch (err) {
-  failSignIn(err);
-}
+markAppReady();
