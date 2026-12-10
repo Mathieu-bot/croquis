@@ -29,6 +29,13 @@ import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
 import { hashPath, replaceAddress, restoreAddress, clearAddress, takeLibraryLink } from "./ui/address.js";
 import { downloadLibrary } from "./adapters/library-catalog.js";
+import { createCipher } from "./adapters/crypto.js";
+import { createServerClient } from "./adapters/server-client.js";
+import { createSpaceRecords } from "./app/space-records.js";
+import { createSharing } from "./app/sharing.js";
+import { createShare } from "./ui/share.js";
+import { openVisit } from "./ui/visitor.js";
+import { viewLink } from "./ui/address.js";
 
 initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
@@ -37,6 +44,8 @@ setupDialogs();
 const session = createGitHubSession();
 const request = createGitHubApi(() => session.accessToken());
 const DATES_STORE = "skizz-commit-dates";
+const BASE_STORE = "skizz-sync:"; // the last common state of each shared space
+const REFRESH_EVERY = 30_000;
 const EDITOR_UNAVAILABLE = new UserError("error.editorUnavailable");
 
 // A failed sign-in, from the return from GitHub on: back to the welcome screen with the reason.
@@ -101,6 +110,7 @@ const engine = createSyncEngine({
   onSaved: (path, sha, date) => {
     workspace.recordModified(path, sha, date);
     showSaveTime(date);
+    sharing.saved(path);
   },
   onRetarget: (path) => {
     showDrawingTitle(path);
@@ -110,6 +120,42 @@ const engine = createSyncEngine({
 });
 
 const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
+
+const cipher = createCipher();
+const spaces = createServerClient({ getTicket: () => session.ticket() });
+const sharing = createSharing({
+  storage,
+  engine,
+  spaces,
+  cipher,
+  records: createSpaceRecords({ storage }),
+  bases: {
+    load: (id) => JSON.parse(localStorage.getItem(BASE_STORE + id) || "{}"),
+    save: (id, base) => localStorage.setItem(BASE_STORE + id, JSON.stringify(base)),
+    drop: (id) => localStorage.removeItem(BASE_STORE + id),
+  },
+  onPulled: showPulled,
+  onError: showShareError,
+});
+
+// A guest changed a shared drawing: the home screen shows it, and the open drawing reloads unless edited.
+async function showPulled(paths) {
+  const open = engine.current;
+  if (open && paths.includes(open.path) && !engine.hasUnsavedEdit) {
+    engine.close();
+    editor.unmount();
+    followHash();
+  } else if (!open) {
+    await engine.exclusive(() => workspace.fetchListing()).catch(showShareError);
+    home.render();
+  }
+}
+
+// Sharing never gets in the way of saving: offline it waits, and anything else is only said.
+function showShareError(err) {
+  if (err.key === "error.offline" || err.key === "error.serverOffline") return console.error(err);
+  showErrorOrLogin(err);
+}
 
 let openRepo = null; // "owner/name" of the repository in use
 let libraryLink = takeLibraryLink(); // a library picked in the catalog, added once the repository is known
@@ -130,6 +176,8 @@ const workspace = createWorkspace({
   engine,
   editor,
   savedDates: JSON.parse(localStorage.getItem(DATES_STORE) || "[]"),
+  onMoved: (from, to) => sharing.moved(from, to).catch(showShareError),
+  onDeleted: (path) => sharing.deleted(path).catch(showShareError),
   saveDates: (dates) => localStorage.setItem(DATES_STORE, JSON.stringify(dates)),
   saveListing(listing) {
     github.keepAll(listing.entries); // in the background, for offline
@@ -200,10 +248,12 @@ function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
   github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store: createCacheStore(openRepo) });
   library.forget();
+  sharing.forget();
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
   addLinkedLibrary();
+  sharing.refresh({ all: true }).catch(showShareError);
 }
 
 // Saves what closed tabs left behind and sends what was written offline, then shows it.
@@ -246,6 +296,7 @@ setupShell({
     // Drawing names and previews stay on this computer only while signed in.
     localStorage.removeItem(LISTING_STORE);
     localStorage.removeItem(DATES_STORE);
+    for (const key of Object.keys(localStorage)) if (key.startsWith(BASE_STORE)) localStorage.removeItem(key);
     await Promise.all([previews.clear(), clearCacheStores()]).catch((err) => console.error(err)); // before the reload
   },
   engine,
@@ -256,7 +307,8 @@ setupShell({
   },
   onLanguageChange: () => home.render(),
 });
-const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
+const dialog = createDialog({ workspace, engine, onChanged: () => home.render(), isShared: sharing.isShared });
+const share = createShare({ sharing });
 const history = createHistory({
   workspace,
   engine,
@@ -268,6 +320,7 @@ const home = createHome({
   workspace,
   dialog,
   showHistory: history.open,
+  showShare: share.open,
   async renderPreview(sha) {
     const kept = await previews.get(sha).catch(() => undefined);
     if (kept !== undefined) return kept;
@@ -276,16 +329,24 @@ const home = createHome({
     return svg;
   },
 });
-setupEditorChrome({ engine, askRename: dialog.askRename });
+setupEditorChrome({ engine, askRename: dialog.askRename, showShare: share.open });
+
+const visit = viewLink(); // opened through a share link: only that drawing, with no account
 
 window.addEventListener("hashchange", () => {
+  if (visit || viewLink()) return location.reload();
   const url = takeLibraryLink(engine.current?.path);
   if (url) {
     libraryLink = url;
     addLinkedLibrary();
   } else if (github) followHash();
 });
-window.addEventListener("online", () => github && recover());
+window.addEventListener("online", () => {
+  if (!github) return;
+  recover();
+  sharing.refresh({ all: true }).catch(showShareError);
+});
+setInterval(() => github && !document.hidden && sharing.refresh().catch(showShareError), REFRESH_EVERY);
 window.addEventListener("pagehide", () => engine.writeDraft());
 
 window.addEventListener("beforeunload", (e) => {
@@ -303,5 +364,15 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
-setupSignIn(() => signIn.signIn());
-signIn.start(back);
+if (visit) {
+  openVisit({
+    link: visit,
+    spaces: createServerClient(),
+    cipher,
+    clock: systemClock,
+    makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+  });
+} else {
+  setupSignIn(() => signIn.signIn());
+  signIn.start(back);
+}

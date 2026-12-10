@@ -1,0 +1,90 @@
+// The owner's side of share links: what a guest does reaches the drawing, and only where it should.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createSharing } from "../../src/app/sharing.js";
+import { createSpaceRecords } from "../../src/app/space-records.js";
+import { createSpaceStorage } from "../../src/app/space-storage.js";
+import { createCipher } from "../../src/adapters/crypto.js";
+import { createFakeStorage } from "../fakes/fake-storage.js";
+import { createManualClock, createTextEditor, createTestEngine } from "./helpers.js";
+import { createSpaceServer } from "./space-server.js";
+
+const cipher = createCipher();
+const PLAN = "work/plan.excalidraw";
+
+function setup() {
+  const server = createSpaceServer();
+  const fake = createFakeStorage({ [PLAN]: "v1" });
+  const { engine, settle } = createTestEngine({ storage: fake.storage, clock: createManualClock(), editor: createTextEditor("") });
+  const bases = new Map();
+  const errors = [];
+  const sharing = createSharing({
+    storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
+    bases: { load: (id) => structuredClone(bases.get(id) ?? {}), save: (id, base) => bases.set(id, base), drop: (id) => bases.delete(id) },
+    onPulled: () => {}, onError: (err) => errors.push(err),
+  });
+  const guest = (record) => createSpaceStorage({ spaces: server.client(), cipher, space: record });
+  const read = async (record) => {
+    const storage = guest(record);
+    const { entries } = await storage.list();
+    return Object.fromEntries(await Promise.all(entries.map(async (e) => [e.path, await storage.read(e.sha)])));
+  };
+  const sync = async () => {
+    await sharing.refresh({ all: true });
+    await settle();
+  };
+  return { server, fake, sharing, guest, read, sync, settle, errors };
+}
+
+test("a link shows the drawing, then each save of it", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v1" });
+  s.fake.externalWrite(PLAN, "v2");
+  s.sharing.saved(PLAN);
+  await s.settle();
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
+  assert.deepEqual(s.errors, []);
+});
+
+test("a guest's change reaches the drawing; their conflict copy lands beside it; their file names are not followed", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "edit" });
+  const theirs = s.guest(record);
+  const [entry] = (await theirs.list()).entries;
+  await theirs.write(entry.path, "by guest", entry.sha);
+  await theirs.write("plan (conflit 2026-01-01 10h00m00s).excalidraw", "late edit", undefined);
+  await theirs.write("anything.excalidraw", "chosen by the guest", undefined);
+  await s.sync();
+  assert.equal(s.fake.textAt(PLAN), "by guest");
+  const files = s.fake.paths().filter((p) => p.endsWith(".excalidraw"));
+  assert.ok(files.every((p) => p === PLAN || p.startsWith("work/plan (conflit")), files.join());
+  assert.deepEqual(files.map((p) => s.fake.textAt(p)).sort(), ["by guest", "chosen by the guest", "late edit"]);
+  assert.deepEqual(s.errors, []);
+});
+
+test("a move keeps the link; a deletion ends it and the drawing does not come back", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  const { entries, base } = await s.fake.storage.list();
+  const sha = entries.find((e) => e.path === PLAN).sha;
+  await s.fake.storage.apply([{ path: "work/new.excalidraw", sha }, { path: PLAN, sha: null }], base, "move");
+  await s.sharing.moved(PLAN, "work/new.excalidraw");
+  assert.equal(s.sharing.links("work/new.excalidraw").length, 1);
+
+  s.server.setDown(true); // revoked later, and never published meanwhile
+  const listing = await s.fake.storage.list();
+  await s.fake.storage.apply([{ path: "work/new.excalidraw", sha: null }], listing.base, "delete work/new.excalidraw");
+  await s.sharing.deleted("work/new.excalidraw");
+  s.server.setDown(false);
+  await s.sync();
+  assert.ok(!s.fake.paths().includes("work/new.excalidraw"));
+  await assert.rejects(s.read(record), /error\.shareGone/);
+});
+
+test("when publishing fails, no space is left behind", async () => {
+  const s = setup();
+  s.server.failAfter(1); // the space is created, its content never arrives
+  await assert.rejects(s.sharing.create(PLAN, { mode: "read" }), /error\.serverOffline/);
+  assert.equal(s.sharing.links(PLAN).length, 0);
+});

@@ -38,3 +38,15 @@ dialog[open] { animation: pop .14s ease-out; }
 .restore[aria-busy="true"]::before { margin-right: 2px; }
 .all-clear { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; color: var(--muted); text-align: center; }
 .all-clear .dialog-icon { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--ok) 15%, var(--island)); color: var(--ok); }
+
+/* Share: pick what the link allows, then the links that exist. */
+.share-new { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.share-new .field { flex: 1; min-width: 160px; }
+.rows .row-text input { min-width: 0; padding: 0; border: 0; background: none; font-size: 12.5px; color: var(--muted); text-overflow: ellipsis; }
+#shareLinks li { padding: 8px 10px; border-radius: 12px; border: 1px solid var(--hover); }
+.revoke:hover { color: var(--danger); }
+.restore.copy { justify-content: center; min-width: 104px; flex: none; }
+.restore.copied, .restore.copied:hover { background: var(--ok); color: var(--island); animation: copied .3s ease-out; }
+.restore.copied .glyph { width: 15px; height: 15px; }
+@keyframes copied { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .restore.copied { animation: none; } }

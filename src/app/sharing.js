@@ -1,0 +1,175 @@
+// The owner's side of share links (R7): creating and revoking them, and keeping the shared copy and the
+// drawing alike. A publication runs in the sync engine's queue and never makes a save fail.
+import { createSpaceStorage } from "./space-storage.js";
+import { mirror } from "./mirror.js";
+import { EXT, baseName, drawingName, folderOf, joinPath, isInside } from "../domain/paths.js";
+import { UserError } from "../domain/errors.js";
+
+const MAIN = "main"; // the document a link opens
+
+const isGone = (err) => err instanceof UserError && err.key === "error.shareGone";
+
+/**
+ * How one shared drawing and its documents correspond. A guest never chooses where a file goes: their
+ * conflict copies land beside the drawing, under a conflict name.
+ */
+export function shareView(path) {
+  const dir = folderOf(path);
+  const name = baseName(path);
+  const copy = `${drawingName(path)} (conflit`;
+  return {
+    toFile: (docPath) => {
+      const wanted = baseName(docPath);
+      return joinPath(dir, wanted === name || wanted.startsWith(copy) ? wanted : `${copy})${EXT}`);
+    },
+    toDoc: (file) => (file === path ? name : null),
+  };
+}
+
+/**
+ * @param {object} deps
+ * @param {import("../ports/storage.js").Storage} deps.storage
+ * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
+ * @param {import("../ports/spaces.js").Spaces} deps.spaces
+ * @param {import("../ports/cipher.js").Cipher} deps.cipher
+ * @param {ReturnType<import("./space-records.js").createSpaceRecords>} deps.records
+ * @param {{ load: (id: string) => object, save: (id: string, base: object) => void, drop: (id: string) => void }} deps.bases
+ *   the last common state of each space, on this device (losing it only costs one comparison)
+ * @param {(paths: string[]) => void} deps.onPulled   drawings that changed in storage
+ * @param {(err: Error) => void} deps.onError
+ */
+export function createSharing({ storage, engine, spaces, cipher, records, bases, onPulled, onError }) {
+  const waiting = new Set(); // ids with a publication already queued
+
+  const shares = () => records.known().filter((r) => r.kind === "share" && !r.revoked);
+  const drop = async (id) => {
+    await records.update((all) => all.filter((r) => r.id !== id));
+    bases.drop(id);
+  };
+
+  // Only call inside the queue.
+  async function publish(record) {
+    const base = bases.load(record.id);
+    // The shared document is tied to this file whatever was done to it: a mirror never deletes it, and a
+    // missing file is brought back from it.
+    const known = base[MAIN];
+    const { entries } = await storage.list();
+    const present = entries.some((e) => e.path === record.path);
+    base[MAIN] = known && present ? { ...known, path: record.path } : { path: record.path, version: 0, sha: "" };
+    try {
+      const { written } = await mirror({ space: createSpaceStorage({ spaces, cipher, space: record }), storage, view: shareView(record.path), base });
+      if (written.length) onPulled(written);
+    } finally {
+      bases.save(record.id, base);
+    }
+  }
+
+  // Only call inside the queue.
+  async function settle(record) {
+    try {
+      if (record.revoked) {
+        await spaces.destroy(record.id);
+        await drop(record.id);
+      } else await publish(record);
+    } catch (err) {
+      if (!isGone(err)) throw err;
+      await drop(record.id); // revoked from another device
+    }
+  }
+
+  function schedule(record) {
+    if (waiting.has(record.id)) return; // the queued one will carry this change too
+    waiting.add(record.id);
+    engine.exclusive(() => {
+      waiting.delete(record.id);
+      return settle(record);
+    }).catch(onError);
+  }
+
+  // Whether guests wrote to an editable space since the last common state.
+  async function changedThere(record) {
+    const base = bases.load(record.id);
+    const { docs } = await spaces.describe(record.id);
+    return docs.some((d) => !d.deleted && base[d.docId]?.version !== d.version);
+  }
+
+  return {
+    /** The live links of a drawing, from the records already read. */
+    links: (path) => shares().filter((r) => r.path === path),
+    isShared: (path) => shares().some((r) => isInside(r.path, path)),
+    load: () => records.load(),
+
+    /** Shares `path`; resolves with the new record. Nothing stays on the server if publishing fails. */
+    create(path, { mode, comments = "off" }) {
+      return engine.exclusive(async () => {
+        await engine.saveBeforeOperation();
+        const key = cipher.newKey();
+        const writeToken = mode === "edit" ? await cipher.tokenFor(key, "write") : undefined;
+        const id = await spaces.create({ kind: "share", mode, comments, writeToken });
+        const record = { id, kind: "share", key, mode, comments, path, ...(writeToken && { writeToken }) };
+        try {
+          await publish(record);
+          await records.update((all) => [...all, record]);
+        } catch (err) {
+          await spaces.destroy(id).catch(() => {});
+          bases.drop(id);
+          throw err;
+        }
+        return record;
+      });
+    },
+
+    revoke(id) {
+      return engine.exclusive(async () => {
+        try {
+          await spaces.destroy(id);
+        } catch (err) {
+          if (!isGone(err)) throw err;
+        }
+        await drop(id);
+      });
+    },
+
+    /** The drawing at `path` was stored: its shared copies follow. */
+    saved(path) {
+      for (const record of shares()) if (record.path === path) schedule(record);
+    },
+
+    // Brings in what happened elsewhere. `all`: every link (at start-up); else only those guests may write to.
+    async refresh({ all = false } = {}) {
+      await engine.exclusive(() => records.refresh());
+      for (const record of records.known()) {
+        if (record.kind !== "share") continue;
+        try {
+          if (all || record.revoked || (record.mode === "edit" && (await changedThere(record)))) schedule(record);
+        } catch (err) {
+          if (isGone(err)) schedule(record);
+          else onError(err);
+        }
+      }
+    },
+
+    // The next two run inside the queue, as part of the move or deletion itself.
+
+    async moved(from, to) {
+      if (!(await records.load()).some((r) => r.kind === "share" && isInside(r.path, from))) return;
+      await records.update((all) => all.map((r) => (r.kind === "share" && isInside(r.path, from) ? { ...r, path: to + r.path.slice(from.length) } : r)));
+    },
+
+    async deleted(path) {
+      const doomed = (await records.load()).filter((r) => r.kind === "share" && isInside(r.path, path));
+      for (const record of doomed) {
+        try {
+          await spaces.destroy(record.id);
+          await drop(record.id);
+        } catch (err) {
+          if (isGone(err)) await drop(record.id);
+          // Revoked as soon as the server answers again; never published meanwhile.
+          else await records.update((all) => all.map((r) => (r.id === record.id ? { ...r, revoked: true } : r)));
+        }
+      }
+    },
+
+    forget: () => records.forget(),
+  };
+}

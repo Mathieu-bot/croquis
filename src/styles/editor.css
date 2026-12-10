@@ -18,3 +18,9 @@
   .island { max-width: calc(100% - 24px); top: auto; bottom: 72px; left: 12px; }
   .island .sync[data-state="error"] .sync-text:not(:empty) { top: auto; bottom: calc(100% + 6px); }
 }
+
+/* A visitor from a share link: nothing of the owner's to go to, share or rename. */
+#visitBadge:empty { display: none; }
+#visitBadge { padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#editorView[data-visit] #shareDrawing { display: none; }
+#editorView[data-visit] #drawingName { pointer-events: none; }
