@@ -100,6 +100,11 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       s.sentFiles.add(file.id);
       editor.addFiles([{ ...file, dataURL }]);
     },
+    end: (s, peer) => {
+      if (!peer.host) return;
+      stop();
+      onClosed("ended");
+    },
     pointer: (s, peer, { pointer, button, selected }) => {
       Object.assign(peer, { pointer: finite(pointer?.x, pointer?.y) ? pointer : undefined, button: button === "down" ? "down" : "up", selected: plain(selected) });
       publish(s);
@@ -211,8 +216,14 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     if (!s) return;
     current = null;
     s.stopTicking();
-    s.connection.close();
     editor.setCollaborators(new Map());
+    const close = () => s.connection.close();
+    if (!s.host || !s.peers.size) return close();
+    // Nothing is saved without the host: the others are told it is over, after what was already sent.
+    return s.outgoing
+      .then(async () => s.connection.send(null, await cipher.seal(s.key, context(s), new TextEncoder().encode(JSON.stringify({ type: "end" })))))
+      .catch((err) => console.error(err))
+      .finally(close);
   }
 
   return {

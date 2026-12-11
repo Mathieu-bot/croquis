@@ -66,7 +66,7 @@ function person(live, name, elements = [], key, host = false) {
     showViewport: (view) => (editor.shown = view),
   };
   let tick;
-  const session = createLiveSession({ live, cipher, editor, onState: (state) => (editor.state = state), every: (run) => ((tick = run), () => {}) });
+  const session = createLiveSession({ live, cipher, editor, onState: (state) => (editor.state = state), onClosed: (reason) => (editor.closed = reason), every: (run) => ((tick = run), () => {}) });
   sessions.push(session);
   return {
     editor,
@@ -217,7 +217,7 @@ test("a guest is told when who saves leaves, and a newcomer alone gets the image
   assert.deepEqual(guest.editor.state, { online: true, hostHere: false });
 });
 
-test("a large image arrives whole", async () => {
+test("a large image arrives whole, and a host who stops takes the guests out", async () => {
   const { live } = room();
   const key = cipher.newKey();
   const host = person(live, "a", [], key, true);
@@ -233,4 +233,8 @@ test("a large image arrives whole", async () => {
   for (let i = 0; i < 7; i++) await host.tick();
   assert.equal(got.length, 1);
   assert.equal(got[0].dataURL, big.dataURL);
+  await host.session.stop();
+  await settle();
+  assert.equal(guest.session.active, false);
+  assert.equal(guest.editor.closed, "ended");
 });
