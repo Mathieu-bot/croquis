@@ -25,7 +25,7 @@ Each threat points to what covers it, or is declared **not covered**.
 | Tampering | two devices write the same drawing | F2: conditional write, conflict copy |
 | Tampering | a move built on a stale listing undoes a save | F4 |
 | Tampering | the server alters shared content | F6: AES-GCM authenticates every message, so altered content fails to decrypt. A document is sealed together with its id and version, so it cannot pass for another drawing or for a newer one |
-| Tampering | the server says a shared drawing is gone | F7: a deletion is itself sealed with the key. A drawing the server only hides or flags as deleted stays in the user's storage |
+| Tampering | the server says a shared drawing is gone | F7: a deletion is itself sealed with the key. A drawing the server only hides or calls deleted stays in the user's storage |
 | Tampering | a crafted drawing injects markup | `textContent` only; previews come from the editor's own export, with links disabled; content security policy |
 | Repudiation | "I never deleted that" | GitHub: every change is a commit with a message. Drive: the file's activity log |
 | Disclosure | a token leaked in a URL, a log or a file | F8 |

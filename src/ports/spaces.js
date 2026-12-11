@@ -8,7 +8,7 @@
  * @property {"off"|"anyone"|"signed-in"} comments
  * @property {number} epoch   how many times the key was changed, plus one
  * @property {boolean} owner  whether the caller owns it
- * @property {{ docId: string, version: number, deleted: boolean, epoch: number }[]} docs
+ * @property {{ docId: string, version: number, epoch: number }[]} docs
  * @property {{ id: number, login: string, publicKey: string, proof: string }[]} [members]   folders only
  * @property {{ epoch: number, keyProof: string, wrappedKey: string | null }[]} [rotations]
  *   to a member, every key change: its proof by the key before, and the new key wrapped for that member
@@ -25,7 +25,6 @@
  *   null when the document is still at version `known`.
  * @property {(id: string, docId: string, bytes: Uint8Array, expected: number | null, rights?: WriteRights) => Promise<number>} writeDoc
  *   `expected: null` creates. Returns the new version.
- * @property {(id: string, docId: string, expected: number, rights?: WriteRights) => Promise<number>} removeDoc
  * @property {(id: string) => Promise<{ id: string, parentId: string|null, login: string|null, resolved: boolean, created: number, data: Uint8Array }[]>} comments
  * @property {(id: string, commentId: string, bytes: Uint8Array, parentId?: string) => Promise<void>} addComment
  * @property {(id: string, commentId: string, resolved: boolean) => Promise<void>} resolveComment

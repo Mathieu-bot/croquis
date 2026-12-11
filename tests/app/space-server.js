@@ -23,6 +23,8 @@ export function createSpaceServer() {
 
   return {
     sent,
+    /** What a server can do on its own: lose a document. */
+    drop: (id, docId) => env.DB.prepare("DELETE FROM docs WHERE space_id = ? AND doc_id = ?").bind(id, docId).run(),
     requests: () => requests,
     setDown: (value) => (down = value),
     failAfter: (requests) => (left = requests),

@@ -92,7 +92,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
   async function changedThere(record) {
     const base = bases.load(record.id);
     const { docs } = await spaces.describe(record.id);
-    return docs.some((d) => !d.deleted && base[d.docId]?.version !== d.version);
+    return docs.some((d) => base[d.docId]?.version !== d.version);
   }
 
   return {
