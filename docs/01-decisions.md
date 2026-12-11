@@ -107,11 +107,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Owner offline:** a guest with an "edit" link keeps editing the encrypted copy on our server. When the owner's app comes back, it saves those edits into the owner's storage under the conflict rule: if the owner also changed the drawing, both versions are kept.
 
 ## D10 — Comments
-- **Choice:** each share sets its own comment policy: **off**, **anyone with the link** (who types a name), or **signed-in people only** (GitHub identity now, Google with M2).
+- **Choice:** each share sets its own comment policy: **off**, **anyone with the link** (who picks the name others see when joining: one is offered, any can be typed), or **signed-in people only** (GitHub identity now, Google with M2).
   - The identity is proven by a **ticket** our server signs at sign-in: the provider's token is never sent to our other routes (F8).
-  - Comments are pinned to a point on the drawing.
+  - Comments are threads pinned to a point on the drawing, with replies; the owner of the link deletes any of them.
   - They are encrypted like the share (D8).
-  - Spam is limited by a per-address rate limit in the Worker.
+  - Spam is limited by a per-address rate limit on our server, by comment quotas per link and per owner, and by the owner's deletion.
 
 ## D11 — Shared folders
 - **Choice:**
