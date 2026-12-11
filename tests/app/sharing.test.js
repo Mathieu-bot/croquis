@@ -128,3 +128,24 @@ test("a guest's deletion of a conflict copy leaves the file, and is taken in onc
   assert.equal(s.server.requests() - before, 1); // one look, nothing left to publish
   assert.deepEqual([(await theirs.list()).entries.length, s.errors], [1, []]);
 });
+
+test("private notes: made once on the first call, listed with the links, carried by a move, ended with the drawing", async () => {
+  const s = setup();
+  await s.sharing.load();
+  assert.equal(s.sharing.notes(PLAN), undefined);
+  const [first, second] = await Promise.all([s.sharing.startNotes(PLAN), s.sharing.startNotes(PLAN)]);
+  assert.equal(first.id, second.id);
+  assert.equal(first.kind, "notes");
+  assert.equal(s.sharing.links(PLAN).length, 0); // not a link: nothing to copy, nothing shown in the share window
+  assert.equal(s.sharing.isShared(PLAN), false);
+  await s.sharing.create(PLAN, { mode: "read", comments: "anyone" });
+  assert.deepEqual(s.sharing.commentSpaces(PLAN).map((r) => r.kind).sort(), ["notes", "share"]);
+
+  await s.sharing.moved(PLAN, "work/new.excalidraw");
+  assert.equal(s.sharing.notes("work/new.excalidraw").id, first.id);
+  assert.equal(s.sharing.notes(PLAN), undefined);
+
+  await s.sharing.deleted("work/new.excalidraw");
+  assert.equal(s.sharing.notes("work/new.excalidraw"), undefined);
+  await assert.rejects(s.server.client("alice").describe(first.id), /error\.shareGone/);
+});
