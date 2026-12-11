@@ -84,22 +84,48 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
 #accountMenu { position: fixed; inset: auto auto 78px 12px; }
 #itemMenu { position: fixed; inset: auto; }
 
+/* Tablet: a narrower sidebar leaves room for the drawings. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  #home aside { width: 212px; flex-basis: 212px; }
+  #home main { padding-right: 20px; padding-left: 12px; }
+  .search { width: 100%; order: 3; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+}
+
+/* Phone: a top bar, the views and folders as chips, two drawings a row, and "New" under the thumb. */
 @media (max-width: 700px) {
   #home { flex-direction: column; overflow: auto; }
-  #home aside { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px 0; overflow: visible; }
+  #home aside { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px 0; overflow: visible; }
   #home .logo { padding: 0; font-size: 26px; flex: 1; }
-  #home .views { order: 3; }
-  #home .folder-nav { order: 4; flex: 1; min-width: 0; min-height: 0; }
-  .folders-head { display: none; }
-  #folders { flex-direction: row; overflow-x: auto; }
-  .folder-row { flex-shrink: 0; }
-  .folder-row .more { display: none; }
-  .nav-item { width: auto; }
-  .account { margin: 0; padding: 0; background: none; box-shadow: none; }
-  .account-text { display: none; }
+  #home .views { order: 3; width: 100%; display: flex; gap: 8px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+  #home .folder-nav { order: 4; flex: 1 0 100%; min-width: 0; min-height: 0; flex-direction: row; align-items: center; gap: 8px; }
+  .folders-head { order: 2; padding: 0; }
+  .folders-head span { display: none; }
+  .folders-head .icon-button { width: 40px; height: 40px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); }
+  #folders { flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .folder-row { flex-shrink: 0; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); }
+  .nav-item { width: auto; flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; white-space: nowrap; }
+  .views .nav-item { background: var(--island); box-shadow: var(--shadow); }
+  .views .nav-item[aria-current="page"], .folder-row:has([aria-current="page"]) { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  #folders .nav-item { padding-left: 14px !important; } /* no tree indent in a row of chips */
+  /* The folder's actions show on the chosen chip only. */
+  .folder-row .more { position: static; display: none; }
+  .folder-row:has([aria-current="page"]) .more { display: grid; opacity: 1; width: 36px; height: 36px; }
+  .folder-row .count { visibility: visible !important; }
+  .account { margin: 0; padding: 0; gap: 4px; background: none; box-shadow: none; }
+  .account-text strong { display: none; }
+  .account-text { flex: none; font-size: 12px; }
   #accountMenu { inset: 60px 16px auto auto; }
-  #home main { padding: 14px 16px 24px; overflow: visible; }
-  .search { width: 100%; order: 3; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+  #home main { padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); gap: 16px; overflow: visible; }
+  .home-head h1 { font-size: 20px; }
+  .search { width: 100%; order: 3; height: 44px; }
+  .search kbd { display: none; }
+  #newDrawing { position: fixed; z-index: 2; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); height: 52px; padding: 0 22px; box-shadow: 0 6px 20px rgba(30, 30, 60, .28); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .thumb { aspect-ratio: 4 / 3; padding: 8px; }
+  .card .more { top: 6px; right: 6px; }
+  /* A drawing's menu opens as a sheet at the bottom, within thumb reach. */
+  #itemMenu { inset: auto 8px calc(8px + env(safe-area-inset-bottom)) !important; width: auto; border-radius: 14px; }
+  .menu-item { min-height: 44px; }
 }
 .shared-mark { width: 14px; height: 14px; flex: none; color: var(--accent); }
