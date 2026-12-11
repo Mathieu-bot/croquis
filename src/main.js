@@ -423,6 +423,7 @@ if (visit) {
   openVisit({
     link: visit,
     spaces: visitorSpaces,
+    signedIn: () => session.signedIn,
     makeComments: (visitorEditor) => createCommentsPanel({ comments: createComments({ spaces: visitorSpaces, cipher }), editor: visitorEditor, signedIn: () => session.signedIn }),
     cipher,
     clock: systemClock,

@@ -1,23 +1,69 @@
-// The comments of the open drawing: pins over the canvas and a side panel. Texts are only ever set with
-// textContent: they come from anyone holding the link.
-import { $, runBusy } from "./dom.js";
+// The comments of the open drawing: a pin per thread over the canvas, the thread beside its pin, and a
+// panel listing them all. Texts are only ever set with textContent: they come from anyone holding the link.
+import { $, runBusy, svgIcon } from "./dom.js";
 import { describeError } from "./shell.js";
-import { t, uiLanguage } from "./i18n.js";
+import { guestName, paintAvatar } from "./guest.js";
+import { t, plural, uiLanguage } from "./i18n.js";
+import { relativeTime } from "../domain/time.js";
 
-const NAME_STORE = "skizz-comment-name";
 const POLL = 10_000;
+const ICON = { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" };
+const SEND = "M12 19V5M6 11l6-6 6 6";
+const CHECK = "M5 12l5 5 9-10";
+const REOPEN = "M4 12a8 8 0 1 0 3-6M4 4v4h4";
+const CLOSE = "M6 6l12 12M18 6 6 18";
+const GAP = 18; // between a pin and the thread beside it
+
+const element = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+function iconButton(label, path, onClick) {
+  const button = element("button", "icon-button");
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.append(svgIcon(path, ICON));
+  button.addEventListener("click", () => onClick(button));
+  return button;
+}
+
+const authorOf = (comment) => comment.author || t("comments.anonymous");
+
+function byline(comment) {
+  const head = element("div", "comment-head");
+  const author = element("strong", "", authorOf(comment));
+  head.append(paintAvatar(element("span"), authorOf(comment)), author);
+  if (comment.verified) {
+    const mark = element("span", "verified", "✓");
+    mark.title = t("comments.verified");
+    head.append(mark);
+  }
+  head.append(element("small", "", relativeTime(new Date(comment.created), new Date(), uiLanguage())));
+  return head;
+}
+
+const message = (comment) => {
+  const box = element("div", "comment-message");
+  box.append(byline(comment), element("p", "", comment.text));
+  return box;
+};
 
 /**
  * @param {object} deps
  * @param {ReturnType<import("../app/comments.js").createComments>} deps.comments
- * @param {{ toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, watchView: (run: () => void) => void }} deps.editor
+ * @param {{ toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, focusOn: (at: object) => void, watchView: (run: () => void) => void }} deps.editor
  * @param {() => boolean} deps.signedIn
  */
 export function createCommentsPanel({ comments, editor, signedIn }) {
   let links = []; // the spaces of the open drawing that take comments
   let threads = [];
   let timer = null;
-  let placing = null; // the point of the comment being written
+  let showResolved = false;
+  let open = null; // what the popover shows: { id, at } for a thread, { at } for a new comment
 
   const mayPost = (space) => space.comments === "anyone" || signedIn();
   const target = () => links.find(mayPost);
@@ -25,24 +71,31 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
   $("commentsButton").addEventListener("click", () => ($("commentsPanel").hidden ? openPanel() : closePanel()));
   $("commentsClose").addEventListener("click", closePanel);
   $("commentAdd").addEventListener("click", () => {
-    cancelDraft();
+    closePopover();
     $("pinCatcher").hidden = false;
     $("commentHint").textContent = t("comments.place");
   });
   $("pinCatcher").addEventListener("click", (e) => {
-    $("pinCatcher").hidden = true;
-    placing = editor.toScene(e.clientX, e.clientY);
-    $("commentHint").textContent = "";
-    $("commentDraft").replaceChildren(form({ space: target(), at: placing, done: cancelDraft }));
-    $("commentDraft").querySelector("textarea").focus();
+    stopPlacing();
+    writeAt(editor.toScene(e.clientX, e.clientY));
   });
-  editor.watchView(placePins);
+  for (const tab of [$("commentsOpen"), $("commentsResolved")]) {
+    tab.addEventListener("click", () => {
+      showResolved = tab === $("commentsResolved");
+      renderList();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || (!open && $("pinCatcher").hidden)) return;
+    e.stopPropagation(); // the editor would deselect as well
+    stopPlacing();
+    closePopover();
+  }, true);
+  editor.watchView(placeAll);
 
-  function cancelDraft() {
-    placing = null;
+  function stopPlacing() {
     $("pinCatcher").hidden = true;
     $("commentHint").textContent = "";
-    $("commentDraft").replaceChildren();
   }
 
   function openPanel() {
@@ -52,44 +105,45 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
 
   function closePanel() {
     $("commentsPanel").hidden = true;
-    cancelDraft();
+    stopPlacing();
+    closePopover();
   }
 
-  const element = (tag, className, text) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
+  function closePopover() {
+    open = null;
+    $("commentPopover").hidden = true;
+    $("commentPopover").replaceChildren();
+  }
 
-  // A new comment, or a reply when `parentId` is given.
-  function form({ space, at, parentId, done }) {
-    const node = element("form", "comment-form");
-    const name = element("input");
-    name.placeholder = t("comments.name");
-    name.setAttribute("aria-label", t("comments.name"));
-    name.maxLength = 40;
-    name.value = localStorage.getItem(NAME_STORE) ?? "";
-    name.required = true;
+  // The writing field of a new comment, or of a reply when `parentId` is given. Enter sends.
+  function composer({ space, at, parentId, done }) {
+    const node = element("form", "composer");
     const text = element("textarea");
     text.placeholder = t(parentId ? "comments.reply" : "comments.write");
     text.setAttribute("aria-label", text.placeholder);
     text.maxLength = 2000;
     text.required = true;
-    text.rows = parentId ? 1 : 3;
-    const send = element("button", "primary", t("comments.send"));
+    text.rows = 1;
+    const send = element("button", "send");
+    send.setAttribute("aria-label", t("comments.send"));
+    send.title = t("comments.send");
+    send.append(svgIcon(SEND, ICON));
     const error = element("p", "error");
     error.setAttribute("role", "alert");
-    if (!signedIn()) node.append(name);
     node.append(text, send, error);
+    text.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      node.requestSubmit();
+    });
     node.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!text.value.trim()) return;
-      runBusy(send, t("sync.saving"), async () => {
+      runBusy(send, "", async () => {
         try {
-          if (!signedIn()) localStorage.setItem(NAME_STORE, name.value.trim());
-          await comments.add(space, { text: text.value.trim(), name: signedIn() ? undefined : name.value.trim(), at, parentId });
+          await comments.add(space, { text: text.value.trim(), name: signedIn() ? undefined : guestName(), at, parentId });
           text.value = "";
+          error.textContent = "";
           done?.();
           await refresh();
         } catch (err) {
@@ -101,68 +155,112 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
     return node;
   }
 
-  function message(comment) {
-    const box = element("div", "comment-message");
-    const when = new Date(comment.created).toLocaleString(uiLanguage(), { dateStyle: "short", timeStyle: "short" });
-    const head = element("div", "comment-head");
-    head.append(element("strong", "", comment.author || t("comments.anonymous")), element("small", "", when));
-    box.append(head, element("p", "", comment.text));
-    return box;
+  function showPopover(state, children) {
+    open = state;
+    $("commentPopover").replaceChildren(...children);
+    $("commentPopover").hidden = false;
+    placePopover();
+    $("commentPopover").querySelector("textarea")?.focus();
   }
 
-  function threadItem(thread) {
-    const item = element("li", thread.resolved ? "thread resolved" : "thread");
-    item.dataset.id = thread.id;
-    item.append(message(thread), ...thread.replies.map(message));
-    if (!mayPost(thread.space)) return item;
-    const resolve = element("button", "restore", t(thread.resolved ? "comments.reopen" : "comments.resolve"));
-    resolve.type = "button";
-    resolve.addEventListener("click", () => runBusy(resolve, "", async () => {
-      try {
-        await comments.resolve(thread.space, thread.id, !thread.resolved);
-        await refresh();
-      } catch (err) {
-        console.error(err);
-        $("commentHint").textContent = describeError(err);
-      }
-    }));
-    if (!thread.resolved) item.append(form({ space: thread.space, parentId: thread.id }));
-    item.append(resolve);
+  function writeAt(at) {
+    const head = element("header");
+    head.append(element("strong", "", t("comments.new")), iconButton(t("history.close"), CLOSE, closePopover));
+    showPopover({ at }, [head, composer({ space: target(), at, done: closePopover })]);
+  }
+
+  function openThread(thread) {
+    const head = element("header");
+    const actions = element("div");
+    if (mayPost(thread.space)) {
+      actions.append(iconButton(t(thread.resolved ? "comments.reopen" : "comments.resolve"), thread.resolved ? REOPEN : CHECK, (button) => runBusy(button, "", async () => {
+        try {
+          await comments.resolve(thread.space, thread.id, !thread.resolved);
+          closePopover();
+          await refresh();
+        } catch (err) {
+          console.error(err);
+          $("commentHint").textContent = describeError(err);
+        }
+      })));
+    }
+    actions.append(iconButton(t("history.close"), CLOSE, closePopover));
+    head.append(element("strong", "", t("comments.thread")), actions);
+    const messages = element("div", "messages");
+    messages.append(...[thread, ...thread.replies].map(message));
+    const reply = mayPost(thread.space) && !thread.resolved ? [composer({ space: thread.space, parentId: thread.id })] : [];
+    showPopover({ id: thread.id, at: thread.at }, [head, messages, ...reply]);
+  }
+
+  // New replies show in the open thread without touching what is being typed there.
+  function updatePopover() {
+    if (!open?.id) return;
+    const thread = threads.find((th) => th.id === open.id);
+    if (!thread) return closePopover();
+    $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(message));
+  }
+
+  function card(thread) {
+    const item = element("li");
+    const button = element("button", "card");
+    button.type = "button";
+    const text = element("p", "", thread.text);
+    button.append(byline(thread), text);
+    if (thread.replies.length) button.append(element("small", "replies", plural("comments.replies", thread.replies.length)));
+    button.addEventListener("click", () => {
+      if (thread.at) editor.focusOn(thread.at);
+      openThread(thread);
+    });
+    item.append(button);
     return item;
   }
 
-  // A reply being typed is never thrown away by a refresh.
-  const typing = () => [...$("commentList").querySelectorAll("textarea")].some((area) => area.value);
-
-  function render() {
-    const open = threads.filter((th) => !th.resolved);
-    $("commentCount").textContent = open.length || "";
-    if (!typing()) {
-      $("commentList").replaceChildren(...[...open, ...threads.filter((th) => th.resolved)].map(threadItem));
-      if (!threads.length) $("commentList").replaceChildren(element("li", "none", t("comments.none")));
-    }
-    $("commentAdd").hidden = !target();
-    $("commentSignIn").hidden = Boolean(target());
-    $("pins").replaceChildren(...open.filter((th) => th.at).map((thread, i) => {
-      const pin = element("button", "pin", String(i + 1));
-      pin.type = "button";
-      pin.setAttribute("aria-label", t("comments.pin", { name: thread.author || t("comments.anonymous") }));
-      pin.at = thread.at;
-      pin.addEventListener("click", () => {
-        openPanel();
-        $("commentList").querySelector(`[data-id="${CSS.escape(thread.id)}"]`)?.scrollIntoView({ block: "nearest" });
-      });
-      return pin;
-    }));
-    placePins();
+  function renderList() {
+    $("commentsOpen").setAttribute("aria-pressed", String(!showResolved));
+    $("commentsResolved").setAttribute("aria-pressed", String(showResolved));
+    const shown = threads.filter((th) => th.resolved === showResolved);
+    $("commentList").replaceChildren(...shown.map(card));
+    if (!shown.length) $("commentList").replaceChildren(element("li", "none", t(showResolved ? "comments.noneResolved" : "comments.none")));
   }
 
-  function placePins() {
+  function render() {
+    const pending = threads.filter((th) => !th.resolved);
+    $("commentCount").textContent = pending.length || "";
+    renderList();
+    updatePopover();
+    $("commentAdd").hidden = !target();
+    $("commentSignIn").hidden = Boolean(target());
+    $("pins").replaceChildren(...pending.filter((th) => th.at).map((thread) => {
+      const pin = element("button", "pin");
+      pin.type = "button";
+      pin.setAttribute("aria-label", t("comments.pin", { name: authorOf(thread) }));
+      pin.append(paintAvatar(element("span"), authorOf(thread)));
+      pin.at = thread.at;
+      pin.addEventListener("click", () => openThread(thread));
+      return pin;
+    }));
+    placeAll();
+  }
+
+  // The thread stands to the right of its point, or to its left near the edge; off screen, the style sheet places it.
+  function placePopover() {
+    const box = $("commentPopover");
+    const point = open?.at && editor.toScreen(open.at);
+    box.style.transform = "";
+    box.classList.toggle("anchored", Boolean(point));
+    if (!point) return;
+    const x = point.x + GAP + box.offsetWidth < window.innerWidth ? point.x + GAP : point.x - GAP - box.offsetWidth;
+    const y = Math.min(point.y - 28, window.innerHeight - box.offsetHeight - 8);
+    box.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+  }
+
+  function placeAll() {
     for (const pin of $("pins").children) {
       const point = editor.toScreen(pin.at);
       pin.hidden = !point;
       if (point) pin.style.transform = `translate(${point.x}px, ${point.y}px)`;
     }
+    placePopover();
   }
 
   async function refresh() {
@@ -181,6 +279,7 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
   function hide() {
     links = [];
     threads = [];
+    showResolved = false;
     clearInterval(timer);
     closePanel();
     $("commentsButton").hidden = true;
