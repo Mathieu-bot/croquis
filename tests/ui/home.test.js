@@ -49,3 +49,9 @@ test("a shared drawing's card shows its open comments once counted, and keeps th
   assert.deepEqual(shown(), ["3 open comments"]);
   assert.equal(asked.length, 3);
 });
+
+test("a sub-folder's chip names its parents, a top folder's does not", () => {
+  const folder = (path, depth) => ({ path, name: path.split("/").at(-1), depth, count: 0 });
+  const { $ } = homeOf([], { folders: [folder("plans", 0), folder("plans/2026", 1), folder("plans/2026/roof", 2)] });
+  assert.deepEqual($("folders").querySelectorAll(".label").map((label) => label.dataset.parent), [undefined, "plans", "plans / 2026"]);
+});

@@ -111,6 +111,8 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
   .views .nav-item { background: var(--island); box-shadow: var(--shadow); }
   .views .nav-item[aria-current="page"], .folder-row:has([aria-current="page"]) { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
   #folders .nav-item { padding-left: 14px !important; } /* no tree indent in a row of chips */
+  /* Without the indent, a sub-folder's chip names its parents: "parent / child". */
+  #folders .label[data-parent]::before { content: attr(data-parent) " / "; }
   /* The folder's actions show on the chosen chip only. */
   .folder-row .more { position: static; display: none; }
   .folder-row:has([aria-current="page"]) .more { display: grid; opacity: 1; width: 36px; height: 36px; }
