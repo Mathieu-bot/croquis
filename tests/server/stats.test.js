@@ -1,7 +1,7 @@
 // Anonymous usage: what is counted, and that nothing identifies who was counted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleStats, STATS_DAILY_CAP } from "../../functions/_lib/stats.js";
+import { handleStats, STATS_DAILY_ROWS } from "../../functions/_lib/stats.js";
 import { signTicket } from "../../functions/_lib/ticket.js";
 import { all, ensureSchema, run } from "../../functions/_lib/db.js";
 import { createD1 } from "../fakes/d1.js";
@@ -31,6 +31,7 @@ test("a visit adds to each counter on its own, with its previous visit's minutes
   const n = await counts(env.DB);
   for (const key of ["visit=", "new_device=", "country=MG", "operator=MG Telma", "device=mobile", "lang=fr", "account=guest", "mode=installed", "minutes=5-15", "feature=comment"]) assert.equal(n[key], 2, key);
   assert.equal(n["minutes_total="], 14);
+  assert.equal(n["rows="], Object.keys(n).length * 2); // each report spends one row a counter, its own included
   assert.equal(Object.keys(n).some((key) => key.includes("invented_name")), false);
 });
 
@@ -56,7 +57,7 @@ test("foreign, oversized and unreadable reports are refused; a failing or full d
   assert.equal(await send({ DB: { prepare() { throw new Error("quota"); }, batch() { throw new Error("quota"); } } }, REPORT), 204);
 
   await ensureSchema(env.DB);
-  await run(env.DB, "INSERT INTO usage (day, metric, value, n) VALUES ('2026-12-11', 'visit', '', ?)", STATS_DAILY_CAP);
+  await run(env.DB, "INSERT INTO usage (day, metric, value, n) VALUES ('2026-12-11', 'rows', '', ?)", STATS_DAILY_ROWS);
   assert.equal(await send(env, REPORT), 204);
   assert.equal((await all(env.DB, "SELECT * FROM usage")).length, 1);
 });

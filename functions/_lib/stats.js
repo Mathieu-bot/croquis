@@ -5,8 +5,8 @@ import { readTicket } from "./ticket.js";
 import { ensureSchema, first } from "./db.js";
 import { FEATURES } from "../../src/domain/features.js";
 
-// Past this many visits in a day nothing more is written: the free writes left belong to sharing.
-export const STATS_DAILY_CAP = 3000;
+// Past this many rows written in a day nothing more is counted: the free writes left belong to sharing.
+export const STATS_DAILY_ROWS = 40_000;
 
 const COUNT = "INSERT INTO usage (day, metric, value, n) VALUES (?, ?, ?, ?) ON CONFLICT (day, metric, value) DO UPDATE SET n = n + excluded.n";
 const oneOf = (value, allowed) => (allowed.includes(value) ? value : "other");
@@ -52,8 +52,8 @@ export async function handleStats({ request, env }, now = Date.now()) {
   try {
     await ensureSchema(db);
     const day = new Date(now).toISOString().slice(0, 10);
-    const today = await first(db, "SELECT n FROM usage WHERE day = ? AND metric = 'visit' AND value = ''", day);
-    if (today?.n >= STATS_DAILY_CAP) return reply(204);
+    const today = await first(db, "SELECT n FROM usage WHERE day = ? AND metric = 'rows' AND value = ''", day);
+    if (today?.n >= STATS_DAILY_ROWS) return reply(204);
     const user = env.TICKET_SECRET ? await readTicket(env.TICKET_SECRET, request.headers.get("X-Skizz-Ticket"), now) : null;
     const statements = counters(body, request.cf, user).map(([metric, value, n]) => db.prepare(COUNT).bind(day, metric, value, n));
     if (user) {
@@ -61,6 +61,7 @@ export async function handleStats({ request, env }, now = Date.now()) {
         statements.push(db.prepare("INSERT OR IGNORE INTO actives (period, hash) VALUES (?, ?)").bind(period, await accountHash(env.TICKET_SECRET, period, user.id)));
       }
     }
+    statements.push(db.prepare(COUNT).bind(day, "rows", "", statements.length + 1));
     await db.batch(statements);
   } catch {
     // The database is out or its quota spent: this visit is not counted.

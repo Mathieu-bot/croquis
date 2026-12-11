@@ -110,15 +110,28 @@ function counted(target, method, feature) {
   const call = target[method];
   target[method] = async (...args) => {
     const result = await call(...args);
-    usage.note(typeof feature === "function" ? feature(...args) : feature);
+    try {
+      usage.note(typeof feature === "function" ? feature(...args) : feature);
+    } catch (err) {
+      console.error(err); // counting never fails what already succeeded
+    }
     return result;
   };
 }
+const statsKey = () => (navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true ? "stats.dnt" : usage.enabled() ? "stats.on" : "stats.off");
+let shownEditor = null; // the editor whose menu carries the choice: a visitor has its own
+// The choice is also offered on the sign-in screen, where there is no menu yet.
+function showStatsChoice() {
+  const key = statsKey();
+  $("statsChoice").dataset.t = key; // so a change of language follows
+  $("statsChoice").textContent = t(key);
+}
 const statsChoice = {
-  label: () => t(navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true ? "stats.dnt" : usage.enabled() ? "stats.on" : "stats.off"),
+  label: () => t(statsKey()),
   toggle: () => {
     usage.setEnabled(!usage.enabled());
-    editor.relanguage();
+    showStatsChoice();
+    shownEditor.relanguage();
   },
 };
 
@@ -475,7 +488,7 @@ if (visit) {
     },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ stats: statsChoice, libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => shownEditor = createEditor({ stats: statsChoice, libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
   });
 } else {
   setupSignIn(() => signIn.signIn());
@@ -488,10 +501,13 @@ counted(workspace, "restoreVersion", "history_restore");
 counted(workspace, "restoreDeleted", "trash_restore");
 counted(sharing, "create", (path, { mode }) => `share_${mode === "edit" ? "edit" : "view"}`);
 counted(folders, "join", "folder_join");
+shownEditor ??= editor;
+$("statsChoice").addEventListener("click", statsChoice.toggle);
+showStatsChoice();
 if (visit) usage.note("visit_link");
 if (!navigator.onLine) usage.note("offline_open");
 if (currentTheme() === "dark") usage.note("theme_dark");
 document.addEventListener("visibilitychange", () => (document.hidden ? usage.pause() : usage.resume()));
 window.addEventListener("pagehide", () => usage.pause());
 window.addEventListener("pageshow", () => usage.resume());
-setTimeout(() => usage.send(), 5000);
+setTimeout(() => usage.send(), 15_000); // time to read the notice and turn it off
