@@ -78,6 +78,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
       await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": commentId, ...(parentId && { "X-Parent-Id": parentId }) }, body: bytes });
     },
     resolveComment: async (id, commentId, resolved) => void (await json("PATCH", `/${id}/comments/${commentId}`, { resolved })),
+    deleteComment: async (id, commentId) => void (await call("DELETE", `/${id}/comments/${commentId}`)),
 
     join: async (id, inviteToken, publicKey, proof) => void (await json("POST", `/${id}/members`, { publicKey, proof }, { "X-Invite": inviteToken })),
     /** `userId` "me" leaves the folder. */

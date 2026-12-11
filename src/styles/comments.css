@@ -64,6 +64,10 @@
 .join-name input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--hover); border-radius: 10px; background: var(--ground); }
 #joinDialog .primary { justify-content: center; }
 
+.comment-head .delete { width: 24px; height: 24px; }
+.comment-head .delete svg { width: 14px; height: 14px; }
+.comment-head .delete[data-armed] { width: auto; padding: 0 8px; border-radius: 999px; color: var(--danger); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
 @media (max-width: 700px) {
   /* Above the editor's own bottom bar. */
   #commentsPanel { z-index: 100; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; max-height: 60%; }

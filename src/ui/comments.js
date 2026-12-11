@@ -12,6 +12,7 @@ const SEND = "M12 19V5M6 11l6-6 6 6";
 const CHECK = "M5 12l5 5 9-10";
 const REOPEN = "M4 12a8 8 0 1 0 3-6M4 4v4h4";
 const CLOSE = "M6 6l12 12M18 6 6 18";
+const TRASH = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13";
 const GAP = 18; // between a pin and the thread beside it
 
 const element = (tag, className, text) => {
@@ -57,8 +58,9 @@ const message = (comment) => {
  * @param {ReturnType<import("../app/comments.js").createComments>} deps.comments
  * @param {{ toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, focusOn: (at: object) => void, watchView: (run: () => void) => void }} deps.editor
  * @param {() => boolean} deps.signedIn
+ * @param {boolean} [deps.owns]   the spaces shown are this account's own (never so for a visitor): signed in, it may delete their comments
  */
-export function createCommentsPanel({ comments, editor, signedIn }) {
+export function createCommentsPanel({ comments, editor, signedIn, owns = false }) {
   let links = []; // the spaces of the open drawing that take comments
   let threads = [];
   let timer = null;
@@ -169,6 +171,34 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
     showPopover({ at }, [head, composer({ space: target(), at, done: closePopover })]);
   }
 
+  // A message of the open thread. The owner deletes it after a second click: gone for everyone, a thread with its replies.
+  function entry(comment) {
+    const box = message(comment);
+    if (!owns || !signedIn()) return box;
+    const question = comment.replies.length ? plural("comments.deleteThread", comment.replies.length) : t("comments.confirmDelete");
+    const button = iconButton(t("comments.delete"), TRASH, (target) => {
+      if (target.dataset.armed) return runBusy(target, "", () => removeComment(comment));
+      target.dataset.armed = "yes";
+      target.textContent = question;
+      target.title = question;
+      target.setAttribute("aria-label", question);
+    });
+    button.className = "icon-button delete";
+    box.querySelector(".comment-head").append(button);
+    return box;
+  }
+
+  async function removeComment(comment) {
+    try {
+      await comments.remove(comment.space, comment.id);
+      if (comment.id === open?.id) closePopover();
+      await refresh();
+    } catch (err) {
+      console.error(err);
+      $("commentHint").textContent = describeError(err);
+    }
+  }
+
   function openThread(thread) {
     const head = element("header");
     const actions = element("div");
@@ -187,7 +217,7 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
     actions.append(iconButton(t("history.close"), CLOSE, closePopover));
     head.append(element("strong", "", t("comments.thread")), actions);
     const messages = element("div", "messages");
-    messages.append(...[thread, ...thread.replies].map(message));
+    messages.append(...[thread, ...thread.replies].map(entry));
     const reply = mayPost(thread.space) && !thread.resolved ? [composer({ space: thread.space, parentId: thread.id })] : [];
     showPopover({ id: thread.id, at: thread.at }, [head, messages, ...reply]);
   }
@@ -197,7 +227,7 @@ export function createCommentsPanel({ comments, editor, signedIn }) {
     if (!open?.id) return;
     const thread = threads.find((th) => th.id === open.id);
     if (!thread) return closePopover();
-    $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(message));
+    $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(entry));
   }
 
   function card(thread) {
