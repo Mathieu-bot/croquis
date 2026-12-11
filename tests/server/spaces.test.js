@@ -64,12 +64,29 @@ test("a read link is read by anyone, written only by its owner, and never over a
   assert.deepEqual((await call("GET", `/${id}/docs/main`)).data, Uint8Array.of(1));
 });
 
+test("a link never names the account that shared it", async () => {
+  const { call, create } = await server();
+  const id = await create();
+  assert.equal("ownerId" in (await call("GET", `/${id}`)).data, false);
+  const folder = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  assert.equal((await call("GET", `/${folder}`, { as: "alice" })).data.ownerId, 1);
+});
+
 test("an edit link writes with its secret only", async () => {
   const { call, create } = await server();
   const id = await create({ mode: "edit", writeToken: WRITE });
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": "x".repeat(43) } })).status, 401);
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": WRITE } })).status, 200);
   assert.equal((await call("DELETE", `/${id}/docs/main`, { headers: { "X-Write": WRITE, "If-Match": "1" } })).status, 403, "a link never deletes");
+});
+
+test("an edit link adds only a few drawings: each one lands in the owner's storage", async () => {
+  const { call, create } = await server();
+  const id = await create({ mode: "edit", writeToken: WRITE });
+  const add = (n, options) => put(call, id, `d${n}`, Uint8Array.of(1), "*", options);
+  for (let n = 0; n < LIMITS.linkDocs; n++) assert.equal((await add(n, { headers: { "X-Write": WRITE } })).status, 200);
+  assert.equal((await add(LIMITS.linkDocs, { headers: { "X-Write": WRITE } })).status, 413);
+  assert.equal((await add(LIMITS.linkDocs, { as: "alice" })).status, 200);
 });
 
 test("revoking removes everything, and only the owner can", async () => {
@@ -89,6 +106,18 @@ test("too large a drawing is refused, and so is a flood of posts", async () => {
   let last;
   for (let i = 0; i <= LIMITS.posts; i++) last = await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": `c${i}` }, body: Uint8Array.of(1) });
   assert.equal(last.status, 429);
+});
+
+test("comments count against their owner's account, across all of its spaces", async () => {
+  const { call, create } = await server();
+  const spaces = [await create({ comments: "anyone" }), await create({ comments: "anyone" })];
+  const bytes = new Uint8Array(LIMITS.comment);
+  const allowed = LIMITS.commentBytes / LIMITS.comment;
+  for (let n = 0; n < allowed; n++) {
+    assert.equal((await call("POST", `/${spaces[n % 2]}/comments`, { as: "bob", headers: { "X-Comment-Id": `c${n}` }, body: bytes })).status, 201);
+  }
+  const over = await call("POST", `/${spaces[0]}/comments`, { as: "bob", headers: { "X-Comment-Id": "over" }, body: bytes });
+  assert.deepEqual([over.status, over.data.error], [413, "quota_full"]);
 });
 
 test("comments follow the link's policy", async () => {
@@ -170,6 +199,17 @@ test("without its database the server says so, and a ticket cannot be forged or 
   assert.deepEqual(await readTicket(SECRET, ticket, 2000), { id: 1, login: "alice" });
   assert.equal(await readTicket(SECRET, ticket, 1000 + 10 * 3600 * 1000), null);
   assert.equal(await readTicket("other", ticket, 2000), null);
+});
+
+test("removing a member closes the invitation until a new one is set; a member leaving does not", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  const join = (as) => call("POST", `/${id}/members`, { as, headers: { "X-Invite": INVITE }, body: { publicKey: "pk", proof: PROOF } });
+  assert.equal((await join("bob")).status, 204);
+  assert.equal((await call("DELETE", `/${id}/members/me`, { as: "bob" })).status, 204);
+  assert.equal((await join("bob")).status, 204);
+  assert.equal((await call("DELETE", `/${id}/members/2`, { as: "alice" })).status, 204);
+  assert.equal((await join("bob")).status, 403);
 });
 
 test("an invitation expires, and a new one closes the old", async () => {

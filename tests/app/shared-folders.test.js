@@ -139,6 +139,32 @@ test("a removed member reads nothing more; the others go on with a new key, even
 // The new key for each member, as the owner sent it at the last rotation.
 const lastWrapped = (server) => server.sent.filter((body) => typeof body === "string").map((body) => JSON.parse(body)).findLast((body) => body.wrappedKeys).wrappedKeys;
 
+// Alice's client, which calls `cut` once, right after the server removed a member.
+const cutAfterRemoval = (cut) => (server) => {
+  const spaces = server.client("alice", 1);
+  let pending = cut;
+  const removeMember = async (id, userId) => {
+    await spaces.removeMember(id, userId);
+    pending?.();
+    pending = null;
+  };
+  return { ...spaces, removeMember };
+};
+
+for (const [what, cut] of [["the server", (t) => t.server.setDown(true)], ["the owner's storage", (t) => t.alice.fake.failNext("network")]]) {
+  test(`a removed member cannot come back with the old invitation when ${what} fails during the removal`, async () => {
+    const t = await team(cutAfterRemoval(() => cut(t)));
+    const { server, alice, bob, record } = t;
+    await alice.sync();
+    await assert.rejects(alice.folders.remove(record, bob.id));
+    server.setDown(false);
+    await assert.rejects(bob.folders.join(link(alice, record)), /error\.shareRefused/);
+    await alice.sync(); // finishes the removal
+    assert.deepEqual(Object.keys(lastWrapped(server)), [String(alice.id)]);
+    assert.deepEqual((await alice.folders.describe(alice.folders.at("team"))).members.map((m) => m.login), ["alice"]);
+  });
+}
+
 test("a public key the server swaps gets no new key, and the owner is told to invite that member again", async () => {
   const { server, alice, bob, record } = await team(lying);
   const carol = person(server, "carol", 3);
@@ -228,4 +254,18 @@ test("a new key the server forges for a member is refused, even with a real key 
   await carol.sync();
   assert.deepEqual(carol.errors.map((err) => err.key), ["error.keyRefused", "error.keyRefused"]);
   assert.equal(carol.folders.at("shared/team").epoch, 1);
+});
+
+test("a deletion made before a key change still reaches a member who was away", async () => {
+  const { server, alice, bob, record } = await team();
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, record));
+  await alice.sync();
+  await alice.remove("team/plan.excalidraw");
+  await alice.sync();
+  await alice.folders.remove(record, carol.id);
+  await alice.sync();
+  await bob.sync();
+  assert.deepEqual(bob.drawings(), {});
+  assert.deepEqual([...alice.errors, ...bob.errors], []);
 });

@@ -10,8 +10,10 @@ export const LIMITS = {
   spaces: 100, // per account
   bytes: 100 * 1024 * 1024, // per account
   docs: 500, // per space
+  linkDocs: 20, // per space, added through an edit link: the owner's browser stores each one
   comment: 16 * 1024,
   comments: 500, // per space
+  commentBytes: 4 * 1024 * 1024, // per account, whoever posted them
   posts: 120, // per address and 10 minutes, without an account
   ownerPosts: 600,
 };
@@ -82,10 +84,12 @@ async function openInvitation(db, spaceId, token, now) {
 async function describeSpace({ db, space, user, rights }) {
   const docs = await all(db, "SELECT doc_id AS docId, version, blob IS NULL AS deleted, epoch FROM docs WHERE space_id = ?", space.id);
   const body = {
-    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner, ownerId: space.owner_id,
+    kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner,
     docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
   };
+  // Only members see who owns a folder: a link never names the account that shared it.
   if (space.kind === "folder") {
+    body.ownerId = space.owner_id;
     if (rights.owner) body.inviteExpires = space.invite_expires;
     body.members = await all(db, "SELECT user_id AS id, login, public_key AS publicKey, proof FROM members WHERE space_id = ?", space.id);
     // Every key change so far, so that a member who missed some can check each one from the key they hold.
@@ -168,7 +172,8 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
 
   const used = await first(db, "SELECT COALESCE(SUM(d.size), 0) AS bytes FROM docs d JOIN spaces s ON s.id = d.space_id WHERE s.owner_id = ?", space.owner_id);
   if (used.bytes - (current?.size ?? 0) + bytes.length > LIMITS.bytes) refuse(413, "quota_full");
-  if (!current && (await first(db, "SELECT COUNT(*) AS n FROM docs WHERE space_id = ?", space.id)).n >= LIMITS.docs) refuse(413, "too_many_docs");
+  const most = rights.owner || rights.member ? LIMITS.docs : LIMITS.linkDocs;
+  if (!current && (await first(db, "SELECT COUNT(*) AS n FROM docs WHERE space_id = ?", space.id)).n >= most) refuse(413, "too_many_docs");
 
   const blob = randomId();
   const chunks = [];
@@ -220,6 +225,8 @@ async function addComment({ db, request, space, user, now }) {
   const bytes = await readBytes(request, LIMITS.comment);
   if (!bytes?.length) refuse(413, "too_large");
   if ((await first(db, "SELECT COUNT(*) AS n FROM comments WHERE space_id = ?", space.id)).n >= LIMITS.comments) refuse(413, "too_many_comments");
+  const used = await first(db, "SELECT COALESCE(SUM(LENGTH(c.data)), 0) AS bytes FROM comments c JOIN spaces s ON s.id = c.space_id WHERE s.owner_id = ?", space.owner_id);
+  if (used.bytes + bytes.length > LIMITS.commentBytes) refuse(413, "quota_full");
   // The login is stored only when our server checked it: a typed name stays inside the encrypted text.
   const added = await run(db, "INSERT OR IGNORE INTO comments (space_id, id, parent_id, login, created, data) VALUES (?, ?, ?, ?, ?, ?)",
     space.id, id, parentId, user?.login ?? null, now, bytes);
@@ -255,7 +262,10 @@ async function removeMember({ db, space, user, rights }, userId) {
   const id = userId === "me" ? user?.id : Number(userId); // "me": a member leaving
   if (!rights.owner && user?.id !== id) refuse(403, "forbidden"); // the owner removes anyone; a member leaves
   if (id === space.owner_id) refuse(400, "bad_request");
-  await run(db, "DELETE FROM members WHERE space_id = ? AND user_id = ?", space.id, id);
+  const removal = [db.prepare("DELETE FROM members WHERE space_id = ? AND user_id = ?").bind(space.id, id)];
+  // A removed member still holds the invitation: it stays closed until the key change opens a new one.
+  if (rights.owner) removal.push(db.prepare("UPDATE spaces SET invite_hash = NULL, invite_expires = NULL WHERE id = ?").bind(space.id));
+  await db.batch(removal);
   return reply(204);
 }
 

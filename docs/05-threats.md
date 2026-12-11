@@ -24,7 +24,8 @@ Each threat points to what covers it, or is declared **not covered**.
 | Spoofing | a comment posted under someone else's name | "signed-in only" shares check the Google or GitHub identity on the server; "anyone" shares show names as typed and say so |
 | Tampering | two devices write the same drawing | F2: conditional write, conflict copy |
 | Tampering | a move built on a stale listing undoes a save | F4 |
-| Tampering | the server alters shared content | F6: AES-GCM authenticates every message, so altered content fails to decrypt |
+| Tampering | the server alters shared content | F6: AES-GCM authenticates every message, so altered content fails to decrypt. A document is sealed together with its id and version, so it cannot pass for another drawing or for a newer one |
+| Tampering | the server says a shared drawing is gone | F7: a deletion is itself sealed with the key. A drawing the server only hides or flags as deleted stays in the user's storage |
 | Tampering | a crafted drawing injects markup | `textContent` only; previews come from the editor's own export, with links disabled; content security policy |
 | Repudiation | "I never deleted that" | GitHub: every change is a commit with a message. Drive: the file's activity log |
 | Disclosure | a token leaked in a URL, a log or a file | F8 |
@@ -51,3 +52,4 @@ Each threat points to what covers it, or is declared **not covered**.
 9. **A 10-minute window during installation.** GitHub returns from an installation without the `state` value. While an installation started in this browser is under way (10 minutes at most), a link carrying someone else's code would sign the user into that person's account, and drawings saved afterwards would go there.
 10. **A malicious server could add itself to a shared folder.** Members' public keys pass through our server; whoever controls it could swap one and receive the next folder key. The member list shown before a removal is the only check. Content already encrypted stays unreadable.
 11. **Shared folders keep what was copied.** A removed member, or a person who had an edit link, keeps their copy.
+12. **Our server can hold changes back.** It can stop sending a drawing or its latest version; the copies already stored stay. A device with no memory of a drawing (a new device, a new member) accepts the first version it receives, even an old one. It can also let two members write apart, then show one of them the other's later deletion: an edit made meanwhile leaves that folder, and stays in its history.
