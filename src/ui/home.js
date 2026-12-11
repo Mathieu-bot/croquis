@@ -1,6 +1,6 @@
 // The home screen: folder sidebar, drawings grid with previews, search, and the item menu.
 import { $, svgIcon } from "./dom.js";
-import { isInside, baseName } from "../domain/paths.js";
+import { isInside, baseName, folderOf } from "../domain/paths.js";
 import { folderColor, matchesSearch } from "../domain/listing.js";
 import { relativeTime, groupByRecency } from "../domain/time.js";
 import { t, plural, uiLanguage } from "./i18n.js";
@@ -84,6 +84,7 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
       const label = document.createElement("span");
       label.className = "label";
       label.textContent = folder.name;
+      if (folder.depth) label.dataset.parent = folderOf(folder.path).replaceAll("/", " / "); // shown before the name on phone chips (home.css)
       const count = document.createElement("span");
       count.className = "count";
       count.textContent = folder.count;
