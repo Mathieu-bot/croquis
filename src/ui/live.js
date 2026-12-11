@@ -100,9 +100,9 @@ export async function joinLive({ link, editor, session }) {
     const name = await askName({ title: t("live.title"), canEdit: true });
     const scene = await editor.parse(await editor.emptyDrawing());
     $("editorView").dataset.visit = "edit";
-    showDrawingTitle(t("live.title"));
+    showDrawingTitle(t("live.drawing"));
     showView("editorView");
-    await editor.mount(t("live.title"), scene);
+    await editor.mount(t("live.drawing"), scene);
     $("visitBadge").textContent = t("live.guest");
     session.start({ ...link, name });
     editor.relanguage();
