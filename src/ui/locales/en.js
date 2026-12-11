@@ -96,6 +96,7 @@ export default {
   "share.creating": "Creating…",
   "share.loading": "Loading the links…",
   "share.link": "Share link",
+  "share.or": "Or",
   "share.copy": "Copy",
   "share.copied": "Copied!",
   "share.revoke": "Revoke this link",

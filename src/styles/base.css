@@ -13,6 +13,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(30, 30, 60, .07);
   --ring: 0 0 0 2px var(--accent), 0 8px 24px rgba(30, 30, 60, .12);
   --dot: #d6d6e0;
+  --radius: 8px; --control: 40px; /* every button, field and list: one corner, one height */
   font: 15px/1.45 Assistant, system-ui, sans-serif; color: var(--ink); color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -28,7 +29,7 @@
 html, body { margin: 0; height: 100%; background: var(--ground); }
 [hidden] { display: none !important; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; padding: 0; border-radius: 10px; }
+button { cursor: pointer; border: 0; background: none; padding: 0; border-radius: var(--radius); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Faded only if it stays disabled a moment (as runBusy's spinner): a quick action does not flash. */
 button:disabled:not([data-working]) { opacity: .55; cursor: not-allowed; transition: opacity 0s 150ms; }
@@ -58,17 +59,20 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; flex: non
 .error { color: var(--danger); margin: 0; }
 .error:empty { display: none; }
 
-.icon-button { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+.icon-button { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--radius); color: var(--muted); }
 .icon-button:hover { background: var(--hover); color: var(--ink); }
 .icon-button svg { width: 18px; height: 18px; }
-.primary { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control); padding: 0 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .primary:hover { background: var(--accent-hover); }
 .primary svg { width: 16px; height: 16px; }
-.secondary { height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 600; }
+.primary.big { height: 48px; padding: 0 24px; }
+.secondary { height: var(--control); padding: 0 16px; border: 1px solid var(--hover); border-radius: var(--radius); font-weight: 600; }
 .secondary:hover { background: var(--hover); }
 .primary.danger { background: var(--danger); color: var(--island); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-.field input, .field select { height: 40px; padding: 0 12px; border: 1px solid var(--hover); border-radius: 10px; background: var(--ground); font-weight: 400; }
+.field input, .field select, .join-name input, .live-link input { height: var(--control); padding: 0 12px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--ground); font-weight: 400; }
+.field select { appearance: none; padding-right: 34px; text-overflow: ellipsis; cursor: pointer; background: var(--ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px; }
+.field input:focus-visible, .field select:focus-visible, .join-name input:focus-visible, .live-link input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 0; }
 .field small { font-weight: 400; color: var(--muted); }
 .field a { color: var(--accent); }
 
