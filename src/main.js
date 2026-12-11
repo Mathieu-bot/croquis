@@ -127,7 +127,7 @@ function counted(target, method, feature) {
 // Drawing together, hidden until a relay is deployed. `liveSession` is the one of the editor on screen.
 const relaySocket = createSocketLive();
 let liveSession = null;
-const liveButton = (open) => (relaySocket.available ? { label: () => t("live.title"), active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
+const liveButton = (open) => (relaySocket.available ? { active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
 
 const editor = createEditor({
   live: liveButton(() => engine.current && share.open(engine.current.path)),

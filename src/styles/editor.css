@@ -35,4 +35,3 @@
 .excalidraw .skizz-language { width: 100%; }
 .excalidraw .skizz-language .dropdown { height: 32px; padding: 0 8px; border-radius: 7.5px; background: var(--island); font-size: 14px; }
 
-.skizz-top { display: flex; gap: 8px; align-items: center; }
