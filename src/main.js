@@ -129,7 +129,12 @@ const relaySocket = createSocketLive();
 let liveSession = null;
 const liveButton = (open) => (relaySocket.available ? { active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
 
+// The comments page of the side panel, once the open drawing takes comments (`panel` is looked up late: it is made after the editor).
+const BUBBLE = "M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z";
+const sideTabs = (panel) => [{ id: "comments", label: () => t("comments.title"), icon: BUBBLE, node: $("commentsBody"), shown: () => Boolean(panel()?.available()) }];
+
 const editor = createEditor({
+  tabs: sideTabs(() => comments),
   live: liveButton(() => engine.current && share.open(engine.current.path)),
   libraries: editorLibraries,
   container: $("editor"),
@@ -264,6 +269,7 @@ const workspace = createWorkspace({
 });
 const previews = createPreviewCache();
 
+let visitorPanel = null; // the comments of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
@@ -503,11 +509,11 @@ if (liveInvite) {
     makeComments: (visitorEditor) => {
       const visitorComments = createComments({ spaces: visitorSpaces, cipher });
       counted(visitorComments, "add", "comment");
-      return createCommentsPanel({ comments: visitorComments, editor: visitorEditor, signedIn: () => session.signedIn });
+      return visitorPanel = createCommentsPanel({ comments: visitorComments, editor: visitorEditor, signedIn: () => session.signedIn });
     },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => createEditor({ tabs: sideTabs(() => visitorPanel), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
   });
 } else {
   setupSignIn(() => signIn.signIn());

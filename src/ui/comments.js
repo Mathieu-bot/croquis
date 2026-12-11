@@ -56,7 +56,7 @@ const message = (comment) => {
 /**
  * @param {object} deps
  * @param {ReturnType<import("../app/comments.js").createComments>} deps.comments
- * @param {{ toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, focusOn: (at: object) => void, watchView: (run: () => void) => void }} deps.editor
+ * @param {{ openSidebar: (tab: string) => void, closeSidebar: () => void, sidebarTab: () => string | null, redraw: () => void, toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, focusOn: (at: object) => void, watchView: (run: () => void) => void }} deps.editor
  * @param {() => boolean} deps.signedIn
  * @param {boolean} [deps.owns]   the spaces shown are this account's own (never so for a visitor): signed in, it may delete their comments
  */
@@ -70,8 +70,8 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   const mayPost = (space) => space.comments === "anyone" || signedIn();
   const target = () => links.find(mayPost);
 
-  $("commentsButton").addEventListener("click", () => ($("commentsPanel").hidden ? openPanel() : closePanel()));
-  $("commentsClose").addEventListener("click", closePanel);
+  const panelOpen = () => editor.sidebarTab() === "comments";
+  $("commentsButton").addEventListener("click", () => (panelOpen() ? closePanel() : openPanel()));
   $("commentAdd").addEventListener("click", () => {
     closePopover();
     $("pinCatcher").hidden = false;
@@ -101,12 +101,12 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   }
 
   function openPanel() {
-    $("commentsPanel").hidden = false;
+    editor.openSidebar("comments");
     refresh();
   }
 
   function closePanel() {
-    $("commentsPanel").hidden = true;
+    if (panelOpen()) editor.closeSidebar();
     stopPlacing();
     closePopover();
   }
@@ -322,15 +322,19 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     $("commentsButton").hidden = true;
     $("pins").replaceChildren();
     $("commentList").replaceChildren();
+    editor.redraw(); // the side panel loses its comments tab
   }
 
   return {
     hide,
+    /** Whether the open drawing takes comments: the editor then shows the tab. */
+    available: () => links.length > 0,
     /** @param {{ id: string, key: string, comments: string }[]} spaces   the shares of the drawing just opened */
     show(spaces) {
       hide();
       links = spaces.filter((s) => s.comments !== "off");
       if (!links.length) return;
+      editor.redraw(); // the side panel gains its comments tab
       $("commentsButton").hidden = false;
       refresh();
       timer = setInterval(() => document.hidden || refresh(), POLL);
