@@ -1,30 +1,71 @@
-/* Comments: numbered pins over the canvas, and a panel on the right. */
+/* Comments: a pin per thread over the canvas, the thread beside it, and a panel listing them all. */
+.avatar-badge { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+
 #pins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
-.pin { position: fixed; left: -14px; top: -28px; width: 28px; height: 28px; border-radius: 50% 50% 50% 2px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 12px; box-shadow: var(--shadow); pointer-events: auto; }
+.pin { position: fixed; left: -2px; top: -34px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% 50% 50% 2px; background: var(--island); box-shadow: var(--shadow), 0 0 0 1px var(--hover); pointer-events: auto; }
+.pin:hover { box-shadow: var(--ring); }
+.pin .avatar-badge { width: 26px; height: 26px; }
 #pinCatcher { position: absolute; inset: 0; z-index: 3; cursor: crosshair; background: color-mix(in srgb, var(--accent) 6%, transparent); }
-#commentsPanel { position: absolute; z-index: 5; top: 64px; right: 16px; bottom: 64px; width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--island); box-shadow: var(--shadow); }
-#commentsPanel[hidden], #pinCatcher[hidden] { display: none; }
+
+#commentPopover, #commentsPanel { position: absolute; background: var(--island); box-shadow: var(--shadow), 0 0 0 1px var(--hover); }
+#commentPopover { position: fixed; z-index: 101; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 10px; width: min(300px, calc(100% - 32px)); max-height: min(420px, calc(100% - 16px)); padding: 12px; border-radius: 14px; }
+#commentPopover.anchored { left: 0; right: auto; top: 0; }
+#commentPopover header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#commentPopover header div { display: flex; gap: 2px; }
+#commentPopover header .icon-button { width: 28px; height: 28px; }
+#commentPopover header svg { width: 16px; height: 16px; }
+#commentPopover .messages { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
+
+#commentsPanel { z-index: 5; top: 64px; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 12px; width: min(300px, calc(100% - 32px)); padding: 14px; border-radius: 14px; }
 #commentsPanel header { display: flex; align-items: center; justify-content: space-between; }
 #commentsPanel h2 { margin: 0; font-size: 16px; }
-#commentsPanel p { margin: 0; }
-#commentHint:empty, #commentDraft:empty, .comment-form .error:empty { display: none; }
-#commentList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; flex: 1; }
-#commentList .none { color: var(--muted); text-align: center; padding: 24px 0; }
-.thread { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--hover); border-radius: 12px; }
-.thread.resolved { opacity: .6; }
-.thread .restore { align-self: flex-start; }
-.comment-message + .comment-message { padding-left: 12px; border-left: 2px solid var(--accent-soft); }
-.comment-head { display: flex; align-items: baseline; gap: 8px; }
-.comment-head small { color: var(--muted); font-size: 11.5px; }
-.comment-message p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.comment-form { display: flex; flex-direction: column; gap: 6px; }
-.comment-form input, .comment-form textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--hover); border-radius: 10px; background: var(--ground); color: var(--ink); font: inherit; resize: vertical; }
-.comment-form .primary { align-self: flex-end; height: 32px; }
+#commentsPanel p, #commentPopover p { margin: 0; }
+.comment-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ground); }
+.comment-tabs button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.comment-tabs button[aria-pressed="true"] { background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
+#commentAdd { justify-content: center; }
+#commentHint:empty, .composer .error:empty { display: none; }
+#commentHint { color: var(--muted); font-size: 13px; }
+#commentList { margin: 0 -6px; padding: 0 6px; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1; }
+#commentList .none { color: var(--muted); text-align: center; padding: 32px 8px; }
+.card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 10px 8px; text-align: left; }
+.card:hover { background: var(--hover); }
+.card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.card .replies { color: var(--accent); font-weight: 600; }
+
+.comment-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.comment-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment-head small { margin-left: auto; flex: none; color: var(--muted); font-size: 11.5px; }
+.comment-head .verified { color: var(--accent); font-size: 12px; }
+.comment-message { display: flex; flex-direction: column; gap: 4px; }
+.comment-message p { padding-left: 32px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 4px; border: 1px solid var(--hover); border-radius: 12px; background: var(--ground); }
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea { flex: 1; min-width: 0; max-height: 120px; padding: 6px 8px; border: 0; background: none; color: var(--ink); font: inherit; resize: none; field-sizing: content; outline: 0; }
+.composer .send { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.composer .send svg { width: 16px; height: 16px; }
+.composer:has(textarea:placeholder-shown) .send { opacity: .4; }
+.composer .send[aria-busy="true"]::before { margin: 0; }
+.composer .send[aria-busy="true"] svg { display: none; }
+.composer .error { width: 100%; padding: 0 8px 4px; }
+
 #commentsButton { position: relative; }
 #commentsButton[hidden] { display: none; }
 #commentCount:empty { display: none; }
 #commentCount { position: absolute; top: -2px; right: -2px; min-width: 16px; padding: 0 3px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 16px; }
 
+/* A guest's name in the top bar, and the dialog that asks it. */
+.guest-name { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; }
+.guest-name:hover { box-shadow: var(--ring); }
+#joinDialog { text-align: center; }
+#joinAvatar { width: 56px; height: 56px; margin: 0 auto; font-size: 24px; }
+.join-name { display: flex; gap: 8px; }
+.join-name input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--hover); border-radius: 10px; background: var(--ground); }
+#joinDialog .primary { justify-content: center; }
+
 @media (max-width: 700px) {
-  #commentsPanel { top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; max-height: 60%; }
+  /* Above the editor's own bottom bar. */
+  #commentsPanel { z-index: 100; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; max-height: 60%; }
+  #commentPopover, #commentPopover.anchored { z-index: 101; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; transform: none !important; }
 }

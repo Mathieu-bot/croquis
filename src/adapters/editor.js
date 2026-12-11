@@ -147,6 +147,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     /** The point of the drawing under a point of the page. */
     toScene: (x, y) => view && { x: (x - view.offsetLeft) / view.zoom.value - view.scrollX, y: (y - view.offsetTop) / view.zoom.value - view.scrollY },
 
+    /** Brings a point of the drawing to the middle of the screen. */
+    focusOn: ({ x, y }) => view && api?.updateScene({ appState: { scrollX: view.width / 2 / view.zoom.value - x, scrollY: view.height / 2 / view.zoom.value - y } }),
+
     /** Shows a newer version of the open drawing, keeping where the user is looking. */
     refresh(scene) {
       api?.addFiles(Object.values(scene.files ?? {}));

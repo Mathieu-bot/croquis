@@ -7,6 +7,8 @@ import { showView } from "./screens.js";
 import { showSync, describeError } from "./shell.js";
 import { createSpaceStorage } from "../app/space-storage.js";
 import { createSyncEngine } from "../app/sync-engine.js";
+import { askName, guestName, paintAvatar } from "./guest.js";
+import { drawingName } from "../domain/paths.js";
 import { t } from "./i18n.js";
 
 const POLL = 10_000;
@@ -19,8 +21,9 @@ const POLL = 10_000;
  * @param {import("../ports/clock.js").Clock} deps.clock
  * @param {(onSceneChange: (fingerprint: string) => void) => object} deps.makeEditor
  * @param {(editor: object) => { show: (spaces: object[]) => void, hide: () => void }} deps.makeComments
+ * @param {() => boolean} deps.signedIn   a signed-in visitor goes by their GitHub name
  */
-export async function openVisit({ link, spaces, cipher, clock, makeEditor, makeComments }) {
+export async function openVisit({ link, spaces, cipher, clock, makeEditor, makeComments, signedIn }) {
   showLoading(t("visit.opening"));
   let engine = null;
   const editor = makeEditor((fingerprint) => engine.noteChange(fingerprint));
@@ -36,6 +39,21 @@ export async function openVisit({ link, spaces, cipher, clock, makeEditor, makeC
     onRetarget: showDrawingTitle,
     onError: (err) => showSync("error", err.key ?? "sync.retry"),
   });
+
+  // A guest who may write picks the name the others will see, once, while the drawing shows behind.
+  function welcomeGuest(path, canEdit) {
+    const button = $("guestName");
+    const wear = (name) => {
+      paintAvatar($("guestAvatar"), name);
+      button.title = `${name} · ${t("join.rename")}`;
+      button.setAttribute("aria-label", button.title);
+      button.hidden = false;
+    };
+    const choose = async () => wear(await askName({ title: drawingName(path), canEdit }));
+    button.onclick = choose;
+    if (guestName()) wear(guestName());
+    else choose();
+  }
 
   async function load() {
     const { entries, meta } = await storage.list();
@@ -80,6 +98,7 @@ export async function openVisit({ link, spaces, cipher, clock, makeEditor, makeC
     editor.mount(entry.path, scene, { readOnly: !canEdit });
     showView("editorView");
     commentsPanel.show([{ id: link.id, key: link.key, comments: policy }]);
+    if (!signedIn() && (canEdit || policy === "anyone")) welcomeGuest(entry.path, canEdit);
     window.addEventListener("beforeunload", (e) => {
       if (!engine.hasPendingWork) return;
       engine.flush();
