@@ -141,7 +141,7 @@ const sharing = createSharing(shared);
 const folders = createSharedFolders(shared);
 const members = createMembers({ folders, onChanged: () => home.render() });
 const share = createShare({ sharing });
-const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() }), editor, signedIn: () => true });
+const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() }), editor, signedIn: () => true, owns: true });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });

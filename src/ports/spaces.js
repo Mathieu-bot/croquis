@@ -28,6 +28,7 @@
  * @property {(id: string) => Promise<{ id: string, parentId: string|null, login: string|null, resolved: boolean, created: number, data: Uint8Array }[]>} comments
  * @property {(id: string, commentId: string, bytes: Uint8Array, parentId?: string) => Promise<void>} addComment
  * @property {(id: string, commentId: string, resolved: boolean) => Promise<void>} resolveComment
+ * @property {(id: string, commentId: string) => Promise<void>} deleteComment   the owner only; a thread goes with its replies
  * @property {(id: string, inviteToken: string, publicKey: string, proof: string) => Promise<void>} join
  * @property {(id: string, userId: number) => Promise<void>} removeMember
  */

@@ -27,3 +27,24 @@ test("a pinned comment, its reply and its resolution are read back with their au
   assert.deepEqual(thread.replies.map((r) => [r.author, r.verified, r.text]), [["alice", true, "done"]]);
   assert.ok(!server.sent.some((body) => Buffer.from(body).toString("latin1").includes("arrow")));
 });
+
+test("the owner deletes a reply, then a thread with its replies; a guest cannot", async () => {
+  const server = createSpaceServer();
+  const owner = server.client("alice");
+  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const guest = createComments({ spaces: server.client("bob", 2), cipher });
+  const mine = createComments({ spaces: owner, cipher });
+  await guest.add(space, { text: "buy now" });
+  await guest.add(space, { text: "keep me" });
+  const spam = (await mine.list(space)).find((th) => th.text === "buy now");
+  await guest.add(space, { text: "cheap", parentId: spam.id });
+  await guest.add(space, { text: "very cheap", parentId: spam.id });
+
+  await assert.rejects(guest.remove(space, spam.id), { key: "error.shareRefused" });
+  const [reply] = (await mine.list(space)).find((th) => th.id === spam.id).replies;
+  await mine.remove(space, reply.id);
+  assert.equal((await mine.list(space)).find((th) => th.id === spam.id).replies.length, 1);
+  await mine.remove(space, spam.id);
+  assert.deepEqual((await guest.list(space)).map((th) => th.text), ["keep me"]);
+  await assert.rejects(guest.add(space, { text: "late", parentId: spam.id }), { key: "error.threadGone" });
+});

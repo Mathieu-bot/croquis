@@ -5,7 +5,7 @@ function element(tag = "div") {
   const attributes = new Map();
   const listeners = {};
   const node = {
-    tagName: tag, className: "", children: [], hidden: false, disabled: false, value: "", style: {}, offsetWidth: 0, offsetHeight: 0,
+    tagName: tag, className: "", children: [], hidden: false, disabled: false, value: "", style: {}, dataset: {}, offsetWidth: 0, offsetHeight: 0,
     classList: { toggle: () => {} },
     get childNodes() { return node.children; },
     set textContent(text) { node.children = [String(text)]; },

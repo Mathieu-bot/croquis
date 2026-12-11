@@ -107,7 +107,26 @@ test("too large a drawing is refused, and so is a flood of posts", async () => {
   assert.equal(last.status, 429);
 });
 
-test("comments count against their owner's account, across all of its spaces", async () => {
+test("only the owner deletes a comment, and a thread goes with its replies", async () => {
+  const { call, create } = await server();
+  const id = await create({ mode: "edit", writeToken: WRITE, comments: "anyone" });
+  const post = (commentId, parentId) => call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": commentId, ...(parentId && { "X-Parent-Id": parentId }) }, body: Uint8Array.of(1) });
+  for (const [c, parent] of [["t1"], ["r1", "t1"], ["r2", "t1"], ["t2"]]) assert.equal((await post(c, parent)).status, 201);
+  const remove = (c, options) => call("DELETE", `/${id}/comments/${c}`, options);
+  const ids = async () => (await call("GET", `/${id}/comments`)).data.comments.map((c) => c.id).sort();
+  assert.equal((await remove("t1")).status, 401);
+  assert.equal((await remove("t1", { headers: { "X-Write": WRITE } })).status, 401); // the edit secret is not ownership
+  assert.equal((await remove("t1", { as: "bob" })).status, 403);
+  assert.equal((await remove("r1", { as: "alice", origin: "https://evil.example" })).status, 403);
+  assert.deepEqual(await ids(), ["r1", "r2", "t1", "t2"]);
+  assert.equal((await remove("r1", { as: "alice" })).status, 204);
+  assert.deepEqual(await ids(), ["r2", "t1", "t2"]);
+  assert.equal((await remove("t1", { as: "alice" })).status, 204);
+  assert.deepEqual(await ids(), ["t2"]);
+  assert.equal((await remove("t1", { as: "alice" })).status, 204); // deleted from another device meanwhile
+});
+
+test("comments count against their owner's account, across all of its spaces, until the owner deletes them", async () => {
   const { call, create } = await server();
   const spaces = [await create({ comments: "anyone" }), await create({ comments: "anyone" })];
   const bytes = new Uint8Array(LIMITS.comment);
@@ -117,6 +136,21 @@ test("comments count against their owner's account, across all of its spaces", a
   }
   const over = await call("POST", `/${spaces[0]}/comments`, { as: "bob", headers: { "X-Comment-Id": "over" }, body: bytes });
   assert.deepEqual([over.status, over.data.error], [413, "quota_full"]);
+  assert.equal((await call("DELETE", `/${spaces[0]}/comments/c0`, { as: "alice" })).status, 204);
+  assert.equal((await call("POST", `/${spaces[0]}/comments`, { as: "bob", headers: { "X-Comment-Id": "over" }, body: bytes })).status, 201);
+});
+
+test("a reply goes only under a thread that is still there", async () => {
+  const { call, create } = await server();
+  const id = await create({ comments: "anyone" });
+  const post = (commentId, parentId) => call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": commentId, ...(parentId && { "X-Parent-Id": parentId }) }, body: Uint8Array.of(1) });
+  assert.equal((await post("t1")).status, 201);
+  assert.equal((await post("r1", "t1")).status, 201);
+  const under = await post("r2", "r1");
+  assert.deepEqual([under.status, under.data.error], [409, "thread_gone"]);
+  assert.equal((await post("r3", "nowhere")).status, 409);
+  assert.equal((await call("DELETE", `/${id}/comments/t1`, { as: "alice" })).status, 204);
+  assert.equal((await post("r4", "t1")).status, 409);
 });
 
 test("comments follow the link's policy", async () => {

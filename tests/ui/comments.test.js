@@ -12,6 +12,31 @@ installFakeDom();
 const { createCommentsPanel } = await import("../../src/ui/comments.js"); // its imports read the page at once
 initLanguage({ getItem: () => null }, ["fr"]);
 
+const EDITOR = { toScreen: (at) => at, toScene: (x, y) => ({ x, y }), focusOn() {}, watchView() {} };
+
+// A panel over a drawing shared with comments, with one thread from a guest, open in its popover.
+async function sharedDrawing(options) {
+  const { $, document } = installFakeDom();
+  let refresh;
+  const { setInterval: every } = globalThis;
+  globalThis.setInterval = (run) => ((refresh = run), 0);
+  const server = createSpaceServer();
+  const cipher = createCipher();
+  const owner = server.client("alice");
+  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey(), comments: "anyone" };
+  const guest = createComments({ spaces: server.client(), cipher });
+  const mine = createComments({ spaces: owner, cipher });
+  try {
+    await guest.add(space, { text: "Achetez", name: "Spam", at: { x: 1, y: 2 } });
+    createCommentsPanel({ comments: mine, editor: EDITOR, ...options }).show([space]);
+  } finally {
+    globalThis.setInterval = every;
+  }
+  await until(() => $("commentList").querySelector(".card"));
+  $("commentList").querySelector(".card").click();
+  return { $, document, space, guest, mine, refresh };
+}
+
 async function until(condition) {
   for (let i = 0; i < 200 && !condition(); i++) await new Promise((r) => setTimeout(r, 5));
   assert.ok(condition(), String(condition));
@@ -71,6 +96,50 @@ test("a guest pins a comment, replies without losing what is typed, then resolve
   assert.match($("commentList").textContent, /Dans quel sens \?/);
 
   $("commentList").querySelector(".card").click();
+  document.fire("keydown", { key: "Escape" });
+  assert.equal(popover.hidden, true);
+});
+
+test("the owner deletes a reply, then the whole thread, each after a second click", async () => {
+  const { $, space, guest, mine, refresh } = await sharedDrawing({ signedIn: () => true, owns: true });
+  const popover = $("commentPopover");
+  const messages = () => popover.querySelector(".messages").children.length;
+  const [thread] = await mine.list(space);
+  await guest.add(space, { text: "Encore", name: "Spam", parentId: thread.id });
+  refresh();
+  await until(() => messages() === 2);
+
+  const [root, reply] = popover.querySelectorAll(".delete");
+  root.click();
+  assert.equal(root.textContent, "Supprimer avec sa réponse ?");
+  assert.equal((await mine.list(space))[0].replies.length, 1); // one click deletes nothing
+  reply.click();
+  reply.click();
+  await until(() => messages() === 1);
+  popover.querySelector(".delete").click();
+  popover.querySelector(".delete").click();
+  await until(() => popover.hidden && $("pins").children.length === 0);
+  assert.deepEqual(await mine.list(space), []);
+  assert.match($("commentList").textContent, /Aucun commentaire/);
+});
+
+test("a visitor, even signed in, or the owner signed out, sees no way to delete", async () => {
+  for (const options of [{ signedIn: () => true }, { signedIn: () => false, owns: true }]) {
+    const { $ } = await sharedDrawing(options);
+    assert.equal($("commentPopover").hidden, false);
+    assert.equal($("commentPopover").querySelectorAll(".delete").length, 0);
+  }
+});
+
+test("a thread deleted elsewhere says so in its open popover", async () => {
+  const { $, document, space, mine, refresh } = await sharedDrawing({ signedIn: () => false });
+  const popover = $("commentPopover");
+  popover.querySelector("textarea").value = "à moitié écrit";
+  await mine.remove(space, (await mine.list(space))[0].id);
+  refresh();
+  await until(() => /Cette discussion a été supprimée/.test(popover.textContent));
+  assert.equal(popover.hidden, false);
+  assert.equal(popover.querySelector("textarea"), null);
   document.fire("keydown", { key: "Escape" });
   assert.equal(popover.hidden, true);
 });

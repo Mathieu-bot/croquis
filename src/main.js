@@ -221,7 +221,8 @@ const previews = createPreviewCache();
 
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
-const comments = visit ? null : createCommentsPanel({ comments: createComments({ spaces, cipher }), editor, signedIn: () => session.signedIn });
+// This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
+const comments = visit ? null : createCommentsPanel({ comments: createComments({ spaces, cipher }), editor, signedIn: () => session.signedIn, owns: true });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
 
 function showHome() {

@@ -39,5 +39,8 @@ export function createComments({ spaces, cipher, newId = () => crypto.randomUUID
     },
 
     resolve: (space, id, resolved) => spaces.resolveComment(space.id, id, resolved),
+
+    /** The owner only: gone for everyone, a thread with its replies. */
+    remove: (space, id) => spaces.deleteComment(space.id, id),
   };
 }

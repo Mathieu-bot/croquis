@@ -31,6 +31,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
     } catch {
       reason = undefined;
     }
+    if (reason === "thread_gone") throw new UserError("error.threadGone");
     if (reason === "invitation_expired") throw Object.assign(new UserError("error.inviteExpired"), { status: res.status });
     if (res.status === 413) throw new UserError(reason === "too_large" ? "error.shareTooLarge" : "error.shareQuota");
     throw Object.assign(new UserError(REFUSALS[res.status] ?? "error.shareUnavailable"), { status: res.status });
@@ -78,6 +79,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
       await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": commentId, ...(parentId && { "X-Parent-Id": parentId }) }, body: bytes });
     },
     resolveComment: async (id, commentId, resolved) => void (await json("PATCH", `/${id}/comments/${commentId}`, { resolved })),
+    deleteComment: async (id, commentId) => void (await call("DELETE", `/${id}/comments/${commentId}`)),
 
     join: async (id, inviteToken, publicKey, proof) => void (await json("POST", `/${id}/members`, { publicKey, proof }, { "X-Invite": inviteToken })),
     /** `userId` "me" leaves the folder. */

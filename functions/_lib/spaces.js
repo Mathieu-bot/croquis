@@ -208,6 +208,8 @@ async function addComment({ db, request, space, user, now }) {
   const id = request.headers.get("X-Comment-Id");
   const parentId = request.headers.get("X-Parent-Id");
   if (!ID.test(id ?? "") || (parentId !== null && !ID.test(parentId))) refuse(400, "bad_request");
+  // shortcut: a thread deleted between this check and the insert keeps one unseen reply; make the insert conditional if that ever matters.
+  if (parentId !== null && !(await first(db, "SELECT 1 AS found FROM comments WHERE space_id = ? AND id = ? AND parent_id IS NULL", space.id, parentId))) refuse(409, "thread_gone");
   const bytes = await readBytes(request, LIMITS.comment);
   if (!bytes?.length) refuse(413, "too_large");
   if ((await first(db, "SELECT COUNT(*) AS n FROM comments WHERE space_id = ?", space.id)).n >= LIMITS.comments) refuse(413, "too_many_comments");
@@ -226,6 +228,13 @@ async function resolveComment({ db, request, space, user, now }, commentId) {
   const body = await readJson(request);
   if (typeof body?.resolved !== "boolean") refuse(400, "bad_request");
   if (!(await run(db, "UPDATE comments SET resolved = ? WHERE space_id = ? AND id = ?", body.resolved ? 1 : 0, space.id, commentId))) refuse(404, "not_found");
+  return reply(204);
+}
+
+// The owner takes a comment down (spam, say): a thread goes with its replies, and their bytes stop counting at once.
+// Already gone (deleted from another device) is not an error.
+async function deleteComment({ db, space }, commentId) {
+  await run(db, "DELETE FROM comments WHERE space_id = ? AND (id = ? OR parent_id = ?)", space.id, commentId, commentId);
   return reply(204);
 }
 
@@ -266,7 +275,7 @@ function route(method, [, second, third, ...rest]) {
   }
   if (second === "comments") {
     if (third === undefined) return { GET: [listComments, "read"], POST: [addComment, "read"] }[method];
-    return { PATCH: [resolveComment, "read"] }[method];
+    return { PATCH: [resolveComment, "read"], DELETE: [deleteComment, "owner"] }[method];
   }
   if (second === "members") {
     if (third === undefined) return { POST: [join, "anyone"] }[method];
