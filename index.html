@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-kcezYBtDz/VBTzScAxcb8DDmvnB57ZKTF9u5VUbHhiU='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-aicBulHF0+JKPfoj55JzxMQe3lAZ8jyHBHqVZkKdi/g='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- versioned files: written by npm run stamp -->
-  <link rel="stylesheet" href="/src/styles/base.css?v=50172d27ea70">
+  <link rel="stylesheet" href="/src/styles/base.css?v=0a89e56bdee7">
   <link rel="stylesheet" href="/src/styles/login.css?v=1d5492c7c128">
   <link rel="stylesheet" href="/src/styles/home.css?v=b42760407a01">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=3eeadb0264ec">
-  <link rel="stylesheet" href="/src/styles/editor.css?v=a7f12fd13f52">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=c3186e7f4548">
+  <link rel="stylesheet" href="/src/styles/editor.css?v=6ee8a4edcea0">
   <link rel="stylesheet" href="/src/styles/comments.css?v=8a7619dd6d2e">
   <script type="importmap">
 {
@@ -20,7 +20,7 @@
     "/src/main.js": "/src/main.js?v=40d313fab645",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=66cc4ca370eb",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=aec61ed6b82d",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=bdad75532154",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -71,12 +71,12 @@
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
-    "/src/ui/live.js": "/src/ui/live.js?v=f0fe5e09633c",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=5416e1fd5df1",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=514cc08f1185",
+    "/src/ui/live.js": "/src/ui/live.js?v=e6e2b8bbdf3f",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=015dc2ae0d6f",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=ffa1314b1eaf",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
-    "/src/ui/share.js": "/src/ui/share.js?v=6c178e7f2ab3",
+    "/src/ui/share.js": "/src/ui/share.js?v=f9c2425d9bea",
     "/src/ui/shell.js": "/src/ui/shell.js?v=18e5bdca85af",
     "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
     "/src/ui/trash.js": "/src/ui/trash.js?v=edc6c2fd2387",
@@ -87,7 +87,7 @@
   <link rel="modulepreload" href="/src/main.js?v=40d313fab645">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=66cc4ca370eb">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=aec61ed6b82d">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=bdad75532154">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -138,12 +138,12 @@
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
-  <link rel="modulepreload" href="/src/ui/live.js?v=f0fe5e09633c">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=5416e1fd5df1">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=514cc08f1185">
+  <link rel="modulepreload" href="/src/ui/live.js?v=e6e2b8bbdf3f">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=015dc2ae0d6f">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=ffa1314b1eaf">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
-  <link rel="modulepreload" href="/src/ui/share.js?v=6c178e7f2ab3">
+  <link rel="modulepreload" href="/src/ui/share.js?v=f9c2425d9bea">
   <link rel="modulepreload" href="/src/ui/shell.js?v=18e5bdca85af">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
   <link rel="modulepreload" href="/src/ui/trash.js?v=edc6c2fd2387">
@@ -286,38 +286,75 @@
     </div>
   </dialog>
   <dialog id="share" class="panel" aria-labelledby="shareTitle">
-    <header class="dialog-head">
-      <span class="dialog-icon violet"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/></svg></span>
-      <div><h2 id="shareTitle"></h2></div>
-      <button class="icon-button" type="button" data-close data-t-label="history.close"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </header>
-    <section class="share-block" id="liveSection" hidden>
-      <h3 data-t="live.title"></h3>
-      <p data-t="live.hint"></p>
-      <button class="primary big" type="button" id="liveStart"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="live.start"></span></button>
-      <div class="live-on" id="liveOn" hidden>
-        <label class="field"><span data-t="live.name"></span><input id="liveName" maxlength="40" autocomplete="off"></label>
-        <div class="live-link"><input id="liveLink" readonly data-t-label="live.link"><span id="liveCopy"></span></div>
-        <button class="secondary" type="button" id="liveStop" data-t="live.stop"></button>
+    <div class="tabs" id="shareTabs" role="group" hidden>
+      <button type="button" id="tabLink" aria-pressed="true"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/></svg><span data-t="share.link"></span></button>
+      <button type="button" id="tabLive" aria-pressed="false"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg><span data-t="live.title"></span></button>
+    </div>
+    <section class="share-pane" id="linkSection">
+      <div class="share-head">
+        <span class="share-tile"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/></svg></span>
+        <div><h2 id="shareTitle"></h2><p data-t="share.subtitle"></p></div>
       </div>
-      <p class="error" id="liveError" role="alert"></p>
-      <p class="or" data-t="share.or"></p>
-    </section>
-    <section class="share-block">
-      <h3 data-t="share.link"></h3>
-      <p data-t="share.hint"></p>
-      <div class="share-new">
-        <label class="field"><span data-t="share.modeLabel"></span>
+      <div class="callout">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/></svg>
+        <div><strong data-t="share.noteTitle"></strong><p data-t="share.hint"></p></div>
+      </div>
+      <label class="field"><span data-t="share.modeLabel"></span>
+        <span class="choice">
+          <span class="choice-icon" id="shareModeIcon"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span>
+          <span class="choice-text"><strong id="shareModeName"></strong><small id="shareModeHelp"></small></span>
           <select id="shareMode"><option value="read" data-t="share.read"></option><option value="edit" data-t="share.edit"></option></select>
-        </label>
-        <label class="field"><span data-t="share.commentsLabel"></span>
+        </span>
+      </label>
+      <label class="field"><span data-t="share.commentsLabel"></span>
+        <span class="choice">
+          <span class="choice-icon"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span>
+          <span class="choice-text"><strong id="shareCommentsName"></strong><small id="shareCommentsHelp"></small></span>
           <select id="shareComments"><option value="off" data-t="share.commentsOff"></option><option value="anyone" data-t="share.commentsAnyone"></option><option value="signed-in" data-t="share.commentsSigned"></option></select>
-        </label>
-      </div>
-      <button class="primary big" type="button" id="shareCreate"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/></svg><span data-t="share.create"></span></button>
+        </span>
+      </label>
       <div class="dialog-status" id="shareStatus"></div>
       <ul class="rows" id="shareLinks"></ul>
       <p class="error" id="shareError" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="secondary" type="button" data-close data-t="dialog.cancel"></button>
+        <button class="primary" type="button" id="shareCreate"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/></svg><span data-t="share.create"></span></button>
+      </div>
+    </section>
+    <section class="share-pane" id="liveSection" hidden>
+      <div class="share-head">
+        <span class="share-tile"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg></span>
+        <div><h2 id="liveTitle"></h2><p data-t="live.subtitle"></p></div>
+      </div>
+      <div class="callout">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+        <div><strong data-t="live.title"></strong><p data-t="live.hint"></p></div>
+      </div>
+      <!-- One way to join and one right today: shown as facts, not as lists. -->
+      <div class="live-facts" id="liveFacts">
+        <div class="field"><span data-t="live.whoLabel"></span>
+          <span class="choice fixed">
+            <span class="choice-icon"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg></span>
+            <span class="choice-text"><strong data-t="live.who"></strong><small data-t="live.whoHelp"></small></span>
+          </span>
+        </div>
+        <div class="field"><span data-t="live.rightsLabel"></span>
+          <span class="choice fixed">
+            <span class="choice-icon"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg></span>
+            <span class="choice-text"><strong data-t="share.edit"></strong><small data-t="share.editHelp"></small></span>
+          </span>
+        </div>
+      </div>
+      <div class="live-on" id="liveOn" hidden>
+        <label class="field"><span data-t="live.name"></span><input id="liveName" maxlength="40" autocomplete="off"></label>
+        <div class="field"><span data-t="live.link"></span><div class="live-link"><input id="liveLink" readonly data-t-label="live.link"><span id="liveCopy"></span></div></div>
+      </div>
+      <p class="error" id="liveError" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="secondary" type="button" data-close id="liveClose"></button>
+        <button class="primary" type="button" id="liveStart"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="live.start"></span></button>
+        <button class="primary danger" type="button" id="liveStop" data-t="live.stop" hidden></button>
+      </div>
     </section>
   </dialog>
   <dialog id="members" class="panel" aria-labelledby="membersTitle">

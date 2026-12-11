@@ -10,6 +10,27 @@ const COPIED_FOR = 2000;
 
 export const shareLink = (record) => `${location.origin}/#view=${record.id}.${record.key}`;
 
+// What each choice means, under its name in the card that holds the list.
+const MODES = {
+  read: ["share.read", "share.readHelp", "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+  edit: ["share.edit", "share.editHelp", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"],
+};
+const COMMENTS = {
+  off: ["share.commentsOff", "share.commentsOffHelp"],
+  anyone: ["share.commentsAnyone", "share.commentsAnyoneHelp"],
+  "signed-in": ["share.commentsSigned", "share.commentsSignedHelp"],
+};
+
+function showChoices() {
+  const [mode, modeHelp, icon] = MODES[$("shareMode").value] ?? MODES.read;
+  $("shareModeName").textContent = t(mode);
+  $("shareModeHelp").textContent = t(modeHelp);
+  $("shareModeIcon").replaceChildren(svgIcon(icon, { class: "glyph" }));
+  const [comments, commentsHelp] = COMMENTS[$("shareComments").value] ?? COMMENTS.off;
+  $("shareCommentsName").textContent = t(comments);
+  $("shareCommentsHelp").textContent = t(commentsHelp);
+}
+
 // Unmistakable for a moment: the button turns green with a tick, then offers to copy again.
 function showCopied(button) {
   clearTimeout(Number(button.dataset.revert));
@@ -43,6 +64,8 @@ export function copyButton(value) {
 /** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void, onOpen?: (path: string) => void }} deps */
 export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }) {
   let path = null;
+  $("shareMode").addEventListener("change", showChoices);
+  $("shareComments").addEventListener("change", showChoices);
 
   $("shareCreate").addEventListener("click", () => runBusy($("shareCreate"), t("share.creating"), async () => {
     const asked = path;
@@ -52,7 +75,9 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
       onChanged(asked);
       if (path !== asked) return;
       render();
-      copy(shareLink(record), $("shareLinks").querySelector(`[data-id="${CSS.escape(record.id)}"] .copy`));
+      const button = $("shareLinks").querySelector(`[data-id="${CSS.escape(record.id)}"] .copy`);
+      button?.scrollIntoView({ block: "nearest" }); // the new link may sit below the fold
+      copy(shareLink(record), button);
     } catch (err) {
       console.error(err);
       $("shareError").textContent = describeError(err);
@@ -101,6 +126,7 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
       $("shareError").textContent = "";
       $("shareLinks").replaceChildren();
       $("shareStatus").replaceChildren(loader(t("share.loading")));
+      showChoices();
       $("share").showModal();
       onOpen(drawing);
       try {

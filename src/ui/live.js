@@ -1,5 +1,6 @@
 // Drawing together on screen: the owner starts and stops from the share dialog, a guest arrives by link.
 import { $, runBusy } from "./dom.js";
+import { drawingName } from "../domain/paths.js";
 import { copyButton } from "./share.js";
 import { askName, guestName, keepName, suggestName } from "./guest.js";
 import { describeError } from "./shell.js";
@@ -33,15 +34,33 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
   let path = null; // the drawing the dialog is about
   let room = null; // the one being drawn in
 
+  const offered = () => available && Boolean(path) && openPath() === path;
+
+  /** The dialog holds both ways of sharing, one tab each; live only for the drawing in the editor. */
+  function showTab(live) {
+    $("liveSection").hidden = !live;
+    $("linkSection").hidden = live;
+    $("tabLive").setAttribute("aria-pressed", live);
+    $("tabLink").setAttribute("aria-pressed", !live);
+    $("share").setAttribute("aria-labelledby", live ? "liveTitle" : "shareTitle");
+  }
+
   function render() {
-    $("liveSection").hidden = !available || !path || openPath() !== path;
+    $("shareTabs").hidden = !offered();
     $("liveStart").hidden = session.active;
+    $("liveStop").hidden = !session.active;
+    $("liveFacts").hidden = session.active;
     $("liveOn").hidden = !session.active;
+    // "Cancel" would read as ending the session once it runs.
+    $("liveClose").textContent = t(session.active ? "history.close" : "dialog.cancel");
     if (!session.active) return;
     $("liveLink").value = liveAddress(room);
     $("liveName").value = nameToWear();
     $("liveCopy").replaceChildren(copyButton(liveAddress(room)));
   }
+
+  $("tabLink").addEventListener("click", () => showTab(false));
+  $("tabLive").addEventListener("click", () => showTab(true));
 
   $("liveStart").addEventListener("click", () => runBusy($("liveStart"), t("live.starting"), async () => {
     const asked = path;
@@ -80,7 +99,9 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
     show(drawing) {
       path = drawing;
       $("liveError").textContent = "";
+      $("liveTitle").textContent = t("live.heading", { name: drawingName(drawing) });
       render();
+      showTab(offered() && session.active); // during a session, its link is what one comes back for
     },
 
     /** The drawing is left: stop before another one is shown. */
