@@ -40,8 +40,10 @@ export function shareView(path) {
  */
 export function createSharing({ storage, engine, spaces, cipher, records, bases, onPulled, onError }) {
   const waiting = new Set(); // ids with a publication already queued
+  const starting = new Map(); // drawings whose notes space is being made
 
   const shares = () => records.known().filter((r) => r.kind === "share" && !r.revoked);
+  const notesOf = (path) => records.known().find((r) => r.kind === "notes" && r.path === path);
   const drop = async (id) => {
     await records.update((all) => all.filter((r) => r.id !== id));
     bases.drop(id);
@@ -98,6 +100,33 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
   return {
     /** The live links of a drawing, from the records already read. */
     links: (path) => shares().filter((r) => r.path === path),
+    /** The private notes space of a drawing, if it has one already. */
+    notes: notesOf,
+    /** Every space the comments of a drawing live in: its links, and its notes. */
+    commentSpaces: (path) => [...shares().filter((r) => r.path === path), ...[notesOf(path)].filter(Boolean)],
+
+    /** The notes space of a drawing, made on the first call: comments for its owner alone, with no drawing published. */
+    startNotes(path) {
+      if (!starting.has(path)) {
+        starting.set(path, engine.exclusive(async () => {
+          await records.load();
+          if (notesOf(path)) return notesOf(path);
+          const id = await spaces.create({ kind: "notes", mode: "read", comments: "signed-in" });
+          const record = { id, kind: "notes", key: cipher.newKey(), mode: "read", comments: "signed-in", path };
+          try {
+            await records.update((all) => (all.some((r) => r.kind === "notes" && r.path === path) ? all : [...all, record])); // another device may have been first
+          } catch (err) {
+            await spaces.destroy(id).catch(() => {});
+            throw err;
+          }
+          const kept = notesOf(path);
+          if (kept.id !== id) await spaces.destroy(id).catch(() => {});
+          return kept;
+        }).finally(() => starting.delete(path)));
+      }
+      return starting.get(path);
+    },
+
     isShared: (path) => shares().some((r) => isInside(r.path, path)),
     load: () => records.load(),
 
@@ -154,12 +183,13 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     // The next two run inside the queue, as part of the move or deletion itself.
 
     async moved(from, to) {
-      if (!(await records.load()).some((r) => r.kind === "share" && isInside(r.path, from))) return;
-      await records.update((all) => all.map((r) => (r.kind === "share" && isInside(r.path, from) ? { ...r, path: to + r.path.slice(from.length) } : r)));
+      const follows = (r) => (r.kind === "share" || r.kind === "notes") && isInside(r.path, from);
+      if (!(await records.load()).some(follows)) return;
+      await records.update((all) => all.map((r) => (follows(r) ? { ...r, path: to + r.path.slice(from.length) } : r)));
     },
 
     async deleted(path) {
-      const doomed = (await records.load()).filter((r) => r.kind === "share" && isInside(r.path, path));
+      const doomed = (await records.load()).filter((r) => (r.kind === "share" || r.kind === "notes") && isInside(r.path, path));
       for (const record of doomed) {
         try {
           await spaces.destroy(record.id);

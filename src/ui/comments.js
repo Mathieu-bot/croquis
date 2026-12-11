@@ -2,6 +2,7 @@
 // panel listing them all. Texts are only ever set with textContent: they come from anyone holding the link.
 import { $, runBusy, svgIcon } from "./dom.js";
 import { describeError } from "./shell.js";
+import { enhanceSelect } from "./select.js";
 import { guestName, paintAvatar } from "./guest.js";
 import { t, plural, uiLanguage } from "./i18n.js";
 import { relativeTime } from "../domain/time.js";
@@ -13,6 +14,8 @@ const CHECK = "M5 12l5 5 9-10";
 const REOPEN = "M4 12a8 8 0 1 0 3-6M4 4v4h4";
 const CLOSE = "M6 6l12 12M18 6 6 18";
 const TRASH = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13";
+const PINS = "skizz-pins"; // "off": the pins are hidden on this device
+const LOCK = "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z";
 const GAP = 18; // between a pin and the thread beside it
 
 const element = (tag, className, text) => {
@@ -62,13 +65,20 @@ const message = (comment) => {
  */
 export function createCommentsPanel({ comments, editor, signedIn, owns = false }) {
   let links = []; // the spaces of the open drawing that take comments
+  let startNotes = null; // the owner's way to open the private notes of this drawing, made on the first comment
   let threads = [];
   let timer = null;
   let showResolved = false;
   let open = null; // what the popover shows: { id, at } for a thread, { at } for a new comment
 
   const mayPost = (space) => space.comments === "anyone" || signedIn();
-  const target = () => links.find(mayPost);
+  const isPrivate = (space) => space.kind === "notes";
+  // Where a new comment can go: the private notes first (made on the first comment), then each link that takes comments.
+  const destinations = () => [
+    ...(startNotes ? [{ label: t("comments.private"), space: () => links.find(isPrivate) ?? startNotes().then((space) => ((links = [...links, space]), space)) }] : []),
+    ...links.filter((space) => !isPrivate(space) && mayPost(space)).map((space) => ({ label: t("comments.viaLink", { mode: t(space.mode === "edit" ? "share.edit" : "share.read") }), space: () => space })),
+  ];
+  const target = () => destinations()[0];
 
   const panelOpen = () => editor.sidebarTab() === "comments";
   $("commentsButton").addEventListener("click", () => (panelOpen() ? closePanel() : openPanel()));
@@ -76,6 +86,11 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     closePopover();
     $("pinCatcher").hidden = false;
     $("commentHint").textContent = t("comments.place");
+  });
+  $("commentPins").checked = localStorage.getItem(PINS) !== "off";
+  $("commentPins").addEventListener("change", () => {
+    localStorage.setItem(PINS, $("commentPins").checked ? "on" : "off");
+    $("pins").hidden = !$("commentPins").checked;
   });
   $("pinCatcher").addEventListener("click", (e) => {
     stopPlacing();
@@ -118,7 +133,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   }
 
   // The writing field of a new comment, or of a reply when `parentId` is given. Enter sends.
-  function composer({ space, at, parentId, done }) {
+  function composer({ space, at, parentId, done }) { // `space`: a function giving the space to write in, or a promise of it
     const node = element("form", "composer");
     const text = element("textarea");
     text.placeholder = t(parentId ? "comments.reply" : "comments.write");
@@ -143,7 +158,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
       if (!text.value.trim()) return;
       runBusy(send, "", async () => {
         try {
-          await comments.add(space, { text: text.value.trim(), name: signedIn() ? undefined : guestName(), at, parentId });
+          await comments.add(await space(), { text: text.value.trim(), name: signedIn() ? undefined : guestName(), at, parentId });
           text.value = "";
           error.textContent = "";
           done?.();
@@ -168,7 +183,23 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   function writeAt(at) {
     const head = element("header");
     head.append(element("strong", "", t("comments.new")), iconButton(t("history.close"), CLOSE, closePopover));
-    showPopover({ at }, [head, composer({ space: target(), at, done: closePopover })]);
+    const where = destinations();
+    let chosen = where[0];
+    const parts = [head];
+    let choice = null;
+    if (where.length > 1) { // private notes and a link: who sees it is asked, and said in plain words
+      choice = element("select");
+      choice.setAttribute("aria-label", t("comments.where"));
+      choice.append(...where.map((place, i) => new Option(place.label, i)));
+      choice.addEventListener("change", () => (chosen = where[Number(choice.value)]));
+      parts.push(choice);
+    }
+    parts.push(composer({ space: () => chosen.space(), at, done: closePopover }));
+    showPopover({ at }, parts);
+    if (choice) {
+      enhanceSelect(choice); // needs its place in the page
+      placePopover();
+    }
   }
 
   // A message of the open thread. The owner deletes it after a second click: gone for everyone, a thread with its replies.
@@ -218,7 +249,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     head.append(element("strong", "", t("comments.thread")), actions);
     const messages = element("div", "messages");
     messages.append(...[thread, ...thread.replies].map(entry));
-    const reply = mayPost(thread.space) && !thread.resolved ? [composer({ space: thread.space, parentId: thread.id })] : [];
+    const reply = mayPost(thread.space) && !thread.resolved ? [composer({ space: () => thread.space, parentId: thread.id })] : [];
     showPopover({ id: thread.id, at: thread.at }, [head, messages, ...reply]);
   }
 
@@ -243,6 +274,12 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     button.type = "button";
     const text = element("p", "", thread.text);
     button.append(byline(thread), text);
+    if (isPrivate(thread.space)) {
+      const lock = element("span", "lock");
+      lock.title = t("comments.private");
+      lock.append(svgIcon(LOCK, ICON));
+      button.querySelector(".comment-head").append(lock);
+    }
     if (thread.replies.length) button.append(element("small", "replies", plural("comments.replies", thread.replies.length)));
     button.addEventListener("click", () => {
       if (thread.at) editor.focusOn(thread.at);
@@ -267,6 +304,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     updatePopover();
     $("commentAdd").hidden = !target();
     $("commentSignIn").hidden = Boolean(target());
+    $("pins").hidden = localStorage.getItem(PINS) === "off";
     $("pins").replaceChildren(...pending.filter((th) => th.at).map((thread) => {
       const pin = element("button", "pin");
       pin.type = "button";
@@ -315,6 +353,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
 
   function hide() {
     links = [];
+    startNotes = null;
     threads = [];
     showResolved = false;
     clearInterval(timer);
@@ -328,12 +367,16 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   return {
     hide,
     /** Whether the open drawing takes comments: the editor then shows the tab. */
-    available: () => links.length > 0,
-    /** @param {{ id: string, key: string, comments: string }[]} spaces   the shares of the drawing just opened */
-    show(spaces) {
+    available: () => links.length > 0 || Boolean(startNotes),
+    /**
+     * @param {{ id: string, key: string, comments: string, kind?: string }[]} spaces   the links and notes of the drawing just opened
+     * @param {{ startNotes?: () => Promise<object> }} [options]   given to the owner only: opens the private notes when there are none yet
+     */
+    show(spaces, options = {}) {
       hide();
       links = spaces.filter((s) => s.comments !== "off");
-      if (!links.length) return;
+      startNotes = options.startNotes ?? null;
+      if (!links.length && !startNotes) return;
       editor.redraw(); // the side panel gains its comments tab
       $("commentsButton").hidden = false;
       refresh();

@@ -168,7 +168,8 @@ window.openDemo = async (name) => {
   const entry = workspace.drawingEntry(`${name}.excalidraw`);
   engine.open({ path: `${name}.excalidraw`, sha: entry.sha, json });
   editor.mount(name, await editor.parse(json));
-  comments.show(sharing.links(`${name}.excalidraw`));
+  await sharing.load();
+  comments.show(sharing.commentSpaces(`${name}.excalidraw`), { startNotes: () => sharing.startNotes(`${name}.excalidraw`) });
 };
 window.theme = saveAndApplyTheme;
 window.demo = { home, engine, sharing, folders, members, storage, workspace, share };
