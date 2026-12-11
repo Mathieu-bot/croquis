@@ -1,5 +1,8 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
 
+import { slidesOf } from "../domain/slides.js";
+import { buildPdf } from "./pdf.js";
+
 const XV = "0.18.0-02fbf77";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
 // GitHub's mark, as in the welcome screen's sign-in button.
@@ -85,7 +88,7 @@ function mainMenu({ React, MainMenu, languages }, share, language) {
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
  * @param {{ active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
- * @param {{ id: string, label: () => string, icon: string, node: HTMLElement, shown: () => boolean }[]} [deps.tabs]   tabs added to the side panel, each
+ * @param {{ id: string, label: () => string, icon: string, node: HTMLElement, shown: () => boolean, opened?: () => void }[]} [deps.tabs]   tabs added to the side panel, each
  *   showing a page element that stays in the document (parked where it was) while its tab is closed
  */
 export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live, tabs = [] }) {
@@ -96,6 +99,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
   let view = null; // its scroll, zoom and position on the page
   let viewListener = () => {};
   let render = () => {};
+  let before = null; // what presenting changed, to put back
 
   async function parse(json) {
     loaded = await libraries;
@@ -107,6 +111,18 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     view = appState;
     viewListener();
     onSceneChange(sceneFingerprint(elements, appState, files));
+  }
+
+  /** One slide as a picture: an SVG element, or the bytes of a JPEG with its size. */
+  async function renderSlide(id, { type = "svg", width = 1600 } = {}) {
+    const elements = api.getSceneElements();
+    const frame = elements.find((e) => e.id === id);
+    const appState = api.getAppState();
+    const data = { elements, appState, files: api.getFiles() };
+    if (type === "svg") return loaded.exportScene({ type: "svg", data, config: { exportingFrame: frame, padding: 0, skipInliningFonts: true, maxWidthOrHeight: width } });
+    const blob = await loaded.exportScene({ type: "jpeg", data, config: { exportingFrame: frame, padding: 0, maxWidthOrHeight: width, canvasBackgroundColor: appState.viewBackgroundColor, quality: 0.9 } });
+    const picture = await createImageBitmap(blob);
+    return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height };
   }
 
   return {
@@ -136,7 +152,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         return React.createElement(DefaultSidebar, null,
           React.createElement(DefaultSidebar.TabTriggers, null, ...shown.map((tab) => React.createElement(Sidebar.TabTrigger, { key: tab.id, tab: tab.id, title: tab.label() }, icon(tab.icon)))),
           ...shown.map((tab) => React.createElement(Sidebar.Tab, { key: tab.id, tab: tab.id },
-            React.createElement("div", { className: "skizz-tab", ref: (tab.attach ??= (box) => (box.append(tab.node), () => tab.home.append(tab.node))) }))));
+            React.createElement("div", { className: "skizz-tab", ref: (tab.attach ??= (box) => (box.append(tab.node), tab.opened?.(), () => tab.home.append(tab.node))) }))));
       };
       render = () => root.render(
         React.createElement(Excalidraw, {
@@ -161,6 +177,33 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       );
       render();
       return mounted;
+    },
+
+    // Slides: the drawing's frames in reading order (domain/slides.js).
+    slides: () => (api ? slidesOf(api.getSceneElementsIncludingDeleted()) : []),
+
+    /** Brings a slide to fill the screen. */
+    showSlide(id, { animate = true } = {}) {
+      const frame = api?.getSceneElements().find((e) => e.id === id);
+      if (frame) api.setViewport({ target: frame, fit: "contain", animation: animate ? { duration: 300 } : false });
+    },
+
+    /** Presenting: read-only, without the editor's own controls or the frames' names and outlines; the old look returns after. */
+    setPresenting(on) {
+      if (!api) return;
+      if (on) before = { frameRendering: api.getAppState().frameRendering };
+      api.updateScene({ appState: on
+        ? { viewModeEnabled: true, zenModeEnabled: true, frameRendering: { ...before.frameRendering, name: false, outline: false } }
+        : { viewModeEnabled: false, zenModeEnabled: false, frameRendering: before?.frameRendering } });
+    },
+
+    renderSlide,
+
+    /** Every slide on a page of a PDF, as bytes. */
+    async slidesPdf() {
+      const pages = [];
+      for (const { id } of slidesOf(api.getSceneElementsIncludingDeleted())) pages.push(await renderSlide(id, { type: "jpeg" }));
+      return buildPdf(pages);
     },
 
     /** The side panel: shows one of the tabs added above, closes, and says which one is open (null when closed). */

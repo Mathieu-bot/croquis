@@ -213,6 +213,10 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Why:** comments are useful alone (notes, to-dos) and should not force a public link. One space per drawing keeps the 500-comment limit per drawing and lets a deleted or moved drawing take its notes along, as links do.
 - **Consequence:** like link comments, notes live only on our server, sealed with a key the server never sees (see docs/05-threats.md, limits 13 to 15). Each notes space counts toward the 100 spaces per account.
 
+## D22 — Presentations: frames are slides
+
+A frame is a slide; they are read by rows from top to bottom, left to right inside a row (`domain/slides.js`). Presenting uses the editor's own read-only and zen modes and the browser's full screen, so there is nothing to keep in step with the drawing. The PDF is written by hand (`adapters/pdf.js`, one JPEG per page): a library for a format this small would cost more than the thirty lines. Left out for now: a phone remote (it would go through the live relay), PowerPoint export, speaker notes.
+
 ## Open questions (settled by a small prototype before the milestone that needs them)
 
 | # | Question | Needed by | Why it matters |
