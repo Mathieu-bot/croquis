@@ -39,8 +39,12 @@ export async function loadEditorLibraries() {
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
 function sceneFingerprint(elements, appState, files) {
   let sum = 0;
-  for (const el of elements) sum += el.version;
-  return `${elements.length}:${sum}:${Object.keys(files).length}:${appState.viewBackgroundColor}`;
+  let nonces = 0; // a change received at the same version only differs here
+  for (const el of elements) {
+    sum += el.version;
+    nonces += el.versionNonce;
+  }
+  return `${elements.length}:${sum}:${nonces}:${Object.keys(files).length}:${appState.viewBackgroundColor}`;
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
@@ -132,7 +136,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           isCollaborating: live?.active(),
           onPointerUpdate: live && ((payload) => live.pointer({ ...payload, selected: view?.selectedElementIds })),
           onUserFollow: live?.follow,
-          UIOptions: { canvasActions: { toggleTheme: true } },
+          // Opening a file would replace the drawing under the others: not while drawing together.
+          UIOptions: { canvasActions: { toggleTheme: true, loadScene: !live?.active() } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           onExcalidrawAPI: (editorApi) => {
@@ -187,8 +192,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     setCollaborators: (collaborators) => api?.updateScene({ collaborators }),
     files: () => api?.getFiles() ?? {},
     addFiles: (files) => api?.addFiles(files),
-    viewport: () => view && { scrollX: view.scrollX, scrollY: view.scrollY, zoom: view.zoom.value },
-    showViewport: ({ scrollX, scrollY, zoom }) => api?.updateScene({ appState: { scrollX, scrollY, zoom: { value: zoom } } }),
+    // The part of the drawing on screen, so a follower sees it whatever the size of their own screen.
+    viewport: () => view && { x: -view.scrollX, y: -view.scrollY, width: view.width / view.zoom.value, height: view.height / view.zoom.value },
+    showViewport({ x, y, width, height }) {
+      if (!view) return;
+      const zoom = Math.min(30, Math.max(0.1, Math.min(view.width / width, view.height / height)));
+      api?.updateScene({ appState: { scrollX: view.width / 2 / zoom - (x + width / 2), scrollY: view.height / 2 / zoom - (y + height / 2), zoom: { value: zoom } } });
+    },
 
     /** Shows `items` in the open editor's library. */
     setLibrary: (items) => api?.updateLibrary({ libraryItems: items }),

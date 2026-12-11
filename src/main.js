@@ -9,7 +9,7 @@ import { createGitHubSession } from "./adapters/github-session.js";
 import { createUsageStats } from "./adapters/usage-stats.js";
 import { createSocketLive } from "./adapters/live-socket.js";
 import { createLiveSession } from "./app/live.js";
-import { createLivePanel, joinLive, showLiveEnd } from "./ui/live.js";
+import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
 import { askName } from "./ui/guest.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
@@ -431,7 +431,10 @@ const dialog = createDialog({
   },
 });
 const members = createMembers({ folders, onChanged: () => home.render() });
-liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onClosed: showLiveEnd });
+liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onState: (state) => showLiveState(state, false), onClosed: (reason) => {
+  showLiveEnd(reason);
+  editor.relanguage();
+} });
 const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.relanguage() });
 const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path), onOpen: (path) => livePanel?.show(path) });
 const history = createHistory({
@@ -504,7 +507,7 @@ if (liveInvite) {
     live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
   });
   shownEditor = guestEditor;
-  liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onClosed: showLiveEnd });
+  liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onState: (state) => showLiveState(state, true), onClosed: showLiveEnd });
   joinLive({ link: liveInvite, editor: guestEditor, session: liveSession });
   usage.note("live_join");
 } else if (visit) {

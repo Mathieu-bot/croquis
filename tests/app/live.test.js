@@ -45,12 +45,13 @@ function room() {
 }
 
 // An editor holding elements: the higher version wins, as the real merge does.
-function person(live, name, elements = [], key) {
+function person(live, name, elements = [], key, host = false) {
   const scene = new Map(elements.map((e) => [e.id, e]));
   const editor = {
     people: new Map(),
     view: { scrollX: 0, scrollY: 0, zoom: 1 },
     shown: null,
+    state: null,
     liveElements: () => [...scene.values()],
     applyRemote: (remote) => remote.forEach((e) => (scene.get(e.id)?.version >= e.version ? null : scene.set(e.id, e))),
     setCollaborators: (people) => (editor.people = people),
@@ -60,12 +61,12 @@ function person(live, name, elements = [], key) {
     showViewport: (view) => (editor.shown = view),
   };
   let tick;
-  const session = createLiveSession({ live, cipher, editor, every: (run) => ((tick = run), () => {}) });
+  const session = createLiveSession({ live, cipher, editor, onState: (state) => (editor.state = state), every: (run) => ((tick = run), () => {}) });
   sessions.push(session);
   return {
     editor,
     session,
-    start: (roomName = "r") => session.start({ room: roomName, token: "t", key, name }),
+    start: (roomName = "r") => session.start({ room: roomName, token: "t", key, name, host }),
     draw(element) {
       scene.set(element.id, element);
       session.changed();
@@ -153,10 +154,10 @@ test("pointers go once a tick, a view only to a follower, and another room's mes
   const [hostId] = guest.editor.people.keys();
   guest.session.follow({ userToFollow: { socketId: hostId }, action: "FOLLOW" });
   await settle();
-  host.editor.view = { scrollX: 5, scrollY: 6, zoom: 2 };
+  host.editor.view = { x: 5, y: 6, width: 400, height: 300 };
   await host.tick();
   await host.tick();
-  assert.deepEqual(guest.editor.shown, { scrollX: 5, scrollY: 6, zoom: 2 });
+  assert.deepEqual(guest.editor.shown, { x: 5, y: 6, width: 400, height: 300 });
 
   const stranger = person(live, "x", [el("z", "intruder")], cipher.newKey());
   stranger.start();
@@ -185,4 +186,28 @@ test("a large drawing leaves in several messages, one a tick, and forged values 
   await guest.tick();
   const [seenByHost] = host.editor.people.values();
   assert.deepEqual([seenByHost.pointer, seenByHost.selectedElementIds], [undefined, undefined]);
+});
+
+test("a guest is told when who saves leaves, and a newcomer alone gets the images", async () => {
+  const { live, seen } = room();
+  const key = cipher.newKey();
+  const host = person(live, "a", [], key, true);
+  const guest = person(live, "b", [], key);
+  host.editor.files = () => ({ f1: { id: "f1", dataURL: "data:image/png;base64,AA==" } });
+  const got = [];
+  guest.editor.addFiles = (files) => got.push(...files.map((f) => f.id));
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  await host.tick();
+  await host.tick();
+  assert.deepEqual(got, ["f1"]);
+  assert.equal(guest.editor.state.hostHere, true);
+  const before = seen.length;
+  for (let i = 0; i < 6; i++) await host.tick();
+  assert.equal(seen.length, before); // sent once
+  host.session.stop();
+  await settle();
+  assert.deepEqual(guest.editor.state, { online: true, hostHere: false });
 });
