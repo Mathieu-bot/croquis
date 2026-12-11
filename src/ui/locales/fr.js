@@ -58,6 +58,8 @@ export default {
   "live.name": "Ton nom dans la session",
   "live.link": "Lien de la session",
   "live.guest": "En direct · enregistré chez l’hôte",
+  "live.reconnecting": "Reconnexion…",
+  "live.hostGone": "L’hôte est parti · rien n’est enregistré",
   "live.joining": "Connexion à la session…",
   "live.full": "Session complète",
   "live.ended": "Session en direct terminée",

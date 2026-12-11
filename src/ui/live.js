@@ -14,6 +14,11 @@ const nameToWear = () => guestName() || suggestName();
 /** Says why a session ended by itself, beside the drawing's name. */
 export const showLiveEnd = (reason) => ($("visitBadge").textContent = t(reason === "full" ? "live.full" : "live.ended"));
 
+/** Says when what is drawn may not reach anyone: the link is down, or (for a guest) who saves has left. */
+export function showLiveState({ online, hostHere }, guest) {
+  $("visitBadge").textContent = !online ? t("live.reconnecting") : !guest ? "" : t(hostHere ? "live.guest" : "live.hostGone");
+}
+
 /**
  * The owner's side.
  * @param {object} deps
@@ -49,7 +54,7 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
       const name = nameToWear();
       keepName(name);
       $("visitBadge").textContent = "";
-      session.start({ ...room, name });
+      session.start({ ...room, name, host: true });
       onChange();
       render();
     } catch (err) {

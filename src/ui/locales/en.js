@@ -58,6 +58,8 @@ export default {
   "live.name": "Your name in the session",
   "live.link": "Session link",
   "live.guest": "Live · saved by the host",
+  "live.reconnecting": "Reconnecting…",
+  "live.hostGone": "The host left · nothing is saved",
   "live.joining": "Joining the session…",
   "live.full": "The session is full",
   "live.ended": "The live session ended",

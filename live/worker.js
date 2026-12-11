@@ -24,6 +24,8 @@ export class Room {
 
   constructor(ctx) {
     this.ctx = ctx;
+    // The keepalive is answered without waking the room.
+    if (typeof WebSocketRequestResponsePair !== "undefined") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   async fetch() {

@@ -1,5 +1,5 @@
 // What a room's relay allows and where a message goes. Pure: the relay never reads what it carries.
-export const ROOM = { peers: 20, bytes: 1024 * 1024, perSecond: 40, id: 8 };
+export const ROOM = { peers: 20, bytes: 1024 * 1024, perSecond: 100, id: 8 };
 
 export const admit = (count) => count < ROOM.peers;
 
