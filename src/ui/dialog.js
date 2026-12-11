@@ -53,7 +53,8 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
   // Shows the shared dialog. `name` / `folder` left undefined hide their field; `action` gets { name, folder },
   // runs inside the storage queue, and may return a function to run once the dialog is closed. `busy`
   // replaces the confirm label while it runs.
-  function openDialog({ title, text = "", name, folder, folderLabel = t("dialog.folder"), excludeFolder, confirm, busy, danger = false, action }) {
+  function openDialog({ art, title, text = "", name, folder, folderLabel = t("dialog.folder"), excludeFolder, confirm, busy, danger = false, action }) {
+    for (const sketch of $("dialog").querySelectorAll(".art")) sketch.toggleAttribute("hidden", sketch.dataset.art !== art); // one sketch per kind of question
     $("dialogTitle").textContent = title;
     $("dialogText").textContent = text;
     $("dialogText").hidden = !text;
@@ -84,7 +85,7 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
 
   function askNewDrawing() {
     openDialog({
-      title: t("dialog.newDrawing"), name: "", folder: workspace.selectedFolder, confirm: t("dialog.create"), busy: t("dialog.creating"),
+      art: "draw", title: t("dialog.newDrawing"), name: "", folder: workspace.selectedFolder, confirm: t("dialog.create"), busy: t("dialog.creating"),
       action: async ({ name, folder }) => {
         const path = drawingPath(folder, name);
         await workspace.createDrawing(path);
@@ -95,7 +96,7 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
 
   function askNewFolder() {
     openDialog({
-      title: t("dialog.newFolder"), name: "", folder: workspace.selectedFolder, folderLabel: t("dialog.in"), confirm: t("dialog.create"), busy: t("dialog.creating"),
+      art: "folder", title: t("dialog.newFolder"), name: "", folder: workspace.selectedFolder, folderLabel: t("dialog.in"), confirm: t("dialog.create"), busy: t("dialog.creating"),
       action: ({ name, folder }) => workspace.createFolder(joinPath(folder, name)),
     });
   }
@@ -103,6 +104,7 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
   function askRename({ kind, path }) {
     const isFolder = kind === "folder";
     openDialog({
+      art: "rename",
       title: t(isFolder ? "dialog.renameFolder" : "dialog.renameDrawing"),
       name: isFolder ? baseName(path) : drawingName(path),
       folder: folderOf(path),
@@ -119,6 +121,7 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
     const inside = workspace.visibleDrawings().filter((d) => isInside(d.path, path)).length;
     const note = sharingNote(kind, path);
     openDialog({
+      art: "delete",
       title: t("dialog.deleteTitle", { name: isFolder ? baseName(path) : drawingName(path) }),
       text: [isFolder ? t("dialog.deleteFolder", { count: plural("count.drawings", inside) }) : t("dialog.deleteDrawing"), note && t(note)].filter(Boolean).join(" "),
       confirm: t("dialog.delete"),
@@ -130,7 +133,7 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
 
   /** Asks before joining a shared folder; `join` adds it. */
   function askJoin(name, join) {
-    openDialog({ title: t("dialog.joinTitle", { name }), text: t("dialog.joinText"), confirm: t("dialog.join"), busy: t("dialog.joining"), action: join });
+    openDialog({ art: "join", title: t("dialog.joinTitle", { name }), text: t("dialog.joinText"), confirm: t("dialog.join"), busy: t("dialog.joining"), action: join });
   }
 
   return { askNewDrawing, askNewFolder, askRename, askDelete, askJoin };

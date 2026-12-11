@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-3QrUR4ZkxEaUXnHYYceKu0ck3rJLG3CGVbs8iwmOJ0s='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-FRZa2CaVeFVXaSKXdh1tOQkNZ1BTO/ZzHhY9aZhFA/c='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/src/styles/base.css?v=07c58aa33ca7">
   <link rel="stylesheet" href="/src/styles/login.css?v=8e0042cd1378">
   <link rel="stylesheet" href="/src/styles/home.css?v=a0a4d096ec7c">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=d1f90c20347f">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=2709e43392c5">
   <link rel="stylesheet" href="/src/styles/editor.css?v=ea589fd0d5f0">
   <link rel="stylesheet" href="/src/styles/comments.css?v=8a7619dd6d2e">
   <script type="importmap">
@@ -62,7 +62,7 @@
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=b83b6ef362bc",
     "/src/ui/comments.js": "/src/ui/comments.js?v=69f6de7d7655",
-    "/src/ui/dialog.js": "/src/ui/dialog.js?v=58d1e8b6b3a2",
+    "/src/ui/dialog.js": "/src/ui/dialog.js?v=ba6963f42732",
     "/src/ui/dom.js": "/src/ui/dom.js?v=696394b58503",
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
     "/src/ui/guest.js": "/src/ui/guest.js?v=697865080486",
@@ -130,7 +130,7 @@
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=b83b6ef362bc">
   <link rel="modulepreload" href="/src/ui/comments.js?v=69f6de7d7655">
-  <link rel="modulepreload" href="/src/ui/dialog.js?v=58d1e8b6b3a2">
+  <link rel="modulepreload" href="/src/ui/dialog.js?v=ba6963f42732">
   <link rel="modulepreload" href="/src/ui/dom.js?v=696394b58503">
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
   <link rel="modulepreload" href="/src/ui/guest.js?v=697865080486">
@@ -258,6 +258,11 @@
   </div>
   <dialog id="dialog">
     <form id="dialogForm">
+      <svg class="art" data-art="draw" hidden viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M150 16c47 -3 93 -2 140 1 2 28 1 56 -1 84 -47 2 -93 1 -140 -1 -2 -28 -1 -56 1 -84z"/><path pathLength="100" stroke="#4dabf7" d="M172 70c12-22 24 18 38-4s24 14 46-8"/><path pathLength="100" stroke="#ff8787" d="M187 40a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path pathLength="100" stroke="#ffa94d" d="M306 90l34-34 9 9-34 34-13 4z"/><path pathLength="100" stroke="#fcc419" d="M120 50l8 -9M126 68l13 -2M108 42l1 -11"/><path pathLength="100" stroke="#69db7c" d="M96 86a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></svg>
+      <svg class="art" data-art="folder" hidden viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M140 96V32q0-6 6-6h48l9 10h97q6 0 6 6V96z"/><path pathLength="100" stroke="#4dabf7" d="M160 48c12 -3 24 -2 36 1 2 11 1 23 -1 34 -12 2 -24 1 -36 -1 -2 -11 -1 -23 1 -34z"/><path pathLength="100" stroke="#ff8787" d="M217 66a15 15 0 1 0 30 0a15 15 0 1 0 -30 0"/><path pathLength="100" stroke="#fcc419" d="M262 52l18 28h-36z"/><path pathLength="100" stroke="#69db7c" d="M346 46v28M332 60h28"/><path pathLength="100" stroke="#b197fc" d="M110 52l8 -9M116 70l13 -2M98 44l1 -11"/></svg>
+      <svg class="art" data-art="rename" hidden viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M110 18c47 -3 93 -2 140 1 2 27 1 53 -1 80 -47 2 -93 1 -140 -1 -2 -27 -1 -53 1 -80z"/><path pathLength="100" stroke="#b197fc" d="M132 44h76M132 60h52"/><path pathLength="100" stroke="#ff8787" d="M130 82c22-8 42 5 82-2"/><path pathLength="100" stroke="#fcc419" d="M290 38h62l16 20-16 20h-62z"/><path pathLength="100" d="M296 58a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path pathLength="100" stroke="#ffa94d" d="M376 30l18-10M380 62h22"/></svg>
+      <svg class="art" data-art="delete" hidden viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" stroke="#4dabf7" d="M146 22c18 -3 36 -2 54 1 2 18 1 36 -1 54 -18 2 -36 1 -54 -1 -2 -18 -1 -36 1 -54z"/><path pathLength="100" stroke="#fcc419" d="M120 30l-14-6M118 52h-18M124 72l-12 8"/><path pathLength="100" stroke="#ff8787" d="M256 40h78"/><path pathLength="100" stroke="#ff8787" d="M262 40l5 56h56l5 -56"/><path pathLength="100" stroke="#ff8787" d="M285 54v30M305 54v30"/><path pathLength="100" stroke="#ff8787" d="M285 40v-8h20v8"/><path pathLength="100" stroke="#ffa94d" d="M344 30l8-8M352 46h14"/></svg>
+      <svg class="art" data-art="join" hidden viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" stroke="#69db7c" d="M130 96V36q0-6 6-6h36l9 10h69q6 0 6 6V96z"/><path pathLength="100" stroke="#4dabf7" d="M262 64h34m-9-9 9 9-9 9"/><path pathLength="100" stroke="#b197fc" d="M333 40a13 13 0 1 0 26 0a13 13 0 1 0 -26 0"/><path pathLength="100" stroke="#b197fc" d="M318 91c3-17 15-22 28-22s25 5 28 22"/><path pathLength="100" stroke="#fcc419" d="M404 30l8 -9M410 48l13 -2M392 22l1 -11"/><path pathLength="100" stroke="#69db7c" d="M170 62h40M170 76h24"/></svg>
       <h2 id="dialogTitle"></h2>
       <p id="dialogText"></p>
       <label class="field" id="nameField"><span data-t="dialog.name"></span>
@@ -275,6 +280,7 @@
   </dialog>
 
   <dialog id="history" class="panel" aria-labelledby="historyTitle">
+    <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M48 34c24 -3 48 -2 72 1 2 19 1 39 -1 58 -24 2 -48 1 -72 -1 -2 -19 -1 -39 1 -58z"/><path pathLength="100" stroke="#4dabf7" d="M150 28c24 -3 48 -2 72 1 2 19 1 39 -1 58 -24 2 -48 1 -72 -1 -2 -19 -1 -39 1 -58z"/><path pathLength="100" stroke="#b197fc" d="M252 22c24 -3 48 -2 72 1 2 19 1 39 -1 58 -24 2 -48 1 -72 -1 -2 -19 -1 -39 1 -58z"/><path pathLength="100" stroke="#ff8787" d="M244 100c-30 12-70 12-94 0m10-9-10 9 12 8"/><path pathLength="100" stroke="#69db7c" d="M344 58a28 28 0 1 0 56 0a28 28 0 1 0 -56 0"/><path pathLength="100" stroke="#69db7c" d="M372 40v18l12 8"/></svg>
     <header class="dialog-head">
       <span class="dialog-icon violet"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2M21 4v5h-5"/></svg></span>
       <div><h2 id="historyTitle"></h2></div>
@@ -359,6 +365,7 @@
     </section>
   </dialog>
   <dialog id="members" class="panel" aria-labelledby="membersTitle">
+    <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" stroke="#ff8787" d="M137 30a13 13 0 1 0 26 0a13 13 0 1 0 -26 0"/><path pathLength="100" stroke="#ff8787" d="M122 81c3-17 15-22 28-22s25 5 28 22"/><path pathLength="100" stroke="#4dabf7" d="M205 24a15 15 0 1 0 30 0a15 15 0 1 0 -30 0"/><path pathLength="100" stroke="#4dabf7" d="M192 77c3-17 15-22 28-22s25 5 28 22"/><path pathLength="100" stroke="#69db7c" d="M277 30a13 13 0 1 0 26 0a13 13 0 1 0 -26 0"/><path pathLength="100" stroke="#69db7c" d="M262 81c3-17 15-22 28-22s25 5 28 22"/><path pathLength="100" stroke="#b197fc" d="M352 34l8 -9M358 52l13 -2M340 26l1 -11"/><path pathLength="100" stroke="#fcc419" d="M96 84l10 0M101 79v10"/></svg>
     <header class="dialog-head">
       <span class="dialog-icon violet"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg></span>
       <div><h2 id="membersTitle"></h2><p data-t="members.hint"></p></div>
@@ -368,6 +375,7 @@
     <p class="error" id="membersError" role="alert"></p>
   </dialog>
   <dialog id="trash" class="panel" aria-labelledby="trashTitle">
+    <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" stroke="#ff8787" d="M124 40h78"/><path pathLength="100" stroke="#ff8787" d="M130 40l5 56h56l5 -56"/><path pathLength="100" stroke="#ff8787" d="M153 54v30M173 54v30"/><path pathLength="100" stroke="#ff8787" d="M153 40v-8h20v8"/><path pathLength="100" stroke="#4dabf7" d="M258 50c21 -3 43 -2 64 1 2 17 1 33 -1 50 -21 2 -43 1 -64 -1 -2 -17 -1 -33 1 -50z"/><path pathLength="100" stroke="#b197fc" d="M290 44v-26M280 28l10-12 10 12"/><path pathLength="100" stroke="#fcc419" d="M350 40l8 -9M356 58l13 -2M338 32l1 -11"/><path pathLength="100" stroke="#fcc419" d="M96 38l8 4M92 60h14"/></svg>
     <header class="dialog-head">
       <span class="dialog-icon red"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></span>
       <div><h2 id="trashTitle" data-t="home.trash"></h2><p data-t="trash.hint"></p></div>
@@ -379,6 +387,7 @@
   </dialog>
   <dialog id="joinDialog" aria-labelledby="joinTitle">
     <form method="dialog">
+      <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" stroke="#69db7c" d="M150 22v34l9-8 8 16 8-4-8-16 12-1z"/><path pathLength="100" stroke="#ff8787" d="M176 64h96q10 0 10 10v12q0 10-10 10h-96q-10 0-10-10V74q0-10 10-10z"/><path pathLength="100" stroke="#ff8787" d="M188 80c8-8 14 8 22 0s14 6 26 0"/><path pathLength="100" stroke="#4dabf7" d="M330 30v34l9-8 8 16 8-4-8-16 12-1z"/><path pathLength="100" stroke="#fcc419" d="M300 32l8 -9M306 50l13 -2M288 24l1 -11"/></svg>
       <span id="joinAvatar" aria-hidden="true"></span>
       <h2 id="joinTitle"></h2>
       <p id="joinRights"></p>
