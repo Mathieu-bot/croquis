@@ -206,7 +206,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 ## D20 — Anonymous statistics
 - **Choice:** the app sends one report per visit to our server, which keeps daily totals only (country and operator from Cloudflare, device kind, language, time on screen, features used) and counts accounts through keyed hashes. See TRUST.md.
 - **Why:** to know whether people come, from where and on what, before paying for a database or a domain, without following anyone.
-- **Consequence:** figures cannot be crossed or traced to a person. Opting out, Do Not Track and Global Privacy Control send nothing.
+- **Consequence:** figures cannot be crossed or traced to a person. Do Not Track and Global Privacy Control send nothing.
 
 ## Open questions (settled by a small prototype before the milestone that needs them)
 
