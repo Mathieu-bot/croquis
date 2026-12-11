@@ -1,6 +1,8 @@
 name = "skizz-live"
 main = "worker.js"
 compatibility_date = "2026-12-11"
+workers_dev = true
+preview_urls = false # one address, the one the page is allowed to reach
 
 [[durable_objects.bindings]]
 name = "ROOMS"

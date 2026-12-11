@@ -3,7 +3,9 @@
 
 const TICK = 100;
 const MAX_SEALED = 1_000_000; // under the relay's 1 MiB a message
-const BATCH = 300_000; // characters of elements a message, under the limit even uncompressed
+const BATCH = 300_000; // characters of elements, or of one image, a message: under the limit even uncompressed
+const MAX_PARTS = 30; // about 9 MB of image, above what the editor accepts
+const MAX_ARRIVING = 20; // images half received at once
 const stamp = (element) => `${element.version}:${element.versionNonce}`;
 // What others send is theirs to forge: only well-formed values reach the editor.
 const finite = (...values) => values.every(Number.isFinite);
@@ -62,6 +64,13 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     flush();
   }
 
+  // An image larger than a message leaves in parts, reassembled on the other side.
+  function queueFile(s, file, to = null) {
+    const parts = Math.ceil(file.dataURL.length / BATCH);
+    if (parts > MAX_PARTS) return console.warn("Image too large to send live");
+    for (let part = 0; part < parts; part++) s.backlog.push({ message: { type: "file", file: { ...file, dataURL: file.dataURL.slice(part * BATCH, (part + 1) * BATCH) }, part, parts }, to });
+  }
+
   const handlers = {
     hello: (s, peer, { name, host }) => {
       peer.name = String(name).slice(0, 40);
@@ -76,11 +85,25 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       editor.applyRemote(sound);
       s.dirty = true; // what is newer here goes back
     },
-    file: (s, peer, { file }) => {
+    file: (s, peer, { file, part, parts }, from) => {
+      if (typeof file?.id !== "string" || typeof file.dataURL !== "string") return;
+      if (!Number.isInteger(parts) || parts > MAX_PARTS || !Number.isInteger(part) || part < 0 || part >= parts) return;
+      const name = `${from}/${file.id}`;
+      if (!s.arriving.has(name) && s.arriving.size >= MAX_ARRIVING) return;
+      const got = s.arriving.get(name) ?? new Map();
+      got.set(part, file.dataURL);
+      if (got.size < parts) return s.arriving.set(name, got);
+      s.arriving.delete(name);
+      const dataURL = Array.from({ length: parts }, (_, i) => got.get(i)).join("");
       // An embedded image only: an address would make every viewer's browser fetch it.
-      if (typeof file?.id !== "string" || !String(file.dataURL).startsWith("data:image/")) return;
+      if (!dataURL.startsWith("data:image/")) return;
       s.sentFiles.add(file.id);
-      editor.addFiles([file]);
+      editor.addFiles([{ ...file, dataURL }]);
+    },
+    end: (s, peer) => {
+      if (!peer.host) return;
+      stop();
+      onClosed("ended");
     },
     pointer: (s, peer, { pointer, button, selected }) => {
       Object.assign(peer, { pointer: finite(pointer?.x, pointer?.y) ? pointer : undefined, button: button === "down" ? "down" : "up", selected: plain(selected) });
@@ -125,7 +148,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
         const elements = editor.liveElements();
         queueScene(s, elements, id);
         const files = Object.values(editor.files());
-        for (const file of files) s.backlog.push({ message: { type: "file", file }, to: id }); // to the newcomer only
+        for (const file of files) queueFile(s, file, id); // to the newcomer only
         if (s.peers.size === 1) { // nobody else to tell
           for (const element of elements) s.known.set(element.id, stamp(element));
           for (const file of files) s.sentFiles.add(file.id);
@@ -142,6 +165,9 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       tellState(s);
     },
     offline(s) {
+      // An image cut off half way starts over.
+      for (const { message } of s.backlog) if (message.type === "file") s.sentFiles.delete(message.file.id);
+      s.backlog = s.backlog.filter(({ message }) => message.type !== "file");
       s.peers.clear();
       s.followers.clear();
       publish(s);
@@ -163,16 +189,14 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       for (const element of changed) s.known.set(element.id, stamp(element));
       if (changed.length) queueScene(s, changed);
     }
+    for (const file of Object.values(editor.files())) {
+      if (s.sentFiles.has(file.id)) continue;
+      s.sentFiles.add(file.id);
+      queueFile(s, file);
+    }
     if (s.backlog.length) {
       const { message, to } = s.backlog.shift();
       send(s, message, to);
-    }
-    if (s.ticks % 3 === 0) { // images are large: one at a time, once each
-      const file = Object.values(editor.files()).find((f) => !s.sentFiles.has(f.id));
-      if (file) {
-        s.sentFiles.add(file.id);
-        send(s, { type: "file", file });
-      }
     }
     if (s.pointer) {
       send(s, { type: "pointer", ...s.pointer });
@@ -192,8 +216,14 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     if (!s) return;
     current = null;
     s.stopTicking();
-    s.connection.close();
     editor.setCollaborators(new Map());
+    const close = () => s.connection.close();
+    if (!s.host || !s.peers.size) return close();
+    // Nothing is saved without the host: the others are told it is over, after what was already sent.
+    return s.outgoing
+      .then(async () => s.connection.send(null, await cipher.seal(s.key, context(s), new TextEncoder().encode(JSON.stringify({ type: "end" })))))
+      .catch((err) => console.error(err))
+      .finally(close);
   }
 
   return {
@@ -209,7 +239,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     /** Joins a room; the drawing now open is the one drawn together. */
     start({ room, token, key, name, host = false }) {
       stop();
-      const s = { room, key, name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
+      const s = { room, key, name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
       current = s;
       s.connection = live.join(room, token, (event) => {
         s.incoming = s.incoming.then(() => current === s && events[event.type]?.(s, event)).catch((err) => console.error(err));
