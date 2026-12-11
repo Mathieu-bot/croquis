@@ -30,10 +30,10 @@ export async function loadEditorLibraries() {
   const React = (await import("https://esm.sh/react@19.3.1")).default;
   const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
   // "bundle": the editor in a few large files instead of some 170 small ones.
-  const { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages } = await import(
+  const { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction } = await import(
     `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1&bundle`
   );
-  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages };
+  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -44,7 +44,7 @@ function sceneFingerprint(elements, appState, files) {
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
-function mainMenu({ React, MainMenu, languages }, share, language, stats) {
+function mainMenu({ React, MainMenu, languages }, share, language, stats, live) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
@@ -55,6 +55,7 @@ function mainMenu({ React, MainMenu, languages }, share, language, stats) {
     null,
     ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage),
     share && item(MainMenu.Item, { key: "share", icon: link, onSelect: share.open }, share.label()),
+    live && item(MainMenu.Item, { key: "live", onSelect: live.open }, live.label()),
     ...items(CommandPalette, SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
@@ -82,8 +83,9 @@ function mainMenu({ React, MainMenu, languages }, share, language, stats) {
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void }} [deps.language]
  * @param {{ label: () => string, toggle: () => void }} [deps.stats]   the visitor's choice about anonymous statistics
+ * @param {{ label: () => string, active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, stats }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, stats, live }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -114,21 +116,34 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const libraryItems = library?.load().then((items) => ((libraryArrived = true), items));
       // A fresh `key` remounts the editor, so undo history never leaks between drawings.
       const key = `${path}:${Date.now()}`;
+      let ready;
+      const mounted = new Promise((resolve) => (ready = resolve)); // the drawing takes others' changes from then on
+      // The people button, as on excalidraw.com, beside Skizz's own sharing.
+      const topRight = () => React.createElement("div", { className: "skizz-top" },
+        live && React.createElement(loaded.LiveCollaborationTrigger, { isCollaborating: live.active(), onSelect: live.open }),
+        share && React.createElement("button", { type: "button", className: "skizz-share", onClick: share.open }, share.label()));
       render = () => root.render(
         React.createElement(Excalidraw, {
           key,
           langCode: getLanguage(loaded.languages.map((l) => l.code)),
           theme: getTheme(),
           viewModeEnabled: readOnly || undefined,
-          renderTopRightUI: share && (() => React.createElement("button", { type: "button", className: "skizz-share", onClick: share.open }, share.label())),
+          renderTopRightUI: (share || live) && topRight,
+          isCollaborating: live?.active(),
+          onPointerUpdate: live && ((payload) => live.pointer({ ...payload, selected: view?.selectedElementIds })),
+          onUserFollow: live?.follow,
           UIOptions: { canvasActions: { toggleTheme: true } },
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
-          onExcalidrawAPI: (editorApi) => (api = editorApi),
+          onExcalidrawAPI: (editorApi) => {
+            api = editorApi;
+            ready();
+          },
           onChange,
-        }, mainMenu(loaded, share, language, stats), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
+        }, mainMenu(loaded, share, language, stats, live), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
       );
       render();
+      return mounted;
     },
 
     /** Redraws the open drawing's controls in the language now picked; the drawing itself is untouched. */
@@ -157,6 +172,23 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api?.addFiles(Object.values(scene.files ?? {}));
       api?.updateScene({ elements: scene.elements, appState: { viewBackgroundColor: scene.appState.viewBackgroundColor } });
     },
+
+    // Drawing together (src/app/live.js). Deleted elements are included: a deletion has to travel.
+    liveElements: () => api?.getSceneElementsIncludingDeleted() ?? [],
+
+    /** Merges others' elements into the drawing; they stay out of the local undo history. */
+    applyRemote(elements) {
+      if (!api) return;
+      const { reconcileElements, restoreElements, CaptureUpdateAction } = loaded;
+      const merged = reconcileElements(api.getSceneElementsIncludingDeleted(), restoreElements(elements, null), api.getAppState());
+      api.updateScene({ elements: merged, captureUpdate: CaptureUpdateAction.NEVER });
+    },
+
+    setCollaborators: (collaborators) => api?.updateScene({ collaborators }),
+    files: () => api?.getFiles() ?? {},
+    addFiles: (files) => api?.addFiles(files),
+    viewport: () => view && { scrollX: view.scrollX, scrollY: view.scrollY, zoom: view.zoom.value },
+    showViewport: ({ scrollX, scrollY, zoom }) => api?.updateScene({ appState: { scrollX, scrollY, zoom: { value: zoom } } }),
 
     /** Shows `items` in the open editor's library. */
     setLibrary: (items) => api?.updateLibrary({ libraryItems: items }),
