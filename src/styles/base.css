@@ -69,9 +69,20 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; flex: non
 .secondary:hover { background: var(--hover); }
 .primary.danger { background: var(--danger); color: var(--island); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-.field input, .field select, .join-name input, .live-link input { height: var(--control); padding: 0 12px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--ground); font-weight: 400; }
-.field select { appearance: none; padding-right: 34px; text-overflow: ellipsis; cursor: pointer; background: var(--ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px; }
-.field input:focus-visible, .field select:focus-visible, .join-name input:focus-visible, .live-link input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 0; }
+.field input, .join-name input, .live-link input { height: var(--control); padding: 0 12px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--ground); font-weight: 400; }
+.field input:focus-visible, .join-name input:focus-visible, .live-link input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 0; }
+
+/* Drop-downs (ui/select.js): the button that shows the choice, and the list it opens. */
+.dropdown { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: var(--control); padding: 0 12px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--ground); font-weight: 400; text-align: left; }
+.dropdown span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown::after, .choice:not(.fixed)::after { content: ""; flex: none; width: 7px; height: 7px; margin: -3px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dropdown:hover, .dropdown:focus-visible, .dropdown:popover-open { border-color: var(--accent); }
+.dropdown-list { margin: 0; padding: 6px; border: 0; border-radius: var(--radius); background: var(--island); color: var(--ink); overflow-y: auto; box-shadow: 0 0 1px rgba(0, 0, 0, .17), 0 7px 18px rgba(0, 0, 0, .12), 0 0 0 1px var(--hover); font-size: 14px; }
+.dropdown-list:popover-open { display: flex; flex-direction: column; gap: 2px; animation: pop .12s ease-out; }
+.dropdown-item { display: flex; flex-direction: column; flex: none; width: 100%; min-height: 36px; justify-content: center; padding: 6px 12px; border-radius: 8px; text-align: left; white-space: pre; }
+.dropdown-item small { color: var(--muted); font-size: 12.5px; white-space: normal; }
+.dropdown-item:hover, .dropdown-item:focus-visible { background: var(--accent-soft); outline: none; }
+.dropdown-item[aria-selected="true"] { font-weight: 600; color: var(--accent); }
 .field small { font-weight: 400; color: var(--muted); }
 .field a { color: var(--accent); }
 

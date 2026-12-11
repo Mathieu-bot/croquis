@@ -67,8 +67,7 @@ function mainMenu({ React, MainMenu, languages }, share, language, live) {
     item(MainMenu.Separator),
     ...items(Preferences, ToggleTheme).map((entry, i) => React.cloneElement(entry, { key: `end-${i}` })),
     language && item(MainMenu.ItemCustom, { key: "language" },
-      item("select", { className: "skizz-language", "aria-label": language.label(), value: language.current(languages.map((l) => l.code)), onChange: (e) => language.select(e.target.value) },
-        ...languages.map(({ code, label }) => item("option", { key: code, value: code }, label)))),
+      item("div", { className: "skizz-language", ref: (box) => box && language.mount(box, languages) })),
     item(ChangeCanvasBackground, { key: "background" }),
   );
 }
@@ -85,7 +84,7 @@ function mainMenu({ React, MainMenu, languages }, share, language, live) {
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
- * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void }} [deps.language]
+ * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
  * @param {{ label: () => string, active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
  */
 export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live }) {

@@ -42,6 +42,7 @@ import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
 import { createShare } from "./ui/share.js";
+import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
 import { openVisit } from "./ui/visitor.js";
@@ -146,6 +147,7 @@ const editor = createEditor({
     label: () => t("menu.language"),
     current: languageAmong,
     select: (code) => shell.setLanguage(code),
+    mount: (box, languages) => mountSelect(box, { label: t("menu.language"), choices: languages.map(({ code, label }) => ({ value: code, label })), value: languageAmong(languages.map((l) => l.code)), onChange: (code) => shell.setLanguage(code) }),
   },
 });
 

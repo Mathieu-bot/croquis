@@ -32,6 +32,7 @@
 /* The empty canvas's logo, and the language list in the main menu. */
 .excalidraw .skizz-welcome { display: flex; align-items: center; gap: 12px; font: 48px/1 Excalifont, cursive; color: var(--ink); }
 .excalidraw .skizz-welcome img { width: 46px; height: 46px; }
-.excalidraw .skizz-language { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--hover); border-radius: 7.5px; background: var(--island); color: var(--ink); font: inherit; }
+.excalidraw .skizz-language { width: 100%; }
+.excalidraw .skizz-language .dropdown { height: 32px; padding: 0 8px; border-radius: 7.5px; background: var(--island); font-size: 14px; }
 
 .skizz-top { display: flex; gap: 8px; align-items: center; }
