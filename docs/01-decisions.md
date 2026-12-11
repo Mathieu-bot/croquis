@@ -102,7 +102,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Choice:** when sharing, the owner picks:
   - **Read-only**: the viewer sees an encrypted copy, updated each time the owner saves.
   - Creating a link needs a sign-in; viewing or editing through one does not.
-  - **Can edit**: the guest edits the encrypted copy, with the app's own save engine. Two people changing it at the same moment get two versions. Live rooms come with M6 (D12).
+  - **Can edit**: the guest edits the encrypted copy, with the app's own save engine. Owner and guests draw together in a live room (D12); changes saved apart are merged element by element (D20).
 - **Revoking a link:** deletes the server copy, so the link stops working.
 - **Owner offline:** a guest with an "edit" link keeps editing the encrypted copy on our server. When the owner's app comes back, it saves those edits into the owner's storage under the conflict rule: if the owner also changed the drawing, both versions are kept.
 
@@ -131,7 +131,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Voice and screen go **peer to peer** with WebRTC, using the room only to exchange connection details.
   - **STUN only**, with Cloudflare's free and unlimited STUN service *(verified 2026-12-09)*. There is no TURN relay: it costs $0.05/GB outside Cloudflare's video product.
   - On a network that blocks direct connections (some schools and companies), Skizz says plainly that voice is unavailable. Drawing together still works.
-- **Who saves:** only members with access to the drawing's storage save it. A guest's changes reach storage through them.
+- **Who saves** (revised 2026-12-11): everyone in the room, each where they can already write: a guest to the encrypted copy, the owner to their own storage. The room itself stores nothing. This keeps one save path and no leader to elect; D20 settles the overlaps.
+- **Entering a room:** our server gives a one-minute pass only to someone who may change the drawing. Read-only links do not join.
+- **Where it runs:** Pages cannot define a Durable Object, so the room is a small Worker of its own (`rooms/`), bound to the Pages project. Without the binding, editing together still works through D20, a few seconds behind.
+- **Chat** (2026-12-11): people in the room can write to each other. Messages are sealed like the rest and kept nowhere: a reload or a late arrival starts empty.
+- **Built so far:** editing, pointers and chat, for share links. Voice, screen sharing and shared folders are not live yet.
 
 ## D13 — Presentation and PDF
 - **Choice:**
@@ -196,6 +200,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   2. Right after writing, it lists the revisions. If the one just before its own is not `R`, another device wrote in between.
   3. It then reads that other revision (Drive still keeps it), marks it "keep forever", and saves it as a conflict copy.
 - **Consequence:** on Drive, a concurrent write can replace the file for a moment, but **no version is lost** and the user is told. GitHub keeps the stronger guarantee: a stale write is refused.
+
+## D20 — Drawings edited together are merged
+- **Question:** several people save the same drawing within seconds. Copies, as everywhere else, would pile up.
+- **Choice:** for a drawing shared with an edit link only, versions are merged element by element against the version both started from: each element keeps its highest version; one deleted on one side stays deleted unless the other changed it since.
+- **Consequence:** two people changing **the same element** at the same moment keep only one of the two changes. The owner's history keeps every saved version. Everywhere else, both versions are still kept.
 
 ## Open questions (settled by a small prototype before the milestone that needs them)
 

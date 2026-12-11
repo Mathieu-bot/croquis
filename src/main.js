@@ -36,6 +36,9 @@ import { createSharing } from "./app/sharing.js";
 import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
+import { createRoomClient } from "./adapters/room-client.js";
+import { createLive } from "./app/live.js";
+import { createChatPanel } from "./ui/chat.js";
 import { createShare } from "./ui/share.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
@@ -95,7 +98,11 @@ const editor = createEditor({
   getLanguage: languageAmong,
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
-  onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
+  onSceneChange: (fingerprint) => {
+    engine.noteChange(fingerprint);
+    live.changed();
+  },
+  onPointer: (...pointer) => live.pointed(...pointer),
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
   share: { label: () => t("share.button"), open: () => engine.current && share.open(engine.current.path) },
   welcome: { heading: () => t("welcome.heading") },
@@ -128,8 +135,10 @@ const engine = createSyncEngine({
   onRetarget: (path) => {
     showDrawingTitle(path);
     replaceAddress(path);
+    followLive();
   },
   onError: showErrorOrLogin,
+  latest: latestShared,
 });
 
 const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
@@ -151,6 +160,26 @@ const shared = {
   onError: showShareError,
 };
 const sharing = createSharing(shared);
+const roomsOf = (client) => createRoomClient({ getPass: client.roomPass });
+// One panel per page: a visitor makes its own (ui/visitor.js).
+const live = createLive({ rooms: roomsOf(spaces), cipher, editor, clock: systemClock, name: () => openRepo?.split("/")[0] ?? "", chat: viewLink() ? undefined : createChatPanel() });
+
+// A drawing shared with an edit link is drawn on together (R10).
+const editLink = (path) => sharing.links(path).find((link) => link.mode === "edit");
+
+function followLive() {
+  const link = engine.current && editLink(engine.current.path);
+  if (link) live.join(link);
+  else live.leave();
+}
+
+// What guests' changes are merged with when a save finds the file changed under it.
+async function latestShared(doc) {
+  if (!editLink(doc.path)) return null;
+  const { entries } = await storage.list();
+  const entry = entries.find((e) => e.path === doc.path);
+  return entry && { sha: entry.sha, json: await storage.read(entry.sha) };
+}
 const folders = createSharedFolders(shared);
 const refreshShares = (all) => Promise.all([sharing.refresh({ all }), folders.refresh()]).catch(showShareError);
 
@@ -169,7 +198,13 @@ invitations.keepFromAddress();
 // A guest changed a shared drawing: the home screen shows it, and the open drawing reloads unless edited.
 async function showPulled(paths) {
   const open = engine.current;
-  if (open && paths.includes(open.path) && !engine.hasUnsavedEdit) {
+  if (open && paths.includes(open.path) && editLink(open.path)) {
+    // Drawn on together: merged in place, without reloading the editor.
+    await engine.exclusive(async () => {
+      const theirs = engine.current && (await latestShared(engine.current));
+      if (theirs) engine.absorb(theirs);
+    }).catch(showShareError);
+  } else if (open && paths.includes(open.path) && !engine.hasUnsavedEdit) {
     engine.close();
     editor.unmount();
     followHash();
@@ -222,9 +257,14 @@ const previews = createPreviewCache();
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
 const comments = visit ? null : createCommentsPanel({ comments: createComments({ spaces, cipher }), editor, signedIn: () => session.signedIn });
-const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
+const showComments = (path) => sharing.load().then(() => {
+  if (engine.current?.path !== path) return;
+  comments.show(sharing.links(path));
+  followLive();
+}).catch(showShareError);
 
 function showHome() {
+  live.leave();
   comments?.hide();
   resetTitle();
   showView("home");
@@ -252,6 +292,7 @@ const navigation = createNavigation({
 });
 
 function showOpening(path) {
+  live.leave();
   comments?.hide();
   $("editorView").dataset.opening = "";
   showView("editorView");
@@ -261,6 +302,7 @@ function showOpening(path) {
 function showEditorReady() {
   delete $("editorView").dataset.opening;
   showView("editorView");
+  followLive();
 }
 
 async function followHash() {
@@ -423,10 +465,11 @@ if (visit) {
   openVisit({
     link: visit,
     spaces: visitorSpaces,
+    rooms: roomsOf(visitorSpaces),
     makeComments: (visitorEditor) => createCommentsPanel({ comments: createComments({ spaces: visitorSpaces, cipher }), editor: visitorEditor, signedIn: () => session.signedIn }),
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange, onPointer) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange, onPointer }),
   });
 } else {
   setupSignIn(() => signIn.signIn());

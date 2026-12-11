@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-FXFqzofpmRZjvB2Fpqh05WrAm8KcoKiOiT1H8z0Tq1o='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-dY8jL+a6UvFkgGYjA0ItjEDUgEejr3my482mRKoucyg='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,14 +13,14 @@
   <link rel="stylesheet" href="/src/styles/home.css?v=b78565e43857">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=047a93b2bc7b">
   <link rel="stylesheet" href="/src/styles/editor.css?v=ca6ef4e8002f">
-  <link rel="stylesheet" href="/src/styles/comments.css?v=7cf35bd8b2eb">
+  <link rel="stylesheet" href="/src/styles/comments.css?v=1e1c4d5ae4d8">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=479e0e02f5cd",
+    "/src/main.js": "/src/main.js?v=f5ab4bbbe8e8",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=66cc4ca370eb",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=3186e7d41452",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=ac489ef4d090",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -28,22 +28,25 @@
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
-    "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=b33304d1e8d4",
+    "/src/adapters/room-client.js": "/src/adapters/room-client.js?v=4a7a88b1dede",
+    "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=2c56f0eb7f5a",
     "/src/app/comments.js": "/src/app/comments.js?v=dc22469035e5",
     "/src/app/library.js": "/src/app/library.js?v=bebaed0e2ce1",
-    "/src/app/mirror.js": "/src/app/mirror.js?v=f66f178d2a78",
+    "/src/app/live.js": "/src/app/live.js?v=0ecc5200a6cd",
+    "/src/app/mirror.js": "/src/app/mirror.js?v=7390f4065ff0",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=7632aad23c8a",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
     "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=387ee5e6cba0",
-    "/src/app/sharing.js": "/src/app/sharing.js?v=0f8cf668d070",
+    "/src/app/sharing.js": "/src/app/sharing.js?v=188b60c62067",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
     "/src/app/space-records.js": "/src/app/space-records.js?v=b5c16897edff",
     "/src/app/space-storage.js": "/src/app/space-storage.js?v=dc538a43f917",
-    "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=d7cb72327371",
+    "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=b545eb17da98",
     "/src/app/workspace.js": "/src/app/workspace.js?v=0bdaa61b4a5a",
     "/src/domain/errors.js": "/src/domain/errors.js?v=eccc537c9a79",
     "/src/domain/listing.js": "/src/domain/listing.js?v=06d402132e1a",
+    "/src/domain/merge.js": "/src/domain/merge.js?v=a2124f22d354",
     "/src/domain/paths.js": "/src/domain/paths.js?v=f0874399e492",
     "/src/domain/plan-sync.js": "/src/domain/plan-sync.js?v=b71a5c7ea48f",
     "/src/domain/time.js": "/src/domain/time.js?v=f8b740391238",
@@ -51,11 +54,13 @@
     "/src/ports/clock.js": "/src/ports/clock.js?v=085f7df43fbd",
     "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
-    "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
+    "/src/ports/editor.js": "/src/ports/editor.js?v=4fd760fc8b13",
+    "/src/ports/room.js": "/src/ports/room.js?v=968d70d5e046",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
-    "/src/ports/spaces.js": "/src/ports/spaces.js?v=00aa83832b2b",
+    "/src/ports/spaces.js": "/src/ports/spaces.js?v=9a8ca0b63218",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=440f16dbb391",
+    "/src/ui/chat.js": "/src/ui/chat.js?v=9be5492cb2c2",
     "/src/ui/comments.js": "/src/ui/comments.js?v=c1d5cc4bf3b7",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=e708bd6f3bfa",
     "/src/ui/dom.js": "/src/ui/dom.js?v=696394b58503",
@@ -65,22 +70,22 @@
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=90c3ea797892",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=acc1c909bc13",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=1f7487222770",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=c52e37e0dd9b",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
     "/src/ui/share.js": "/src/ui/share.js?v=bfa6e4d98149",
     "/src/ui/shell.js": "/src/ui/shell.js?v=18e5bdca85af",
     "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
     "/src/ui/trash.js": "/src/ui/trash.js?v=edc6c2fd2387",
-    "/src/ui/visitor.js": "/src/ui/visitor.js?v=9a14883b1c56"
+    "/src/ui/visitor.js": "/src/ui/visitor.js?v=a28b3f7ddcec"
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=479e0e02f5cd">
+  <link rel="modulepreload" href="/src/main.js?v=f5ab4bbbe8e8">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=66cc4ca370eb">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=3186e7d41452">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=ac489ef4d090">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -88,22 +93,25 @@
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
-  <link rel="modulepreload" href="/src/adapters/server-client.js?v=b33304d1e8d4">
+  <link rel="modulepreload" href="/src/adapters/room-client.js?v=4a7a88b1dede">
+  <link rel="modulepreload" href="/src/adapters/server-client.js?v=2c56f0eb7f5a">
   <link rel="modulepreload" href="/src/app/comments.js?v=dc22469035e5">
   <link rel="modulepreload" href="/src/app/library.js?v=bebaed0e2ce1">
-  <link rel="modulepreload" href="/src/app/mirror.js?v=f66f178d2a78">
+  <link rel="modulepreload" href="/src/app/live.js?v=0ecc5200a6cd">
+  <link rel="modulepreload" href="/src/app/mirror.js?v=7390f4065ff0">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/offline-storage.js?v=7632aad23c8a">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
   <link rel="modulepreload" href="/src/app/shared-folders.js?v=387ee5e6cba0">
-  <link rel="modulepreload" href="/src/app/sharing.js?v=0f8cf668d070">
+  <link rel="modulepreload" href="/src/app/sharing.js?v=188b60c62067">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
   <link rel="modulepreload" href="/src/app/space-records.js?v=b5c16897edff">
   <link rel="modulepreload" href="/src/app/space-storage.js?v=dc538a43f917">
-  <link rel="modulepreload" href="/src/app/sync-engine.js?v=d7cb72327371">
+  <link rel="modulepreload" href="/src/app/sync-engine.js?v=b545eb17da98">
   <link rel="modulepreload" href="/src/app/workspace.js?v=0bdaa61b4a5a">
   <link rel="modulepreload" href="/src/domain/errors.js?v=eccc537c9a79">
   <link rel="modulepreload" href="/src/domain/listing.js?v=06d402132e1a">
+  <link rel="modulepreload" href="/src/domain/merge.js?v=a2124f22d354">
   <link rel="modulepreload" href="/src/domain/paths.js?v=f0874399e492">
   <link rel="modulepreload" href="/src/domain/plan-sync.js?v=b71a5c7ea48f">
   <link rel="modulepreload" href="/src/domain/time.js?v=f8b740391238">
@@ -111,11 +119,13 @@
   <link rel="modulepreload" href="/src/ports/clock.js?v=085f7df43fbd">
   <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
-  <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
+  <link rel="modulepreload" href="/src/ports/editor.js?v=4fd760fc8b13">
+  <link rel="modulepreload" href="/src/ports/room.js?v=968d70d5e046">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
-  <link rel="modulepreload" href="/src/ports/spaces.js?v=00aa83832b2b">
+  <link rel="modulepreload" href="/src/ports/spaces.js?v=9a8ca0b63218">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=440f16dbb391">
+  <link rel="modulepreload" href="/src/ui/chat.js?v=9be5492cb2c2">
   <link rel="modulepreload" href="/src/ui/comments.js?v=c1d5cc4bf3b7">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=e708bd6f3bfa">
   <link rel="modulepreload" href="/src/ui/dom.js?v=696394b58503">
@@ -125,15 +135,15 @@
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=90c3ea797892">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=acc1c909bc13">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=1f7487222770">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=c52e37e0dd9b">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
   <link rel="modulepreload" href="/src/ui/share.js?v=bfa6e4d98149">
   <link rel="modulepreload" href="/src/ui/shell.js?v=18e5bdca85af">
   <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
   <link rel="modulepreload" href="/src/ui/trash.js?v=edc6c2fd2387">
-  <link rel="modulepreload" href="/src/ui/visitor.js?v=9a14883b1c56">
+  <link rel="modulepreload" href="/src/ui/visitor.js?v=a28b3f7ddcec">
   <!-- /modules -->
 </head>
 <body>
@@ -327,6 +337,19 @@
       <div id="commentDraft"></div>
       <ul id="commentList"></ul>
     </aside>
+    <aside id="chatPanel" aria-labelledby="chatTitle" hidden>
+      <header>
+        <h2 id="chatTitle" data-t="chat.title"></h2>
+        <button class="icon-button" type="button" id="chatClose" data-t-label="history.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <ul id="chatList" aria-live="polite"></ul>
+      <p id="chatAlone" data-t="chat.alone"></p>
+      <p id="chatNote" data-t="chat.note"></p>
+      <form id="chatForm">
+        <input id="chatText" maxlength="2000" autocomplete="off" data-t-label="chat.write">
+        <button class="primary" type="submit" id="chatSend" data-t="comments.send"></button>
+      </form>
+    </aside>
     <div class="island">
       <button class="icon-button" id="backHome" data-t-label="editor.back" data-t-title="editor.myDrawings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
@@ -337,9 +360,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>
         <span id="commentCount"></span>
       </button>
+      <button class="icon-button" id="chatButton" data-t-label="chat.title" data-t-title="chat.title" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 11a6 6 0 0 1-6 6H8l-5 3 1.5-5A6 6 0 0 1 3 11a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6zM20 9a5 5 0 0 1 .5 7.5L21 20l-4-2h-3"/></svg>
+        <span id="chatCount"></span>
+      </button>
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=479e0e02f5cd"></script>
+  <script type="module" src="/src/main.js?v=f5ab4bbbe8e8"></script>
 </body>
 </html>

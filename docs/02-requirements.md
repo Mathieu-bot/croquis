@@ -98,7 +98,7 @@ The answers give the check:
 - Everyone in a room sees changes and pointers live.
 - Voice and screen sharing go directly between participants; our server only connects them (D12). On a network that blocks direct connections, Skizz says voice is unavailable.
 - Room messages are end-to-end encrypted (F6).
-- Only members with access to the drawing's storage save it, under R4's rules.
+- Each participant saves where they may write, merging with what the others saved (D20).
 - **Checks:** Formal (F6), Component (WebRTC, A-RTC-1), Review (checklist 16).
 
 ## R11 — Present (M7)

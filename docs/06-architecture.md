@@ -35,6 +35,7 @@ index.html    stays at the root; loads src/main.js as an ES module and src/style
 - **Storage:** the contract in [03-data-safety.md](03-data-safety.md). GitHub and Drive implement it; `tests/fakes/fake-storage.js` implements it in memory and can fail, conflict or expire the session at a chosen call.
 - **Drafts:** `put`, `get`, `remove`, `list` (IndexedDB).
 - **Spaces:** our server's encrypted spaces; sends and receives **ciphertext only** (F6).
+- **Rooms:** the live room of a shared drawing; sealed bytes only (`src/ports/room.js`).
 - **Cipher:** keys, sealing and opening, wrapping a key for a member.
 - **Clock:** `now`, timers (fake in tests).
 - **Session:** sign in through GitHub, go on to its install screen, close its window (`src/ports/session.js`).

@@ -18,13 +18,13 @@ Before a milestone starts, its open questions (O…) are settled by a small prot
 | M3 Never lose (done) | offline drafts and app cache; recently deleted; history and restore; synced library | R5, R6 | F1 (tab close), F5 | — | `npm run model` with drafts; property tests; checklist 6, 12 |
 | M4 Share and comment | encrypted shares, read-only and edit (guest edits kept while the owner is offline); revocation; comments with per-share policy; rate limit | R7, R8 | F6 | O4 | encryption property test; Worker tests; checklist 13, 14 |
 | M5 Shared folders | encrypted shared spaces; invitations; key rotation; copies in each member's storage | R9 | F6, F7 | O4 | property tests with a vanishing server; checklist 15 |
-| M6 Together | live rooms; voice and screen sharing | R10 | F6 | O4 | checklist 16 |
+| M6 Together (live editing on share links done; voice, screen and shared folders to do) | live rooms; voice and screen sharing | R10 | F6 | O4 | checklist 16 |
 | M7 Present | slides from frames; phone remote; PDF | R11 | — | — | slide-order tests; checklist 17 |
 | M8 AI | provider and key settings; text to diagram on the selection | R12 | F8 | O5 | static test; checklist 18 |
 
 ## Not planned
 
 - PPTX export.
-- Automatic merging of conflicting versions: both are kept.
+- Automatic merging of conflicting versions: both are kept, except on drawings edited together (D20).
 - A native mobile app.
 - Any readable copy of user data on our server.

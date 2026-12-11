@@ -1,7 +1,7 @@
 // Encrypted spaces (D3, D8): a share link or a shared folder. Everything stored here was sealed in the
 // browser; this server sees ids, sizes, times, policies and members' public identities, nothing else (F6).
 import { reply, sameOrigin, readBytes, readJson } from "./http.js";
-import { readTicket } from "./ticket.js";
+import { readTicket, signRoomPass } from "./ticket.js";
 import { ensureSchema, run, first, all, allow } from "./db.js";
 
 export const LIMITS = {
@@ -14,6 +14,7 @@ export const LIMITS = {
   comments: 500, // per space
   posts: 120, // per address and 10 minutes, without an account
   ownerPosts: 600,
+  guestWrites: 600, // per address and 10 minutes: people drawing together save every few seconds
 };
 
 const INVITE_LIFETIME = 7 * 24 * 60 * 60 * 1000;
@@ -53,8 +54,10 @@ async function access(db, request, space, user) {
   return { owner, member, read: space.kind === "share" || owner || Boolean(member), write: owner || Boolean(member) || linkWrite };
 }
 
+const requester = async (request, user) => (user ? `u${user.id}` : `ip${await hash(request.headers.get("CF-Connecting-IP") ?? "local")}`);
+
 async function limit(db, request, user, now) {
-  const key = user ? `u${user.id}` : `ip${await hash(request.headers.get("CF-Connecting-IP") ?? "local")}`;
+  const key = await requester(request, user);
   if (!(await allow(db, key, user ? LIMITS.ownerPosts : LIMITS.posts, now))) refuse(429, "too_many_requests");
 }
 
@@ -159,7 +162,7 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
   const expected = expectedVersion(request);
   const epoch = Number(request.headers.get("X-Epoch") ?? space.epoch);
   if (epoch !== space.epoch && !rights.owner) refuse(412, "stale_key");
-  if (!rights.owner) await limit(db, request, user, now);
+  if (!rights.owner && !(await allow(db, `w${await requester(request, user)}`, LIMITS.guestWrites, now))) refuse(429, "too_many_requests");
   const bytes = await readBytes(request, LIMITS.doc);
   if (!bytes) refuse(413, "too_large");
   const current = await first(db, "SELECT version, blob, size FROM docs WHERE space_id = ? AND doc_id = ?", space.id, docId);
@@ -198,6 +201,11 @@ async function removeDoc({ db, request, space, rights, now }, docId) {
     expected + 1, now, space.id, docId, expected))) refuse(412, "stale");
   await run(db, "DELETE FROM chunks WHERE blob = ?", current.blob);
   return reply(200, { version: expected + 1 });
+}
+
+// The pass to this drawing's live room (functions/_lib/room.js), only for those who may change it.
+async function openRoom({ env, space, now }) {
+  return reply(200, { pass: await signRoomPass(env.TICKET_SECRET, space.id, now) });
 }
 
 // Whether `user` may comment here (D10). Anyone who can read the space can read its comments.
@@ -268,6 +276,7 @@ function route(method, [, second, third, ...rest]) {
   if (second === "docs" && third !== undefined) {
     return { GET: [readDoc, "read"], PUT: [writeDoc, "write"], DELETE: [removeDoc, "write"] }[method];
   }
+  if (second === "room" && third === undefined) return { POST: [openRoom, "write"] }[method];
   if (second === "comments") {
     if (third === undefined) return { GET: [listComments, "read"], POST: [addComment, "read"] }[method];
     return { PATCH: [resolveComment, "read"] }[method];
@@ -288,7 +297,7 @@ export async function handleSpaces({ request, env }, now = Date.now()) {
   try {
     await ensureSchema(db);
     const user = await readTicket(env.TICKET_SECRET, request.headers.get("X-Skizz-Ticket"), now);
-    const context = { db, request, user, now };
+    const context = { db, env, request, user, now };
     if (!parts.length) return request.method === "POST" ? await createSpace(context) : reply(404, { error: "not_found" });
 
     const found = ID.test(parts[0]) && route(request.method, parts);

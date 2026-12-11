@@ -56,6 +56,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
     describe: async (id) => (await call("GET", `/${id}`)).json(),
     update: async (id, patch) => void (await json("PATCH", `/${id}`, patch)),
     destroy: async (id) => void (await call("DELETE", `/${id}`)),
+    roomPass: async (id, writeToken) => (await (await call("POST", `/${id}/room`, { headers: writeToken ? { "X-Write": writeToken } : {} })).json()).pass,
 
     async readDoc(id, docId, known) {
       const res = await call("GET", `/${id}/docs/${docId}`, { headers: known ? { "If-None-Match": `"${known}"` } : {} });
