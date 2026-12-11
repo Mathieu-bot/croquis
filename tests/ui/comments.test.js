@@ -130,3 +130,16 @@ test("a visitor, even signed in, or the owner signed out, sees no way to delete"
     assert.equal($("commentPopover").querySelectorAll(".delete").length, 0);
   }
 });
+
+test("a thread deleted elsewhere says so in its open popover", async () => {
+  const { $, document, space, mine, refresh } = await sharedDrawing({ signedIn: () => false });
+  const popover = $("commentPopover");
+  popover.querySelector("textarea").value = "à moitié écrit";
+  await mine.remove(space, (await mine.list(space))[0].id);
+  refresh();
+  await until(() => /Cette discussion a été supprimée/.test(popover.textContent));
+  assert.equal(popover.hidden, false);
+  assert.equal(popover.querySelector("textarea"), null);
+  document.fire("keydown", { key: "Escape" });
+  assert.equal(popover.hidden, true);
+});

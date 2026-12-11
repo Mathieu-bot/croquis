@@ -222,11 +222,18 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     showPopover({ id: thread.id, at: thread.at }, [head, messages, ...reply]);
   }
 
+  // The open thread was deleted elsewhere (by the drawing's owner): said where it stood, rather than vanishing.
+  function showGone() {
+    const head = element("header");
+    head.append(element("strong", "", t("error.threadGone")), iconButton(t("history.close"), CLOSE, closePopover));
+    showPopover({ at: open.at }, [head]);
+  }
+
   // New replies show in the open thread without touching what is being typed there.
   function updatePopover() {
     if (!open?.id) return;
     const thread = threads.find((th) => th.id === open.id);
-    if (!thread) return closePopover();
+    if (!thread) return showGone();
     $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(entry));
   }
 
