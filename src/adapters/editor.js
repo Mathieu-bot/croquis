@@ -169,8 +169,10 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           initialData: { elements: scene.elements, appState: scene.appState, files: scene.files, scrollToContent: true, libraryItems },
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           onExcalidrawAPI: (editorApi) => {
+            const first = api !== editorApi;
             api = editorApi;
             ready();
+            if (first) render(); // a panel that opened its tabs while the editor was starting was not drawn (redraw needs the api)
           },
           onChange,
         }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette), sidebar()),
