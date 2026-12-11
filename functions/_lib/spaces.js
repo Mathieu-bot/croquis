@@ -64,7 +64,7 @@ async function createSpace({ db, request, user, now }) {
   if (!user) refuse(401, "sign_in_required");
   const body = await readJson(request);
   const { kind, mode, comments, writeToken, inviteToken } = body ?? {};
-  if (!["share", "folder"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
+  if (!["share", "folder", "notes"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
   for (const secret of [writeToken, inviteToken]) if (secret !== undefined && !SECRET.test(secret)) refuse(400, "bad_request");
   await limit(db, request, user, now);
   const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?", user.id);
@@ -160,6 +160,7 @@ async function readDoc({ db, request, space }, docId) {
 // Compare-and-swap: the new chunks are stored under a new name, then the document is pointed at them only
 // if it is still at the expected version.
 async function writeDoc({ db, request, space, user, rights, now }, docId) {
+  if (space.kind === "notes") refuse(400, "bad_request"); // a notes space holds comments, never a drawing
   const expected = expectedVersion(request);
   const epoch = Number(request.headers.get("X-Epoch") ?? space.epoch);
   if (epoch !== space.epoch && !rights.owner) refuse(412, "stale_key");

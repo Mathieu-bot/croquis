@@ -260,3 +260,23 @@ test("an invitation expires, and a new one closes the old", async () => {
   assert.equal((await join("bob", INVITE)).status, 403);
   assert.equal((await join("bob", next)).status, 204);
 });
+
+test("a notes space is private to its owner: nobody else reads, lists or adds comments, and it keeps no drawing", async () => {
+  const { call } = await server();
+  const made = await call("POST", "", { as: "alice", body: { kind: "notes", mode: "read", comments: "signed-in" } });
+  assert.equal(made.status, 201);
+  const id = made.data.id;
+  const add = (as) => call("POST", `/${id}/comments`, { as, headers: { "X-Comment-Id": "n1" }, body: Uint8Array.of(7) });
+  for (const as of [undefined, "bob"]) {
+    assert.notEqual((await add(as)).status, 201);
+    assert.ok([401, 403].includes((await call("GET", `/${id}/comments`, { as })).status));
+    assert.ok([401, 403].includes((await call("GET", `/${id}`, { as })).status));
+    assert.ok([401, 403].includes((await call("PATCH", `/${id}/comments/n1`, { as, body: { resolved: true } })).status));
+  }
+  assert.equal((await add("alice")).status, 201);
+  assert.equal((await call("GET", `/${id}/comments`, { as: "alice" })).data.comments.length, 1);
+  assert.equal((await call("PATCH", `/${id}/comments/n1`, { as: "alice", body: { resolved: true } })).status, 204);
+  assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { as: "alice" })).status, 400); // comments only
+  assert.equal((await call("DELETE", `/${id}`, { as: "bob" })).status, 403);
+  assert.equal((await call("DELETE", `/${id}`, { as: "alice" })).status, 204);
+});

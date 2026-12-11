@@ -3,7 +3,7 @@
 
 /**
  * @typedef {object} SpaceMeta
- * @property {"share"|"folder"} kind
+ * @property {"share"|"folder"|"notes"} kind
  * @property {"read"|"edit"} mode
  * @property {"off"|"anyone"|"signed-in"} comments
  * @property {number} epoch   how many times the key was changed, plus one
