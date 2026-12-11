@@ -13,6 +13,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS rotations (space_id TEXT NOT NULL, epoch INTEGER NOT NULL, key_proof TEXT NOT NULL,
      wrapped_keys TEXT NOT NULL, PRIMARY KEY (space_id, epoch))`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (key, window))`,
+  // Anonymous usage (functions/_lib/stats.js): the key is the whole table, so a count is one row written.
+  `CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, metric TEXT NOT NULL, value TEXT NOT NULL, n INTEGER NOT NULL,
+     PRIMARY KEY (day, metric, value)) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS actives (period TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (period, hash)) WITHOUT ROWID`,
 ];
 
 const ready = new WeakSet();
