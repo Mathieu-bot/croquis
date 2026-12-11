@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-m70YlUGrZ5WG//YD33GTHx+gTAT6hwPTPBOHCWWPv1M='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-tH1ZSEQXRgtQ0uK8Pa2EYobyo5xHmvJD3ER7NWGQDD8='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,11 +27,13 @@
     "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=06c1a1c9f20c",
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
+    "/src/adapters/live-socket.js": "/src/adapters/live-socket.js?v=33d395bba6ef",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
     "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=88aa7e8ea084",
     "/src/adapters/usage-stats.js": "/src/adapters/usage-stats.js?v=90a80dd211d5",
     "/src/app/comments.js": "/src/app/comments.js?v=91859eb42578",
     "/src/app/library.js": "/src/app/library.js?v=bebaed0e2ce1",
+    "/src/app/live.js": "/src/app/live.js?v=49b8cee2b8f0",
     "/src/app/mirror.js": "/src/app/mirror.js?v=838cc30e44b4",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=7632aad23c8a",
@@ -54,6 +56,7 @@
     "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
     "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
+    "/src/ports/live.js": "/src/ports/live.js?v=f2131abbf316",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=21af8682ec5a",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
@@ -90,11 +93,13 @@
   <link rel="modulepreload" href="/src/adapters/github-storage.js?v=06c1a1c9f20c">
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
+  <link rel="modulepreload" href="/src/adapters/live-socket.js?v=33d395bba6ef">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
   <link rel="modulepreload" href="/src/adapters/server-client.js?v=88aa7e8ea084">
   <link rel="modulepreload" href="/src/adapters/usage-stats.js?v=90a80dd211d5">
   <link rel="modulepreload" href="/src/app/comments.js?v=91859eb42578">
   <link rel="modulepreload" href="/src/app/library.js?v=bebaed0e2ce1">
+  <link rel="modulepreload" href="/src/app/live.js?v=49b8cee2b8f0">
   <link rel="modulepreload" href="/src/app/mirror.js?v=838cc30e44b4">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/offline-storage.js?v=7632aad23c8a">
@@ -117,6 +122,7 @@
   <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
   <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
+  <link rel="modulepreload" href="/src/ports/live.js?v=f2131abbf316">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/spaces.js?v=21af8682ec5a">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">

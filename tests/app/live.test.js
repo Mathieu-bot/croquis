@@ -1,0 +1,158 @@
+// Drawing together: two or three sessions over the relay's own rules, with the real encryption.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createLiveSession } from "../../src/app/live.js";
+import { createCipher } from "../../src/adapters/crypto.js";
+import { relay } from "../../live/room.js";
+
+const cipher = createCipher();
+const settle = () => new Promise((r) => setTimeout(r, 40));
+
+// A room in memory: it relays with the real rules and keeps every frame it saw.
+function room() {
+  const sockets = new Map();
+  const seen = [];
+  let next = 0;
+  const live = {
+    available: true,
+    join(name, token, onEvent) {
+      const id = `peer000${next++}`;
+      onEvent({ type: "welcome", you: id, peers: [...sockets.keys()] });
+      for (const other of sockets.values()) other({ type: "join", id });
+      sockets.set(id, onEvent);
+      return {
+        send(to, bytes) {
+          const frame = new Uint8Array(8 + bytes.length);
+          if (to) frame.set(new TextEncoder().encode(to));
+          frame.set(bytes, 8);
+          seen.push(frame);
+          for (const out of relay({ from: id, data: frame.buffer, peers: [...sockets.keys()], times: [], now: 0 }).sends) {
+            sockets.get(out.to)?.({ type: "msg", from: id, bytes: out.bytes.slice(8) });
+          }
+        },
+        close() {
+          sockets.delete(id);
+          for (const other of sockets.values()) other({ type: "leave", id });
+        },
+      };
+    },
+  };
+  return { live, seen };
+}
+
+// An editor holding elements: the higher version wins, as the real merge does.
+function person(live, name, elements = [], key) {
+  const scene = new Map(elements.map((e) => [e.id, e]));
+  const editor = {
+    people: new Map(),
+    view: { scrollX: 0, scrollY: 0, zoom: 1 },
+    shown: null,
+    liveElements: () => [...scene.values()],
+    applyRemote: (remote) => remote.forEach((e) => (scene.get(e.id)?.version >= e.version ? null : scene.set(e.id, e))),
+    setCollaborators: (people) => (editor.people = people),
+    files: () => ({}),
+    addFiles() {},
+    viewport: () => editor.view,
+    showViewport: (view) => (editor.shown = view),
+  };
+  let tick;
+  const session = createLiveSession({ live, cipher, editor, every: (run) => ((tick = run), () => {}) });
+  return {
+    editor,
+    session,
+    start: (roomName = "r") => session.start({ room: roomName, token: "t", key, name }),
+    draw(element) {
+      scene.set(element.id, element);
+      session.changed();
+    },
+    async tick() {
+      tick();
+      await settle();
+    },
+    texts: () => [...scene.values()].filter((e) => !e.isDeleted).map((e) => e.text).sort(),
+  };
+}
+const el = (id, text, version = 1, more = {}) => ({ id, text, version, versionNonce: version, ...more });
+
+test("a newcomer gets the drawing from the oldest, then both ways converge, deletions included", async () => {
+  const { live, seen } = room();
+  const key = cipher.newKey();
+  const host = person(live, "Loutre", [el("a", "secret plan")], key);
+  const guest = person(live, "Renard", [], key);
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  assert.deepEqual(guest.texts(), ["secret plan"]);
+  assert.equal([...guest.editor.people.values()][0].username, "Loutre");
+
+  const third = person(live, "Hibou", [], key);
+  const before = seen.length;
+  third.start();
+  await settle();
+  assert.deepEqual(third.texts(), ["secret plan"]);
+  assert.equal(seen.slice(before).filter((f) => f[0]).length, 3); // two hellos and one drawing
+
+  guest.draw(el("b", "from guest"));
+  await guest.tick();
+  host.draw(el("a", "secret plan", 2, { isDeleted: true }));
+  await host.tick();
+  for (const p of [host, guest, third]) assert.deepEqual(p.texts(), ["from guest"]);
+
+  const bytes = seen.map((f) => Buffer.from(f).toString("latin1")).join("");
+  for (const word of ["secret", "Loutre", "Renard", "type"]) assert.equal(bytes.includes(word), false, word);
+});
+
+test("what was drawn while away is merged on return, and a stopped session touches nothing", async () => {
+  const { live } = room();
+  const key = cipher.newKey();
+  const host = person(live, "a", [el("a", "one")], key);
+  const guest = person(live, "b", [], key);
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  host.session.stop();
+  await settle();
+  assert.equal(host.editor.people.size, 0);
+  guest.draw(el("b", "while away"));
+  await guest.tick();
+  assert.deepEqual(host.texts(), ["one"]);
+  host.start();
+  await settle();
+  await host.tick();
+  assert.deepEqual(host.texts(), ["one", "while away"]);
+});
+
+test("pointers go once a tick, a view only to a follower, and another room's message is ignored", async () => {
+  const { live, seen } = room();
+  const key = cipher.newKey();
+  const host = person(live, "a", [], key);
+  const guest = person(live, "b", [], key);
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  let before = seen.length;
+  for (let i = 0; i < 20; i++) guest.session.pointer({ pointer: { x: i, y: 0 }, button: "up" });
+  await guest.tick();
+  assert.equal(seen.length - before, 1);
+  assert.equal([...host.editor.people.values()][0].pointer.x, 19);
+
+  before = seen.length;
+  await host.tick();
+  await host.tick();
+  assert.equal(seen.length, before); // nobody follows
+  const [hostId] = guest.editor.people.keys();
+  guest.session.follow({ userToFollow: { socketId: hostId }, action: "FOLLOW" });
+  await settle();
+  host.editor.view = { scrollX: 5, scrollY: 6, zoom: 2 };
+  await host.tick();
+  await host.tick();
+  assert.deepEqual(guest.editor.shown, { scrollX: 5, scrollY: 6, zoom: 2 });
+
+  const stranger = person(live, "x", [el("z", "intruder")], cipher.newKey());
+  stranger.start();
+  await settle();
+  assert.deepEqual(guest.texts(), []);
+});
