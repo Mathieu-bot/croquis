@@ -13,7 +13,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(30, 30, 60, .07);
   --ring: 0 0 0 2px var(--accent), 0 8px 24px rgba(30, 30, 60, .12);
   --dot: #d6d6e0;
-  --radius: 8px; --control: 40px; /* every button, field and list: one corner, one height */
+  --radius: 10px; --control: 42px; /* every button, field and list: one corner, one height */
   font: 15px/1.45 Assistant, system-ui, sans-serif; color: var(--ink); color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -65,8 +65,7 @@ button[aria-busy="true"]::before { content: ""; display: inline-block; flex: non
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control); padding: 0 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .primary:hover { background: var(--accent-hover); }
 .primary svg { width: 16px; height: 16px; }
-.primary.big { height: 48px; padding: 0 24px; }
-.secondary { height: var(--control); padding: 0 16px; border: 1px solid var(--hover); border-radius: var(--radius); font-weight: 600; }
+.secondary { height: var(--control); padding: 0 16px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--ground); font-weight: 600; }
 .secondary:hover { background: var(--hover); }
 .primary.danger { background: var(--danger); color: var(--island); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }

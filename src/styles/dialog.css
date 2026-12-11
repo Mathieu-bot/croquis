@@ -39,19 +39,38 @@ dialog[open] { animation: pop .14s ease-out; }
 .all-clear { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; color: var(--muted); text-align: center; }
 .all-clear .dialog-icon { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--ok) 15%, var(--island)); color: var(--ok); }
 
-/* Share, laid out as excalidraw.com's: drawing together, "or", then a link. The whole dialog scrolls. */
-#share[open] { overflow-y: auto; }
+/* Share: a tab for each way, then what it does, what can be chosen, and the action. The whole dialog scrolls. */
+#share[open] { overflow-y: auto; gap: 22px; padding: 24px; }
 #share .rows { overflow: visible; }
-.share-block { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.share-block > * { flex: none; }
-.share-block h3 { margin: 0; font-size: 19px; color: var(--accent); }
-.share-block > p { max-width: 42ch; font-size: 13px; color: var(--muted); text-wrap: balance; }
-.share-block > .rows, .share-block > .dialog-status, .share-new { align-self: stretch; text-align: left; }
-.share-new { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-.share-new .field { flex: 1; min-width: 160px; }
-.or { display: flex; align-items: center; gap: 12px; align-self: stretch; }
-.share-block > .or { max-width: none; }
-.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--hover); }
+.tabs { display: flex; flex: none; padding: 1px; border: 1px solid var(--hover); border-radius: 12px; background: var(--ground); }
+.tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control); padding: 0 8px; border: 1px solid transparent; border-radius: 11px; color: var(--muted); font-weight: 600; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: var(--accent-soft); color: var(--accent); }
+.share-pane { display: flex; flex: none; flex-direction: column; gap: 18px; }
+.share-head { display: flex; align-items: center; gap: 16px; }
+.share-head h2 { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.share-head p { color: var(--muted); }
+.share-tile { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.share-tile .glyph { width: 28px; height: 28px; }
+.callout { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 12px; background: var(--accent-soft); }
+.callout > .glyph { width: 26px; height: 26px; color: var(--accent); }
+.callout > div { border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); padding-left: 16px; }
+.callout strong { color: var(--accent); }
+.callout p { font-size: 13.5px; }
+/* A choice as a card: its icon, name and meaning. The real list lies over it, unseen, so keys and phones work as usual. */
+.choice { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 40px 10px 14px; border: 1px solid var(--hover); border-radius: var(--radius); font-weight: 400; }
+.choice:not(.fixed)::after { content: ""; position: absolute; right: 18px; top: calc(50% - 6px); width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.choice:not(.fixed):hover { border-color: var(--accent); }
+.choice:has(select:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent-soft); }
+.choice-icon { display: flex; color: var(--muted); }
+.choice-icon .glyph { width: 22px; height: 22px; }
+.choice-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.choice-text strong { font-weight: 600; }
+.field .choice-text small { font-size: 13px; }
+.choice select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.live-facts, .live-on { display: flex; flex-direction: column; gap: 18px; }
+#share .dialog-actions { gap: 10px; }
+#share .dialog-actions button { min-width: 112px; }
 .rows .row-text input { min-width: 0; padding: 0; border: 0; background: none; font-size: 12.5px; color: var(--muted); text-overflow: ellipsis; }
 #shareLinks li { padding: 8px 10px; border-radius: 12px; border: 1px solid var(--hover); }
 .revoke:hover { color: var(--danger); }
@@ -70,9 +89,6 @@ dialog[open] { animation: pop .14s ease-out; }
 #membersBody > .primary, #membersBody > .secondary { align-self: flex-start; }
 
 /* The session under way. */
-.share-block[hidden], .share-block [hidden] { display: none; }
-.live-on { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: left; }
-.live-on .field, .live-link { align-self: stretch; }
 .live-link { display: flex; gap: 8px; }
-.live-link input { flex: 1; min-width: 0; }
+.live-link input { flex: 1; min-width: 0; font-weight: 400; }
 .live-link .restore { height: var(--control); }
