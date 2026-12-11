@@ -49,7 +49,7 @@ function sceneFingerprint(elements, appState, files) {
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
-function mainMenu({ React, MainMenu, languages }, share, language, live) {
+function mainMenu({ React, MainMenu, languages }, share, language) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
@@ -60,7 +60,6 @@ function mainMenu({ React, MainMenu, languages }, share, language, live) {
     null,
     ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage),
     share && item(MainMenu.Item, { key: "share", icon: link, onSelect: share.open }, share.label()),
-    live && item(MainMenu.Item, { key: "live", onSelect: live.open }, live.label()),
     ...items(CommandPalette, SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
@@ -85,7 +84,7 @@ function mainMenu({ React, MainMenu, languages }, share, language, live) {
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
- * @param {{ label: () => string, active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
+ * @param {{ active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
  */
 export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
@@ -143,7 +142,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
             ready();
           },
           onChange,
-        }, mainMenu(loaded, share, language, live), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
+        }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
       );
       render();
       return mounted;
