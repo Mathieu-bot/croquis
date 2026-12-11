@@ -49,11 +49,12 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - Share links, read-only or editable, with no account needed to open them. Edits made through a link reach your repository the next time your app is open, and both versions are kept on conflict. Revoke at any time. The key stays after the `#`, so our server never receives it.
 - Comments as threads pinned on a shared drawing: replies, resolve and reopen. A guest picks the name others see; a GitHub sign-in shows a verified mark. Each link says who may comment: nobody, anyone with it, or signed-in people only. The owner deletes any comment or thread, and home shows how many threads are open on each shared drawing.
 - Shared folders: GitHub accounts are invited by a link valid seven days, each member keeps a copy in their own repository, and removing a member changes the folder's key.
+- Draw together live: named cursors, selections, follow mode. Guests join by link with no account; changes are end-to-end encrypted and saved by whoever started the session.
 - The home screen fits phones and tablets: folders as chips (a sub-folder names its parent), two drawings a row, "New" within thumb reach.
 
 Not yet tried with two real GitHub accounts, nor on a real phone or tablet: see [TRUST.md](TRUST.md).
 
-Planned, and specified before being built: Google Drive storage, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
+Planned, and specified before being built: Google Drive storage, voice and screen sharing, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
 ## Your account and your drawings
 

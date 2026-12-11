@@ -1,6 +1,6 @@
 // The relay over a WebSocket (implements src/ports/live.js, see live/worker.js). It reconnects by itself.
 
-export const LIVE_URL = ""; // the deployed relay's address ("wss://…"); empty keeps live drawing hidden
+export const LIVE_URL = "wss://skizz-live.hei-tafita-2.workers.dev"; // the relay of live/; empty hides live drawing
 
 const ID = 8;
 const RETRIES = 20; // about eight minutes without a network
