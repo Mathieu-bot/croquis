@@ -31,6 +31,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
     } catch {
       reason = undefined;
     }
+    if (reason === "thread_gone") throw new UserError("error.threadGone");
     if (reason === "invitation_expired") throw Object.assign(new UserError("error.inviteExpired"), { status: res.status });
     if (res.status === 413) throw new UserError(reason === "too_large" ? "error.shareTooLarge" : "error.shareQuota");
     throw Object.assign(new UserError(REFUSALS[res.status] ?? "error.shareUnavailable"), { status: res.status });

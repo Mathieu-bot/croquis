@@ -58,6 +58,7 @@ export default {
   "error.cannotDecrypt": "This content cannot be read: the link is incomplete or has changed.",
   "error.shareGone": "This share no longer exists: the link was revoked.",
   "error.shareRefused": "You do not have access to this share.",
+  "error.threadGone": "This thread was deleted.",
   "error.shareTooLarge": "This drawing is too large to share (10 MB at most).",
   "error.shareQuota": "The free sharing limit is reached: revoke some links.",
   "error.shareUnavailable": "Sharing is unavailable for now. Your drawings are still saved.",

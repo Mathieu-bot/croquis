@@ -208,6 +208,8 @@ async function addComment({ db, request, space, user, now }) {
   const id = request.headers.get("X-Comment-Id");
   const parentId = request.headers.get("X-Parent-Id");
   if (!ID.test(id ?? "") || (parentId !== null && !ID.test(parentId))) refuse(400, "bad_request");
+  // shortcut: a thread deleted between this check and the insert keeps one unseen reply; make the insert conditional if that ever matters.
+  if (parentId !== null && !(await first(db, "SELECT 1 AS found FROM comments WHERE space_id = ? AND id = ? AND parent_id IS NULL", space.id, parentId))) refuse(409, "thread_gone");
   const bytes = await readBytes(request, LIMITS.comment);
   if (!bytes?.length) refuse(413, "too_large");
   if ((await first(db, "SELECT COUNT(*) AS n FROM comments WHERE space_id = ?", space.id)).n >= LIMITS.comments) refuse(413, "too_many_comments");

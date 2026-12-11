@@ -140,6 +140,19 @@ test("comments count against their owner's account, across all of its spaces, un
   assert.equal((await call("POST", `/${spaces[0]}/comments`, { as: "bob", headers: { "X-Comment-Id": "over" }, body: bytes })).status, 201);
 });
 
+test("a reply goes only under a thread that is still there", async () => {
+  const { call, create } = await server();
+  const id = await create({ comments: "anyone" });
+  const post = (commentId, parentId) => call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": commentId, ...(parentId && { "X-Parent-Id": parentId }) }, body: Uint8Array.of(1) });
+  assert.equal((await post("t1")).status, 201);
+  assert.equal((await post("r1", "t1")).status, 201);
+  const under = await post("r2", "r1");
+  assert.deepEqual([under.status, under.data.error], [409, "thread_gone"]);
+  assert.equal((await post("r3", "nowhere")).status, 409);
+  assert.equal((await call("DELETE", `/${id}/comments/t1`, { as: "alice" })).status, 204);
+  assert.equal((await post("r4", "t1")).status, 409);
+});
+
 test("comments follow the link's policy", async () => {
   const { call, create } = await server();
   const off = await create();

@@ -46,4 +46,5 @@ test("the owner deletes a reply, then a thread with its replies; a guest cannot"
   assert.equal((await mine.list(space)).find((th) => th.id === spam.id).replies.length, 1);
   await mine.remove(space, spam.id);
   assert.deepEqual((await guest.list(space)).map((th) => th.text), ["keep me"]);
+  await assert.rejects(guest.add(space, { text: "late", parentId: spam.id }), { key: "error.threadGone" });
 });
