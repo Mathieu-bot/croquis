@@ -50,6 +50,10 @@ export default {
   "menu.themeLight": "Mode clair",
   "menu.themeDark": "Mode sombre",
   "menu.language": "Langue",
+  "stats.on": "Statistiques anonymes : activées",
+  "stats.off": "Statistiques anonymes : désactivées",
+  "stats.dnt": "Statistiques désactivées par ton navigateur",
+  "stats.notice": "Skizz compte ses visites de façon anonyme (pays, opérateur, appareil, durée), sans cookie ni adresse IP.",
   "menu.history": "Historique",
   "menu.logout": "Se déconnecter",
 

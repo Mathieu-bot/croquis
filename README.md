@@ -57,7 +57,7 @@ Planned, and specified before being built: Google Drive storage, live collaborat
 
 ## Your account and your drawings
 
-Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters.
+Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters. It also counts visits anonymously, which you can turn off (see [TRUST.md](TRUST.md)).
 
 ## Getting your drawings back without the app
 

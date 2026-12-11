@@ -1,11 +1,12 @@
 // Composition root: builds the adapters, hands them to the app modules, wires the screens, and starts.
 import { $, setupDialogs } from "./ui/dom.js";
 import { UserError } from "./domain/errors.js";
-import { t, translatePage, initLanguage, languageAmong } from "./ui/i18n.js";
+import { t, translatePage, initLanguage, languageAmong, uiLanguage } from "./ui/i18n.js";
 import { systemClock } from "./ports/clock.js";
 import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
 import { createGitHubSession } from "./adapters/github-session.js";
+import { createUsageStats } from "./adapters/usage-stats.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
 import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
@@ -89,7 +90,53 @@ editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 let github = null;
 const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt"].map((op) => [op, (...args) => github[op](...args)]));
 
+// Anonymous statistics (TRUST.md): counted for the creator, off with Do Not Track or the editor's menu.
+const usage = createUsageStats({
+  fetchFn: (...args) => fetch(...args),
+  store: localStorage,
+  getTicket: () => session.ticket().catch(() => null),
+  now: () => Date.now(),
+  env: {
+    doNotTrack: navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true,
+    online: () => navigator.onLine,
+    coarse: matchMedia("(pointer: coarse)").matches,
+    shortSide: Math.min(screen.width, screen.height),
+    installed: matchMedia("(display-mode: standalone)").matches,
+    lang: () => uiLanguage(),
+  },
+});
+// Counts a feature each time one of these calls succeeds.
+function counted(target, method, feature) {
+  const call = target[method];
+  target[method] = async (...args) => {
+    const result = await call(...args);
+    try {
+      usage.note(typeof feature === "function" ? feature(...args) : feature);
+    } catch (err) {
+      console.error(err); // counting never fails what already succeeded
+    }
+    return result;
+  };
+}
+const statsKey = () => (navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true ? "stats.dnt" : usage.enabled() ? "stats.on" : "stats.off");
+let shownEditor = null; // the editor whose menu carries the choice: a visitor has its own
+// The choice is also offered on the sign-in screen, where there is no menu yet.
+function showStatsChoice() {
+  const key = statsKey();
+  $("statsChoice").dataset.t = key; // so a change of language follows
+  $("statsChoice").textContent = t(key);
+}
+const statsChoice = {
+  label: () => t(statsKey()),
+  toggle: () => {
+    usage.setEnabled(!usage.enabled());
+    showStatsChoice();
+    shownEditor.relanguage();
+  },
+};
+
 const editor = createEditor({
+  stats: statsChoice,
   libraries: editorLibraries,
   container: $("editor"),
   getLanguage: languageAmong,
@@ -223,6 +270,7 @@ const visit = viewLink(); // opened through a share link: only that drawing, wit
 // One panel per page: the visitor makes its own, on the same buttons.
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
+counted(commentThreads, "add", "comment");
 const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
 
@@ -248,6 +296,7 @@ const navigation = createNavigation({
       showEditorReady();
       showDrawingTitle(path);
       showStatus("saved");
+      usage.note("open_drawing");
       showComments(path);
     },
     showEditorAgain: showEditorReady,
@@ -432,12 +481,33 @@ if (visit) {
     link: visit,
     spaces: visitorSpaces,
     signedIn: () => session.signedIn,
-    makeComments: (visitorEditor) => createCommentsPanel({ comments: createComments({ spaces: visitorSpaces, cipher }), editor: visitorEditor, signedIn: () => session.signedIn }),
+    makeComments: (visitorEditor) => {
+      const visitorComments = createComments({ spaces: visitorSpaces, cipher });
+      counted(visitorComments, "add", "comment");
+      return createCommentsPanel({ comments: visitorComments, editor: visitorEditor, signedIn: () => session.signedIn });
+    },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => shownEditor = createEditor({ stats: statsChoice, libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
   });
 } else {
   setupSignIn(() => signIn.signIn());
   signIn.start(back);
 }
+
+// 4. Anonymous statistics, once the screen is up: what this visit uses, how long it is seen, then one report.
+counted(workspace, "createDrawing", "new_drawing");
+counted(workspace, "restoreVersion", "history_restore");
+counted(workspace, "restoreDeleted", "trash_restore");
+counted(sharing, "create", (path, { mode }) => `share_${mode === "edit" ? "edit" : "view"}`);
+counted(folders, "join", "folder_join");
+shownEditor ??= editor;
+$("statsChoice").addEventListener("click", statsChoice.toggle);
+showStatsChoice();
+if (visit) usage.note("visit_link");
+if (!navigator.onLine) usage.note("offline_open");
+if (currentTheme() === "dark") usage.note("theme_dark");
+document.addEventListener("visibilitychange", () => (document.hidden ? usage.pause() : usage.resume()));
+window.addEventListener("pagehide", () => usage.pause());
+window.addEventListener("pageshow", () => usage.resume());
+setTimeout(() => usage.send(), 15_000); // time to read the notice and turn it off

@@ -10,11 +10,19 @@ The principle: **a human checks the choices and the formulas; tools check that t
 6. ★ [docs/05-threats.md](docs/05-threats.md): who could attack, and the known limits, said plainly.
 7. [docs/06-architecture.md](docs/06-architecture.md) and [docs/e2e-checklist.md](docs/e2e-checklist.md): where each rule lives, and the scenario replayed before each merge.
 
+## Anonymous statistics
+The creator of Skizz sees how many people come, from where and on what, never who they are.
+- **Counted, as separate daily totals:** visits, first visits of a browser, country, internet operator, phone, tablet or computer, language, signed in or guest, installed app, time on screen, and which features are used (opening, sharing, commenting, restoring…).
+- **Never kept:** IP address, user agent, name, login, drawing, file name.
+- **Accounts** are counted through a keyed hash of the account number, different for each day and each month. The "since the beginning" count uses one stable hash per account: a pseudonym, which only the key's holder could test against an account number.
+- **Turn it off:** "Anonymous statistics" on the sign-in screen or in the editor's menu. The report of a visit leaves 15 seconds after it opens. Do Not Track and Global Privacy Control are obeyed, and nothing is then sent.
+- Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
+
 ## Current results
 
 | Check | Result |
 |---|---|
-| Tests (`npm test`) | 207 passing: examples, property tests of the pure rules, of the save engine (F1–F3) and of moves and deletes (F4) on an in-memory fake storage, the storage contract against the fake and the GitHub adapter's requests, drafts and their recovery (F5), history, deletion and restore, the synced library, offline storage (D15), the sign-in and navigation flows, the session, repository lookup and code exchange; the space routes on a SQLite stand-in for D1 (rights, quotas, rate limit, comment deletion); share links, comment threads, shared folders with key changes; a server that hides, flags or replays documents; the comments panel and the home screen without a browser |
+| Tests (`npm test`) | 214 passing: examples, property tests of the pure rules, of the save engine (F1–F3) and of moves and deletes (F4) on an in-memory fake storage, the storage contract against the fake and the GitHub adapter's requests, drafts and their recovery (F5), history, deletion and restore, the synced library, offline storage (D15), the sign-in and navigation flows, the session, repository lookup and code exchange; the space routes on a SQLite stand-in for D1 (rights, quotas, rate limit, comment deletion); share links, comment threads, shared folders with key changes; a server that hides, flags or replays documents; the comments panel and the home screen without a browser |
 | Model of the save protocol (`npm run model`) | F1–F3 hold, also when the tab closes and is reopened (F5); each of the 4 bug variants is caught |
 | Static checks | layer dependency rule, exact and shared esm.sh versions, CSP hosts, no credential in the sources, stamped files up to date, both dictionaries (same keys, all used, no French outside them) |
 | End-to-end checklist | M1, on 2026-12-10 on `skizz.pages.dev`: step 1 passed (sign out with an unsaved edit saves it first, or is refused when it cannot save; after an ended session, signing in again keeps the drawing open and saves the edit), simulating the network failure and the ended session in the page; step 11 passed. M0 steps 0, 2–7, 9 and 10 passed the same day, before M1; step 8 not replayed. Not tried: a first sign-in with a new GitHub account, a tablet with a pen. M3 so far (drafts, history, recently deleted, library): checked in the browser on fake data and, for history, read-only on `skizz.pages.dev`; checklist 6, 12 and 19 not yet replayed on a real repository. M4–M5 (share links, comments, shared folders) are live on `skizz.pages.dev`; steps 13–15 not yet replayed with two real GitHub accounts. Step 8 not yet replayed on a real phone or tablet |
