@@ -18,6 +18,11 @@ function room() {
   const seen = [];
   let next = 0;
   const live = {
+    // A tab closed without a word.
+    drop(id) {
+      sockets.delete(id);
+      for (const other of sockets.values()) other({ type: "leave", id });
+    },
     available: true,
     join(name, token, onEvent) {
       const id = `peer000${next++}`;
@@ -207,7 +212,25 @@ test("a guest is told when who saves leaves, and a newcomer alone gets the image
   const before = seen.length;
   for (let i = 0; i < 6; i++) await host.tick();
   assert.equal(seen.length, before); // sent once
-  host.session.stop();
+  live.drop("peer0000");
   await settle();
   assert.deepEqual(guest.editor.state, { online: true, hostHere: false });
+});
+
+test("a large image arrives whole", async () => {
+  const { live } = room();
+  const key = cipher.newKey();
+  const host = person(live, "a", [], key, true);
+  const guest = person(live, "b", [], key);
+  const big = { id: "f1", mimeType: "image/png", dataURL: `data:image/png;base64,${"A".repeat(1_500_000)}` };
+  const got = [];
+  guest.editor.addFiles = (files) => got.push(...files);
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  host.editor.files = () => ({ f1: big });
+  for (let i = 0; i < 7; i++) await host.tick();
+  assert.equal(got.length, 1);
+  assert.equal(got[0].dataURL, big.dataURL);
 });
