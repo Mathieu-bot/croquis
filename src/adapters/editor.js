@@ -27,12 +27,13 @@ export async function loadEditorLibraries() {
   // The editor's stylesheet comes with it: in the page head it would hold back the first paint of every screen.
   const style = Object.assign(document.createElement("link"), { rel: "stylesheet", crossOrigin: "anonymous", href: `https://esm.sh/@excalidraw/excalidraw@${XV}/dist/prod/index.css` });
   document.head.append(style);
-  const React = (await import("https://esm.sh/react@19.3.1")).default;
-  const { createRoot } = await import("https://esm.sh/react-dom@19.3.1/client");
+  // At once, not one after the other: each wait is a round trip on a slow network.
   // "bundle": the editor in a few large files instead of some 170 small ones.
-  const { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction } = await import(
-    `https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1&bundle`
-  );
+  const [{ default: React }, { createRoot }, { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction }] = await Promise.all([
+    import("https://esm.sh/react@19.3.1"),
+    import("https://esm.sh/react-dom@19.3.1/client"),
+    import(`https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1&bundle`),
+  ]);
   return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction };
 }
 
