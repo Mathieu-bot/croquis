@@ -93,3 +93,28 @@ test("history reads past the first page of commits", async () => {
   const storage = createGitHubStorage({ owner: "me", repo: "r", request: async () => answers.shift() });
   assert.equal((await storage.history("a.excalidraw")).length, 101);
 });
+
+test("a listing asked again soon costs nothing, later only the branch, and a write is seen at once", async () => {
+  const asked = [];
+  let time = 0;
+  let head = "c1";
+  const storage = createGitHubStorage({
+    owner: "me", repo: "r", now: () => time,
+    request: async (url, options) => {
+      asked.push(url.replace(/.*\/repos\/me\/r/, "").replace(/\?.*/, ""));
+      if (url.includes("/git/ref/")) return { object: { sha: head } };
+      if (url.includes("/git/trees/")) return { sha: `t-${head}`, tree: [{ path: `${head}.excalidraw`, type: "blob", sha: "s" }] };
+      return { content: { sha: "new" }, options };
+    },
+  });
+  await storage.list();
+  await storage.list();
+  assert.equal(asked.length, 2);
+  time = 6000;
+  await storage.list();
+  assert.deepEqual(asked.slice(2), ["/git/ref/heads/main"]); // same commit: the tree is known
+  await storage.write("a.excalidraw", "{}", "s");
+  head = "c2";
+  const { entries } = await storage.list();
+  assert.equal(entries[0].path, "c2.excalidraw");
+});
