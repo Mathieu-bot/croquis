@@ -20,7 +20,7 @@ function send(env, body, { now = DAY, ticket, origin = ORIGIN } = {}) {
   return handleStats({ request, env }, now).then((res) => res.status);
 }
 
-const REPORT = { v: 1, first: true, lang: "fr", device: "mobile", installed: true, offline: false, prev: [{ minutes: 7, features: ["comment", "comment", "../x"] }] };
+const REPORT = { v: 1, first: true, lang: "fr", device: "mobile", installed: true, offline: false, prev: [{ minutes: 7, features: ["comment", "comment", "invented_name"] }] };
 const server = () => ({ DB: createD1(), TICKET_SECRET: SECRET });
 const counts = async (db) => Object.fromEntries((await all(db, "SELECT metric, value, n FROM usage")).map((r) => [`${r.metric}=${r.value}`, r.n]));
 
@@ -31,7 +31,7 @@ test("a visit adds to each counter on its own, with its previous visit's minutes
   const n = await counts(env.DB);
   for (const key of ["visit=", "new_device=", "country=MG", "operator=MG Telma", "device=mobile", "lang=fr", "account=guest", "mode=installed", "minutes=5-15", "feature=comment"]) assert.equal(n[key], 2, key);
   assert.equal(n["minutes_total="], 14);
-  assert.equal(Object.keys(n).some((key) => key.includes("../x")), false);
+  assert.equal(Object.keys(n).some((key) => key.includes("invented_name")), false);
 });
 
 test("an account is counted once a period, under hashes that cannot be tied across days, and nothing names it", async () => {

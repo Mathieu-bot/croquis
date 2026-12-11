@@ -3,9 +3,10 @@
 import { reply, sameOrigin, readJson } from "./http.js";
 import { readTicket } from "./ticket.js";
 import { ensureSchema, first } from "./db.js";
+import { FEATURES } from "../../src/domain/features.js";
 
 // Past this many visits in a day nothing more is written: the free writes left belong to sharing.
-export const STATS_DAILY_CAP = 5000;
+export const STATS_DAILY_CAP = 3000;
 
 const COUNT = "INSERT INTO usage (day, metric, value, n) VALUES (?, ?, ?, ?) ON CONFLICT (day, metric, value) DO UPDATE SET n = n + excluded.n";
 const oneOf = (value, allowed) => (allowed.includes(value) ? value : "other");
@@ -35,8 +36,8 @@ function counters(body, cf, user) {
   for (const visit of Array.isArray(body.prev) ? body.prev.slice(0, 3) : []) {
     const minutes = Number.isInteger(visit?.minutes) ? Math.min(480, Math.max(0, visit.minutes)) : 0;
     added.push(["minutes", bucket(minutes), 1], ["minutes_total", "", minutes]);
-    const features = new Set(Array.isArray(visit?.features) ? visit.features.filter((f) => /^[a-z_]{1,24}$/.test(f)) : []);
-    for (const feature of [...features].slice(0, 20)) added.push(["feature", feature, 1]);
+    const features = new Set(Array.isArray(visit?.features) ? visit.features.filter((f) => FEATURES.includes(f)) : []);
+    for (const feature of features) added.push(["feature", feature, 1]);
   }
   return added;
 }

@@ -1,7 +1,7 @@
 // The browser's side of anonymous statistics (functions/_lib/stats.js): one report as a visit opens, carrying
 // how long the earlier ones were on screen and what they used. Nothing is sent when the visitor opts out.
+import { FEATURES } from "../domain/features.js";
 
-export const FEATURES = ["new_drawing", "open_drawing", "share_view", "share_edit", "comment", "folder_join", "history_restore", "trash_restore", "visit_link", "offline_open", "theme_dark"];
 
 const NOW = "skizz-usage"; // this visit so far
 const WAITING = "skizz-usage-waiting"; // earlier visits not reported yet
