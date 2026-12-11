@@ -123,10 +123,10 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const key = `${path}:${Date.now()}`;
       let ready;
       const mounted = new Promise((resolve) => (ready = resolve)); // the drawing takes others' changes from then on
-      // The people button, as on excalidraw.com, beside Skizz's own sharing.
-      const topRight = () => React.createElement("div", { className: "skizz-top" },
-        live && React.createElement(loaded.LiveCollaborationTrigger, { isCollaborating: live.active(), onSelect: live.open }),
-        share && React.createElement("button", { type: "button", className: "skizz-share", onClick: share.open }, share.label()));
+      // One button: the owner's opens the share dialog (both ways of sharing), a guest's is Excalidraw's people button.
+      const topRight = () => share
+        ? React.createElement("button", { type: "button", className: live?.active() ? "skizz-share on" : "skizz-share", onClick: share.open }, share.label())
+        : React.createElement(loaded.LiveCollaborationTrigger, { isCollaborating: live.active(), onSelect: live.open });
       render = () => root.render(
         React.createElement(Excalidraw, {
           key,
