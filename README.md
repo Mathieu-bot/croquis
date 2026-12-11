@@ -8,7 +8,7 @@
 </h1>
 
 **Your Excalidraw drawings, organized, saved and yours.**<br>
-Folders, previews, autosave, history and trash, in your own private storage. Free.
+Folders, previews, autosave, history and trash in your own private storage, plus end-to-end encrypted share links, comments and shared folders. Free.
 
 [**▶ Open Skizz**](https://skizz.pages.dev/) · [Can I trust it?](TRUST.md) · [Roadmap](docs/07-roadmap.md)
 
@@ -41,17 +41,23 @@ The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw
 - Nothing is lost: unsaved edits wait on the device if a tab closes or the network drops; every drawing has its history; deleted items can be restored.
 - Your shape library follows you on every device, and shapes picked in Excalidraw's public catalog are added to it.
 - Works offline: open, draw and create drawings without a network; they are sent when it comes back, never overwriting.
-- A full-screen editor with only a back button, the drawing's name and a save dot.
+- A full-screen editor with a back button, the drawing's name, a save dot, a Share button and, on a drawing shared with comments, its comments.
 - Autosave about 2 seconds after each edit; every save is a commit.
 - If a drawing changed elsewhere in the meantime (another device or tab), nothing is overwritten: your version is saved as a "(conflit …)" copy.
 - The editor in every language it offers; Skizz's own screens in French and English.
 - Light and dark themes, shared by the home screen and the editor.
+- Share links, read-only or editable, with no account needed to open them. Edits made through a link reach your repository the next time your app is open, and both versions are kept on conflict. Revoke at any time. The key stays after the `#`, so our server never receives it.
+- Comments as threads pinned on a shared drawing: replies, resolve and reopen. A guest picks the name others see; a GitHub sign-in shows a verified mark. Each link says who may comment: nobody, anyone with it, or signed-in people only. The owner deletes any comment or thread, and home shows how many threads are open on each shared drawing.
+- Shared folders: GitHub accounts are invited by a link valid seven days, each member keeps a copy in their own repository, and removing a member changes the folder's key.
+- The home screen fits phones and tablets: folders as chips (a sub-folder names its parent), two drawings a row, "New" within thumb reach.
 
-Planned, and specified before being built: Google Drive storage (next), share links, comments, shared folders, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
+Not yet tried with two real GitHub accounts, nor on a real phone or tablet: see [TRUST.md](TRUST.md).
+
+Planned, and specified before being built: Google Drive storage, live collaboration with voice, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
 ## Your account and your drawings
 
-Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer.
+Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters.
 
 ## Getting your drawings back without the app
 
@@ -69,7 +75,8 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
    ├─ sign-in: GitHub App popup ──► Cloudflare Pages Function (code ↔ token exchange)
    ├─ home: listing (git tree) + dates (GraphQL) + previews (blobs read by sha)
    ├─ editor: autosave ──► one queue ──► GitHub contents API (write only if the sha still matches)
-   └─ move / delete ──► one atomic commit on the listed base (rejected if the branch moved)
+   ├─ move / delete ──► one atomic commit on the listed base (rejected if the branch moved)
+   └─ sharing: sealed in the browser (AES-GCM) ──► Pages Functions + D1 (ciphertext only)
 ```
 
 | Path | Role |
@@ -77,11 +84,11 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 | [index.html](index.html) | page structure and Content-Security-Policy |
 | [src/main.js](src/main.js) | composition root: builds the adapters and wires the layers ([docs/06-architecture.md](docs/06-architecture.md)) |
 | [src/domain/](src/domain) | pure rules (paths, listing, search, dates, errors) |
-| [src/app/](src/app) | save queue and autosave, drawings and folders, navigation, sign-in |
+| [src/app/](src/app) | save queue and autosave, drawings and folders, navigation, sign-in, sharing, comments, shared folders |
 | [src/ports/](src/ports) | what the app needs from storage, session, clock and editor |
-| [src/adapters/](src/adapters) | GitHub (API, storage, session, setup), the embedded editor, preview cache |
+| [src/adapters/](src/adapters) | GitHub (API, storage, session, setup), our server's client, encryption, the embedded editor, preview cache |
 | [src/ui/](src/ui), [src/styles/](src/styles) | screens, translations and styles |
-| [functions/](functions) | the Cloudflare Pages Function |
+| [functions/](functions) | the Cloudflare Pages Functions: GitHub code exchange, encrypted spaces on D1 |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 
 ## Development
@@ -90,6 +97,7 @@ No build step and no runtime dependency: plain HTML and JavaScript modules. Sign
 
 ```sh
 python3 -m http.server 8137   # then open http://127.0.0.1:8137
+node scripts/dev.mjs           # the app with the real space functions on a local SQLite
 npm install && npm test        # node --test, with fast-check for property tests (dev only)
 npm run tools && npm run model  # TLA+ model of the save protocol (downloads TLC once; needs Java 11+)
 npm run stamp                  # after changing src/: versions each module and stylesheet address in index.html (checked by npm test)
