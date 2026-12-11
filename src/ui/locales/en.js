@@ -66,10 +66,6 @@ export default {
   "live.ended": "The live session ended",
   "live.quota": "Too many sessions today. Try again tomorrow.",
   "live.unavailable": "Live collaboration is not available right now.",
-  "stats.on": "Anonymous statistics: on",
-  "stats.off": "Anonymous statistics: off",
-  "stats.dnt": "Statistics off: your browser asks not to be tracked",
-  "stats.notice": "Skizz counts visits anonymously (country, network, device, time), with no cookie or IP address.",
   "menu.history": "History",
   "menu.logout": "Sign out",
 

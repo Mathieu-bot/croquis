@@ -83,7 +83,7 @@
 button.menu-item:hover, button.menu-item:focus-visible { background: var(--accent-soft); outline: none; }
 .menu hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--hover); }
 .menu .danger-text { color: var(--danger); }
-.menu select { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--hover); border-radius: 6px; background: var(--island); color: var(--ink); cursor: pointer; }
+.menu .dropdown { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 6px; background: var(--island); }
 #accountMenu { position: fixed; inset: auto auto 78px 12px; }
 #itemMenu { position: fixed; inset: auto; }
 

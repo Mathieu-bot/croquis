@@ -42,6 +42,7 @@ import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
 import { createShare } from "./ui/share.js";
+import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
 import { openVisit } from "./ui/visitor.js";
@@ -122,22 +123,6 @@ function counted(target, method, feature) {
     return result;
   };
 }
-const statsKey = () => (navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true ? "stats.dnt" : usage.enabled() ? "stats.on" : "stats.off");
-let shownEditor = null; // the editor whose menu carries the choice: a visitor has its own
-// The choice is also offered on the sign-in screen, where there is no menu yet.
-function showStatsChoice() {
-  const key = statsKey();
-  $("statsChoice").dataset.t = key; // so a change of language follows
-  $("statsChoice").textContent = t(key);
-}
-const statsChoice = {
-  label: () => t(statsKey()),
-  toggle: () => {
-    usage.setEnabled(!usage.enabled());
-    showStatsChoice();
-    shownEditor.relanguage();
-  },
-};
 
 // Drawing together, hidden until a relay is deployed. `liveSession` is the one of the editor on screen.
 const relaySocket = createSocketLive();
@@ -145,7 +130,6 @@ let liveSession = null;
 const liveButton = (open) => (relaySocket.available ? { label: () => t("live.title"), active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
 
 const editor = createEditor({
-  stats: statsChoice,
   live: liveButton(() => engine.current && share.open(engine.current.path)),
   libraries: editorLibraries,
   container: $("editor"),
@@ -163,6 +147,7 @@ const editor = createEditor({
     label: () => t("menu.language"),
     current: languageAmong,
     select: (code) => shell.setLanguage(code),
+    mount: (box, languages) => mountSelect(box, { label: t("menu.language"), choices: languages.map(({ code, label }) => ({ value: code, label })), value: languageAmong(languages.map((l) => l.code)), onChange: (code) => shell.setLanguage(code) }),
   },
 });
 
@@ -503,10 +488,8 @@ if (liveInvite) {
     getTheme: currentTheme,
     onThemeChange: saveAndApplyTheme,
     onSceneChange: () => liveSession.changed(),
-    stats: statsChoice,
-    live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
+      live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
   });
-  shownEditor = guestEditor;
   liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onState: (state) => showLiveState(state, true), onClosed: showLiveEnd });
   joinLive({ link: liveInvite, editor: guestEditor, session: liveSession });
   usage.note("live_join");
@@ -524,7 +507,7 @@ if (liveInvite) {
     },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => shownEditor = createEditor({ stats: statsChoice, libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => createEditor({ libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
   });
 } else {
   setupSignIn(() => signIn.signIn());
@@ -537,10 +520,7 @@ counted(workspace, "restoreVersion", "history_restore");
 counted(workspace, "restoreDeleted", "trash_restore");
 counted(sharing, "create", (path, { mode }) => `share_${mode === "edit" ? "edit" : "view"}`);
 counted(folders, "join", "folder_join");
-shownEditor ??= editor;
 if (livePanel) counted(liveSession, "start", "live_start");
-$("statsChoice").addEventListener("click", statsChoice.toggle);
-showStatsChoice();
 if (visit) usage.note("visit_link");
 if (!navigator.onLine) usage.note("offline_open");
 if (currentTheme() === "dark") usage.note("theme_dark");

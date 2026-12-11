@@ -66,10 +66,6 @@ export default {
   "live.ended": "Session en direct terminée",
   "live.quota": "Trop de sessions aujourd’hui. Réessaie demain.",
   "live.unavailable": "La collaboration en direct n’est pas disponible pour le moment.",
-  "stats.on": "Statistiques anonymes : activées",
-  "stats.off": "Statistiques anonymes : désactivées",
-  "stats.dnt": "Statistiques désactivées par ton navigateur",
-  "stats.notice": "Skizz compte ses visites de façon anonyme (pays, opérateur, appareil, durée), sans cookie ni adresse IP.",
   "menu.history": "Historique",
   "menu.logout": "Se déconnecter",
 

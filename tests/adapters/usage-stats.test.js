@@ -54,18 +54,10 @@ test("a failed report waits for a later visit, silently", async () => {
   assert.deepEqual(sent.at(-1).prev, []);
 });
 
-test("Do Not Track or opting out sends nothing and keeps nothing", async () => {
+test("Do Not Track sends nothing and keeps nothing", async () => {
   const tracked = setup({ doNotTrack: true });
   const quiet = tracked.open();
   quiet.note("comment");
   await quiet.send();
   assert.deepEqual([tracked.sent.length, tracked.kept.size], [0, 0]);
-
-  const chosen = setup();
-  const stats = chosen.open();
-  stats.note("comment");
-  stats.setEnabled(false);
-  await stats.send();
-  stats.pause();
-  assert.deepEqual([chosen.sent.length, [...chosen.kept.keys()]], [0, ["skizz-stats"]]);
 });

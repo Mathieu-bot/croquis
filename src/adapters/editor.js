@@ -49,7 +49,7 @@ function sceneFingerprint(elements, appState, files) {
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
-function mainMenu({ React, MainMenu, languages }, share, language, stats, live) {
+function mainMenu({ React, MainMenu, languages }, share, language, live) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
@@ -64,12 +64,10 @@ function mainMenu({ React, MainMenu, languages }, share, language, stats, live) 
     ...items(CommandPalette, SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
-    stats && item(MainMenu.Item, { key: "stats", onSelect: stats.toggle }, stats.label()),
     item(MainMenu.Separator),
     ...items(Preferences, ToggleTheme).map((entry, i) => React.cloneElement(entry, { key: `end-${i}` })),
     language && item(MainMenu.ItemCustom, { key: "language" },
-      item("select", { className: "skizz-language", "aria-label": language.label(), value: language.current(languages.map((l) => l.code)), onChange: (e) => language.select(e.target.value) },
-        ...languages.map(({ code, label }) => item("option", { key: code, value: code }, label)))),
+      item("div", { className: "skizz-language", ref: (box) => box && language.mount(box, languages) })),
     item(ChangeCanvasBackground, { key: "background" }),
   );
 }
@@ -86,11 +84,10 @@ function mainMenu({ React, MainMenu, languages }, share, language, stats, live) 
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
- * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void }} [deps.language]
- * @param {{ label: () => string, toggle: () => void }} [deps.stats]   the visitor's choice about anonymous statistics
+ * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
  * @param {{ label: () => string, active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, stats, live }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -146,7 +143,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
             ready();
           },
           onChange,
-        }, mainMenu(loaded, share, language, stats, live), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
+        }, mainMenu(loaded, share, language, live), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
       );
       render();
       return mounted;

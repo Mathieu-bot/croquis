@@ -2,6 +2,7 @@
 import { $, runBusy, svgIcon, loader } from "./dom.js";
 import { drawingName } from "../domain/paths.js";
 import { describeError } from "./shell.js";
+import { enhanceSelect } from "./select.js";
 import { t } from "./i18n.js";
 
 const REVOKE_ICON = "M6 6l12 12M18 6 6 18";
@@ -64,6 +65,8 @@ export function copyButton(value) {
 /** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void, onOpen?: (path: string) => void }} deps */
 export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }) {
   let path = null;
+  enhanceSelect($("shareMode"), { trigger: $("shareModeCard"), describe: (value) => t(MODES[value][1]) });
+  enhanceSelect($("shareComments"), { trigger: $("shareCommentsCard"), describe: (value) => t(COMMENTS[value][1]) });
   $("shareMode").addEventListener("change", showChoices);
   $("shareComments").addEventListener("change", showChoices);
 

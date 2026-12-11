@@ -4,6 +4,7 @@ import { AuthError } from "../ports/storage.js";
 import { isInside, joinPath, folderOf, baseName, drawingName, drawingPath, validName } from "../domain/paths.js";
 import { describeError, showErrorOrLogin } from "./shell.js";
 import { navigateToDrawing } from "./address.js";
+import { enhanceSelect } from "./select.js";
 import { t, plural } from "./i18n.js";
 
 /**
@@ -15,6 +16,7 @@ import { t, plural } from "./i18n.js";
  */
 export function createDialog({ workspace, engine, onChanged, sharingNote = () => null }) {
   let dialogAction = null;
+  enhanceSelect($("folderSelect"));
 
   $("dialogForm").addEventListener("submit", async (e) => {
     e.preventDefault();

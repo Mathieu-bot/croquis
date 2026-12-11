@@ -15,7 +15,7 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Counted, as separate daily totals:** visits, first visits of a browser, country, internet operator, phone, tablet or computer, language, signed in or guest, installed app, time on screen, and which features are used (opening, sharing, commenting, restoring…).
 - **Never kept:** IP address, user agent, name, login, drawing, file name.
 - **Accounts** are counted through a keyed hash of the account number, different for each day and each month. The "since the beginning" count uses one stable hash per account: a pseudonym, which only the key's holder could test against an account number.
-- **Turn it off:** "Anonymous statistics" on the sign-in screen or in the editor's menu. The report of a visit leaves 15 seconds after it opens. Do Not Track and Global Privacy Control are obeyed, and nothing is then sent.
+- **Turn it off:** Do Not Track and Global Privacy Control are obeyed: nothing is sent or kept. The report of a visit leaves 15 seconds after it opens.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
 ## Live drawing

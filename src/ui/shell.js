@@ -2,6 +2,7 @@
 import { $, runBusy } from "./dom.js";
 import { AuthError, ConflictError } from "../ports/storage.js";
 import { UserError } from "../domain/errors.js";
+import { enhanceSelect } from "./select.js";
 import { t, chooseLanguage, translatePage, languageAmong, OWN_LANGUAGES } from "./i18n.js";
 import { showLogin } from "./sign-in-screen.js";
 
@@ -88,6 +89,7 @@ export function setupShell({ signOut, engine, hasDrafts, onLanguageChange }) {
   }
 
   showLanguages(OWN_LANGUAGES);
+  enhanceSelect($("language"));
   $("language").addEventListener("change", () => setLanguage($("language").value));
 
   $("logout").addEventListener("click", () => runBusy($("logout"), t("sync.saving"), async () => {

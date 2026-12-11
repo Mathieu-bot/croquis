@@ -1,11 +1,10 @@
 // The browser's side of anonymous statistics (functions/_lib/stats.js): one report as a visit opens, carrying
-// how long the earlier ones were on screen and what they used. Nothing is sent when the visitor opts out.
+// how long the earlier ones were on screen and what they used. Nothing is sent when the browser asks not to be tracked.
 import { FEATURES } from "../domain/features.js";
 
 
 const NOW = "skizz-usage"; // this visit so far
 const WAITING = "skizz-usage-waiting"; // earlier visits not reported yet
-const OFF = "skizz-stats";
 const SEEN = "skizz-seen";
 
 /**
@@ -17,7 +16,7 @@ const SEEN = "skizz-seen";
  * @param {{ doNotTrack: boolean, online: () => boolean, coarse: boolean, shortSide: number, installed: boolean, lang: () => string }} deps.env
  */
 export function createUsageStats({ fetchFn, store, getTicket, now, env }) {
-  const enabled = () => !env.doNotTrack && store.getItem(OFF) !== "off";
+  const enabled = () => !env.doNotTrack;
   const read = (key, empty) => {
     try {
       return JSON.parse(store.getItem(key)) ?? empty;
@@ -39,8 +38,6 @@ export function createUsageStats({ fetchFn, store, getTicket, now, env }) {
   let shownAt = now();
 
   return {
-    enabled,
-
     /** The page went out of sight: the time on screen is added up. */
     pause() {
       if (shownAt === null) return;
@@ -55,12 +52,6 @@ export function createUsageStats({ fetchFn, store, getTicket, now, env }) {
     note(feature) {
       if (!enabled() || !FEATURES.includes(feature) || current().features.includes(feature)) return;
       keep(NOW, { ...current(), features: [...current().features, feature] });
-    },
-
-    setEnabled(on) {
-      if (on) return store.removeItem(OFF);
-      store.setItem(OFF, "off");
-      forget();
     },
 
     /** Reports this visit. A failure is silent: what waits is sent with a later visit. */
