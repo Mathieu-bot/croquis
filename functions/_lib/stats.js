@@ -29,6 +29,7 @@ function counters(body, cf, user) {
     ["lang", oneOf(body.lang, ["fr", "en"]), 1],
     ["account", user ? "signed_in" : "guest", 1],
   ];
+  if (body.first === true) added.push(["new_device", "", 1]);
   if (body.installed === true) added.push(["mode", "installed", 1]);
   if (body.offline === true) added.push(["mode", "offline", 1]);
   for (const visit of Array.isArray(body.prev) ? body.prev.slice(0, 3) : []) {
