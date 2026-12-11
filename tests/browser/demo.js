@@ -121,7 +121,7 @@ const editor = createEditor({
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
   share: { label: () => "Share", open: () => engine.current && share.open(engine.current.path) },
   welcome: { heading: () => "Your drawings are saved in your GitHub repository." },
-  language: { label: () => "Language", current: () => demoLanguage, select: (next) => { demoLanguage = next; editor.relanguage(); } },
+  language: { label: () => "Language", current: () => demoLanguage, select: (next) => { demoLanguage = next; editor.redraw(); } },
 });
 const engine = createSyncEngine({ storage, clock: systemClock, editor, onStatus: showSync, onSaved: (path) => sharing.saved(path), onRetarget: () => {}, onError: console.error });
 const workspace = createWorkspace({ storage, engine, editor });

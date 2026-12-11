@@ -401,7 +401,7 @@ const shell = setupShell({
   },
   onLanguageChange: () => {
     home.render();
-    editor.relanguage();
+    editor.redraw();
   },
 });
 const dialog = createDialog({
@@ -418,9 +418,9 @@ const dialog = createDialog({
 const members = createMembers({ folders, onChanged: () => home.render() });
 liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onState: (state) => showLiveState(state, false), onClosed: (reason) => {
   showLiveEnd(reason);
-  editor.relanguage();
+  editor.redraw();
 } });
-const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.relanguage() });
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.redraw() });
 const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path), onOpen: (path) => livePanel?.show(path) });
 const history = createHistory({
   workspace,

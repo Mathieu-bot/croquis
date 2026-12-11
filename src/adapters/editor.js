@@ -149,7 +149,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     },
 
     /** Redraws the open drawing's controls in the language now picked; the drawing itself is untouched. */
-    relanguage: () => api && render(),
+    redraw: () => api && render(),
 
     /** The shapes of a ".excalidrawlib" file. */
     async parseLibrary(json) {
