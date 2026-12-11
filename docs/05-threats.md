@@ -8,7 +8,7 @@ Each threat points to what covers it, or is declared **not covered**.
 |---|---|---|---|
 | Network attacker | the network | encrypted traffic (HTTPS everywhere) | read or change anything in transit |
 | Anyone on the internet | the public app and its source | the code | reach a user's storage without their sign-in |
-| Our server's operator, or whoever breaks into it | the Cloudflare account and its data | ids, sizes, times, comment policies, members' public identities, the GitHub login of signed-in commenters, which comments are replies or resolved | read a drawing, a comment or a key (F6) |
+| Our server's operator, or whoever breaks into it | the Cloudflare account and its data | ids, sizes, times, comment policies, members' public identities, the GitHub login of signed-in commenters, which comments are replies or resolved, anonymous daily usage totals and hashed account counts (D20) | read a drawing, a comment or a key (F6) |
 | Someone holding a share link | the link, including its key | what the link shares | change the owner's drawing behind their back: an edit link's changes reach the owner's storage only through the owner's app, under the conflict rule, 20 documents at most; see other drawings |
 | A removed member of a shared folder | their old key and their own copy | what they had before removal | read versions made after the key rotation (D11) |
 | A spammer | many requests to an open comment link | — | flood without limit: posts are rate-limited per address (120 per 10 minutes), comments capped per link (500) and per owner (4 MB); the owner deletes spam, a thread with its replies |
