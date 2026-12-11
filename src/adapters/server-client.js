@@ -46,6 +46,17 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
   const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
   return {
+    /** A new live room and its pass (functions/api/live.js). */
+    async openRoom() {
+      const ticket = await getTicket();
+      const res = await fetchFn("/api/live", { method: "POST", headers: ticket ? { "X-Skizz-Ticket": ticket } : {} }).catch(() => {
+        throw new UserError("error.serverOffline");
+      });
+      if (res.status === 429) throw new UserError("live.quota");
+      if (!res.ok) throw new UserError("live.unavailable");
+      return res.json();
+    },
+
     /** The account the ticket names, as our server lists it among a folder's members. */
     async me() {
       const ticket = await getTicket();
