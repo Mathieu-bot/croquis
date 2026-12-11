@@ -222,7 +222,8 @@ const previews = createPreviewCache();
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
-const comments = visit ? null : createCommentsPanel({ comments: createComments({ spaces, cipher }), editor, signedIn: () => session.signedIn, owns: true });
+const commentThreads = createComments({ spaces, cipher });
+const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
 
 function showHome() {
@@ -230,6 +231,7 @@ function showHome() {
   resetTitle();
   showView("home");
   home.render();
+  home.countComments();
 }
 
 const navigation = createNavigation({
@@ -290,7 +292,11 @@ function useRepo(repo) {
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
   addLinkedLibrary();
-  refreshShares(true).then(() => !engine.current && home.render()); // the shared folders' marks
+  refreshShares(true).then(() => { // the shared folders' marks, and the open comments of shared links
+    if (engine.current) return;
+    home.render();
+    home.countComments();
+  });
   invitations.offer();
 }
 
@@ -369,6 +375,7 @@ const history = createHistory({
 });
 createTrash({ workspace, engine, onChanged: () => home.render() });
 const home = createHome({
+  openThreads: (path) => commentThreads.openThreads(sharing.links(path)),
   workspace,
   dialog,
   showHistory: history.open,

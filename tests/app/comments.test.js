@@ -48,3 +48,23 @@ test("the owner deletes a reply, then a thread with its replies; a guest cannot"
   assert.deepEqual((await guest.list(space)).map((th) => th.text), ["keep me"]);
   await assert.rejects(guest.add(space, { text: "late", parentId: spam.id }), { key: "error.threadGone" });
 });
+
+test("open threads are counted across a drawing's links, without a request for a link closed to comments", async () => {
+  const server = createSpaceServer();
+  const owner = server.client("alice");
+  const mine = createComments({ spaces: owner, cipher });
+  const link = async (comments) => ({ id: await owner.create({ kind: "share", mode: "read", comments }), key: cipher.newKey(), comments });
+  const [open, signed, closed] = [await link("anyone"), await link("signed-in"), await link("off")];
+  await mine.add(open, { text: "a" });
+  await mine.add(open, { text: "b" });
+  await mine.add(signed, { text: "c" });
+  const a = (await mine.list(open)).find((th) => th.text === "a");
+  await mine.add(open, { text: "reply", parentId: a.id });
+  await mine.resolve(open, a.id, true);
+
+  const before = server.requests();
+  assert.equal(await mine.openThreads([open, signed, closed]), 2);
+  assert.equal(server.requests() - before, 2);
+  assert.equal(await mine.openThreads([closed]), 0);
+  assert.equal(server.requests() - before, 2);
+});

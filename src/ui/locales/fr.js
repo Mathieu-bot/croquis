@@ -35,6 +35,8 @@ export default {
   "home.noMatch": "Aucun dessin ne correspond à « {query} ».",
   "home.emptyFolder": "Ce dossier est vide.",
   "home.noDrawings": "Aucun dessin pour l'instant.",
+  "home.openComments.one": "{n} commentaire ouvert",
+  "home.openComments.other": "{n} commentaires ouverts",
   "home.folderActions": "Actions pour le dossier {name}",
   "home.drawingActions": "Actions pour {name}",
   "home.today": "Aujourd'hui",

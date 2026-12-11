@@ -35,6 +35,8 @@ export default {
   "home.noMatch": "No drawing matches “{query}”.",
   "home.emptyFolder": "This folder is empty.",
   "home.noDrawings": "No drawings yet.",
+  "home.openComments.one": "{n} open comment",
+  "home.openComments.other": "{n} open comments",
   "home.folderActions": "Actions for folder {name}",
   "home.drawingActions": "Actions for {name}",
   "home.today": "Today",
