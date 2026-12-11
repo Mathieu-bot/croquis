@@ -1,12 +1,14 @@
-// Saving the open drawing: the single operation queue, autosave, retries and conflict copies.
+// Saving the open drawing: the single operation queue, autosave, retries, merges and conflict copies.
 // F1, F2 and F3 of docs/03-data-safety.md live here; tests/app/sync-engine.test.js checks them on the fake storage.
 import { AuthError, ConflictError } from "../ports/storage.js";
 import { conflictPath } from "../domain/paths.js";
+import { mergeDrawings, sameDrawing } from "../domain/merge.js";
 import { UserError } from "../domain/errors.js";
 
 const SAVE_DELAY = 2000;
 const RETRY_DELAY = 10000;
 const DRAFT_DELAY = 300; // F5: a draft exists within 500 ms of a change
+const MERGE_TRIES = 3; // others may write between the read and the merged write
 
 const NO_DRAFTS = { put: async () => {}, remove: async () => {} };
 
@@ -20,8 +22,10 @@ const NO_DRAFTS = { put: async () => {}, remove: async () => {} };
  * @param {(path: string) => void} deps.onRetarget   the open drawing now lives at another path
  * @param {(err: Error) => void} deps.onError   a failure the screen must show (or a refused session)
  * @param {Pick<import("../ports/drafts.js").Drafts, "put" | "remove">} [deps.drafts]   where unstored edits wait on this device
+ * @param {(doc: { path: string, sha: string }) => Promise<{ sha: string, json: string } | null | undefined>} [deps.latest]
+ *   the stored version of a drawing that others may edit too, to merge with; nothing for any other drawing
  */
-export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, onRetarget, onError, drafts = NO_DRAFTS }) {
+export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, onRetarget, onError, drafts = NO_DRAFTS, latest = async () => null }) {
   let current = null; // the open drawing: { path, sha, json, fingerprint, dirty }
   let saveTimer = null;
   let draftTimer = null;
@@ -52,6 +56,10 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     if (current.fingerprint === undefined) return void (current.fingerprint = fingerprint); // first call = the scene just loaded
     if (fingerprint === current.fingerprint) return;
     current.fingerprint = fingerprint;
+    markDirty();
+  }
+
+  function markDirty() {
     current.dirty = true;
     draftTimer ??= clock.setTimeout(writeDraft, DRAFT_DELAY);
     onStatus("dirty");
@@ -108,7 +116,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     if (!doc?.dirty || !editor.mounted) return;
     doc.dirty = false;
     const json = editor.serialize();
-    if (json === doc.json) {
+    if (sameDrawing(json, doc.json)) {
       settleDraft(doc, doc.path);
       return onStatus("saved");
     }
@@ -120,9 +128,50 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
       settleDraft(doc, doc.path);
       recordSave(doc);
     } catch (err) {
-      if (err instanceof ConflictError) return saveConflictCopy(doc, json);
-      keepForRetry(doc, err);
+      if (!(err instanceof ConflictError)) return keepForRetry(doc, err);
+      try {
+        if (!(await saveMerged(doc))) await saveConflictCopy(doc, editor.serialize());
+      } catch (failed) {
+        keepForRetry(doc, failed);
+      }
     }
+  }
+
+  // Takes `theirs` into the open drawing and makes it the version the next write replaces.
+  function rebase(doc, theirs) {
+    const mine = editor.serialize();
+    const merged = mergeDrawings(doc.json, mine, theirs.json);
+    if (merged === null) return false;
+    if (merged !== mine) editor.applyDrawing(merged);
+    doc.sha = theirs.sha;
+    doc.json = theirs.json;
+    return true;
+  }
+
+  // For a drawing others may edit too: merges what they stored and writes the result. False when it cannot.
+  async function saveMerged(doc) {
+    for (let tries = 0; tries < MERGE_TRIES; tries++) {
+      const theirs = await latest(doc);
+      if (!theirs || !rebase(doc, theirs)) return false;
+      const json = editor.serialize();
+      try {
+        if (!sameDrawing(json, doc.json)) doc.sha = await storage.write(doc.path, json, doc.sha);
+      } catch (err) {
+        if (err instanceof ConflictError) continue;
+        throw err;
+      }
+      doc.json = json;
+      settleDraft(doc, doc.path);
+      recordSave(doc);
+      return true;
+    }
+    return false;
+  }
+
+  // Only call inside exclusive(). Shows what someone else stored, keeping the edits not saved yet.
+  function absorb(theirs) {
+    if (!current || !editor.mounted || theirs.sha === current.sha) return;
+    if (rebase(current, theirs) && !sameDrawing(editor.serialize(), theirs.json)) markDirty();
   }
 
   // The file changed elsewhere (other device/tab): keep both versions, never overwrite.
@@ -163,6 +212,7 @@ export function createSyncEngine({ storage, clock, editor, onStatus, onSaved, on
     flush,
     writeDraft,
     saveBeforeOperation,
+    absorb,
     retarget,
     /** The open drawing record, or null on the home screen. */
     get current() {

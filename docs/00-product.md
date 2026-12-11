@@ -47,4 +47,4 @@ The paid tier's feature list is taken from its public pricing, roadmap and chang
 - Hosting anyone's drawings on our side in readable form. Our server only ever holds encrypted data.
 - Paid plans, ads, analytics, tracking.
 - A native mobile app (the web app works on phones and tablets).
-- Automatic merging of two conflicting versions of a drawing: both are kept.
+- Automatic merging of two conflicting versions of a drawing: both are kept. The exception is a drawing people edit together through an edit link (D20).

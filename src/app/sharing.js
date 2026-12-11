@@ -4,6 +4,7 @@ import { createSpaceStorage } from "./space-storage.js";
 import { mirror } from "./mirror.js";
 import { EXT, baseName, drawingName, folderOf, joinPath, isInside } from "../domain/paths.js";
 import { UserError } from "../domain/errors.js";
+import { mergeDrawings } from "../domain/merge.js";
 
 const MAIN = "main"; // the document a link opens
 
@@ -57,7 +58,8 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     const present = entries.some((e) => e.path === record.path);
     base[MAIN] = known && present ? { ...known, path: record.path } : { path: record.path, version: 0, sha: "" };
     try {
-      const { written } = await mirror({ space: createSpaceStorage({ spaces, cipher, space: record }), storage, view: shareView(record.path), base });
+      const merge = record.mode === "edit" ? mergeDrawings : undefined; // guests and owner draw together (R10)
+      const { written } = await mirror({ space: createSpaceStorage({ spaces, cipher, space: record }), storage, view: shareView(record.path), base, merge });
       if (written.length) onPulled(written);
     } finally {
       bases.save(record.id, base);

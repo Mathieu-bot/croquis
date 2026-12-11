@@ -1,4 +1,5 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
+import { reconcile } from "../domain/merge.js";
 
 const XV = "0.18.0-02fbf77";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
@@ -76,18 +77,35 @@ function mainMenu({ React, MainMenu, languages }, share, language) {
  * @param {() => "light" | "dark"} deps.getTheme
  * @param {(theme: "light" | "dark") => void} deps.onThemeChange   the editor's own theme switch was used
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
+ * @param {(pointer: object, button: "up" | "down", selectedElementIds: object) => void} [deps.onPointer]
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void }} [deps.language]
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, onPointer, library, share, welcome, language }) {
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
   let view = null; // its scroll, zoom and position on the page
   let viewListener = () => {};
   let render = () => {};
+  let ready = null; // { promise, resolve }: the mounted editor reported its first change
+
+  function awaitReady() {
+    let resolve;
+    ready = { promise: new Promise((done) => (resolve = done)), resolve };
+  }
+  awaitReady();
+
+  // Someone else's change must not become a step this person can undo.
+  const show = (elements, appState) => api?.updateScene({ elements, appState, captureUpdate: "NEVER" });
+
+  // What is being drawn, typed or resized here right now.
+  function held() {
+    const { newElement, editingTextElement, resizingElement } = api.getAppState();
+    return new Set([newElement, editingTextElement, resizingElement].filter(Boolean).map((el) => el.id));
+  }
 
   async function parse(json) {
     loaded = await libraries;
@@ -99,6 +117,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     view = appState;
     viewListener();
     onSceneChange(sceneFingerprint(elements, appState, files));
+    ready.resolve();
   }
 
   return {
@@ -112,6 +131,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const libraryItems = library?.load().then((items) => ((libraryArrived = true), items));
       // A fresh `key` remounts the editor, so undo history never leaks between drawings.
       const key = `${path}:${Date.now()}`;
+      awaitReady();
       render = () => root.render(
         React.createElement(Excalidraw, {
           key,
@@ -124,6 +144,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
           onLibraryChange: (items) => libraryArrived && library.changed(items),
           onExcalidrawAPI: (editorApi) => (api = editorApi),
           onChange,
+          onPointerUpdate: onPointer && (({ pointer, button }) => onPointer(pointer, button, api?.getAppState().selectedElementIds)),
         }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
       );
       render();
@@ -152,6 +173,29 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api?.addFiles(Object.values(scene.files ?? {}));
       api?.updateScene({ elements: scene.elements, appState: { viewBackgroundColor: scene.appState.viewBackgroundColor } });
     },
+
+    ready: () => ready.promise,
+    elements: () => api?.getSceneElementsIncludingDeleted() ?? [],
+    files: () => api?.getFiles() ?? {},
+
+    applyRemote(elements, files) {
+      if (!api) return;
+      api.addFiles(Object.values(files));
+      show(reconcile(api.getSceneElementsIncludingDeleted(), elements, held()));
+    },
+
+    applyDrawing(json) {
+      if (!api) return;
+      const { elements, appState, files } = JSON.parse(json);
+      const kept = held();
+      const merged = new Map(elements.map((el) => [el.id, el]));
+      // A saved drawing has no deleted elements: keep this scene's marks, and what is in this person's hands.
+      for (const el of api.getSceneElementsIncludingDeleted()) if (kept.has(el.id) || (el.isDeleted && !merged.has(el.id))) merged.set(el.id, el);
+      api.addFiles(Object.values(files ?? {}));
+      show([...merged.values()], { viewBackgroundColor: appState.viewBackgroundColor });
+    },
+
+    setCollaborators: (people) => api?.updateScene({ collaborators: new Map(people) }),
 
     /** Shows `items` in the open editor's library. */
     setLibrary: (items) => api?.updateLibrary({ libraryItems: items }),

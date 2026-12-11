@@ -22,7 +22,7 @@ Work in a test folder (for example `zz-test/`) and delete it at the end (step 21
 | 13 | Share read-only, open in a private window, save a change, then revoke; share "can edit" | the viewer sees the drawing and its update; after revoking, the link fails; the edit link opens a room. Server logs show no readable content | M4 |
 | 14 | Comment as "anyone", then on a "signed-in only" share without signing in | pinned comment, reply, resolve; the second is refused | M4 |
 | 15 | Invite a second account to a shared folder; both edit; remove it | both see changes; the drawings are also in each member's storage; the removed member no longer gets new versions | M5 |
-| 16 | Room between two browsers, with voice and screen sharing | changes and pointers live; both hear each other; the screen appears | M6 |
+| 16 | Room between two browsers (an edit link opened twice, or the owner and a guest); draw, delete, undo, reload | changes and pointers live; undo takes back only one's own work; after reload everything is there once, with no conflict copy. Voice and screen: not built yet | M6 |
 | 17 | Three frames; present from the computer, then control from a phone; export PDF | slides in the chosen order; the phone moves them; the PDF has one page per slide | M7 |
 | 18 | AI without configuration, then with a key; generate from a selection | no AI control before configuration; the request leaves only on the action, with only the selection | M8 |
 | 19 | Add a shape to the library; reload; open another drawing on another device | the shape is there | M3 |

@@ -90,6 +90,7 @@ No build step and no runtime dependency: plain HTML and JavaScript modules. Sign
 
 ```sh
 python3 -m http.server 8137   # then open http://127.0.0.1:8137
+node scripts/dev.mjs           # with sharing and live rooms; open the printed link in two windows
 npm install && npm test        # node --test, with fast-check for property tests (dev only)
 npm run tools && npm run model  # TLA+ model of the save protocol (downloads TLC once; needs Java 11+)
 npm run stamp                  # after changing src/: versions each module and stylesheet address in index.html (checked by npm test)

@@ -16,9 +16,11 @@ import { UserError } from "../domain/errors.js";
  * @param {import("../ports/storage.js").Storage} deps.storage
  * @param {View} deps.view
  * @param {Record<string, { path: string, version: number, sha: string }>} deps.base   changed in place
+ * @param {typeof import("../domain/merge.js").mergeDrawings} [deps.merge]   for a space people edit together: both
+ *   sides' changes become one drawing instead of two copies
  * @returns {Promise<{ conflicts: number, written: string[] }>}   `written`: storage paths that changed
  */
-export async function mirror({ space, storage, view, base, now = () => new Date() }) {
+export async function mirror({ space, storage, view, base, merge, now = () => new Date() }) {
   const result = { conflicts: 0, written: [] };
   const listing = await space.list();
   const here = await storage.list();
@@ -54,11 +56,21 @@ export async function mirror({ space, storage, view, base, now = () => new Date(
     const mine = await storage.read(files.get(path));
     const theirs = await readDoc(docId);
     if (mine === theirs) return track(docId, path, docs.get(docId).version, files.get(path));
+    if (merge && base[docId]?.sha) {
+      const merged = merge(await storage.read(base[docId].sha), mine, theirs);
+      if (merged !== null) return keepMerged(docId, path, merged, mine, theirs);
+    }
     const copy = conflictPath(path, now());
     const copySha = await writeFile(copy, mine, undefined);
     track(docId, path, docs.get(docId).version, await writeFile(path, theirs, files.get(path)));
     result.conflicts++;
     await writeDoc(view.toDoc(copy) ?? copy.slice(copy.lastIndexOf("/") + 1), mine, undefined, copy, copySha);
+  }
+
+  async function keepMerged(docId, path, merged, mine, theirs) {
+    const sha = merged === mine ? files.get(path) : await writeFile(path, merged, files.get(path));
+    if (merged === theirs) return track(docId, path, docs.get(docId).version, sha);
+    await writeDoc(view.toDoc(path) ?? docs.get(docId).path, merged, docSha(docId), path, sha);
   }
 
   // A document this storage does not know yet.

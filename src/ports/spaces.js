@@ -21,6 +21,7 @@
  * @property {(id: string) => Promise<SpaceMeta>} describe
  * @property {(id: string, patch: object) => Promise<void>} update
  * @property {(id: string) => Promise<void>} destroy
+ * @property {(id: string, writeToken?: string) => Promise<string>} roomPass   lets a writer into the live room
  * @property {(id: string, docId: string, known?: number) => Promise<{ version: number, epoch: number, bytes: Uint8Array } | null>} readDoc
  *   null when the document is still at version `known`.
  * @property {(id: string, docId: string, bytes: Uint8Array, expected: number | null, rights?: WriteRights) => Promise<number>} writeDoc

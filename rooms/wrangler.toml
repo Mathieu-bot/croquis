@@ -1,0 +1,14 @@
+# The live rooms Worker. Deploy once with `npx wrangler deploy -c rooms/wrangler.toml`, then in the Pages
+# project add a Durable Object binding named ROOMS to the class Room of skizz-rooms.
+name = "skizz-rooms"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
