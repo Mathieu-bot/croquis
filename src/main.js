@@ -45,6 +45,8 @@ import { createShare } from "./ui/share.js";
 import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
+import { createPresentation } from "./app/presentation.js";
+import { createPresentationPanel } from "./ui/presentation.js";
 import { openVisit } from "./ui/visitor.js";
 import { viewLink, liveLink } from "./ui/address.js";
 
@@ -131,10 +133,15 @@ const liveButton = (open) => (relaySocket.available ? { active: () => Boolean(li
 
 // The comments page of the side panel, once the open drawing takes comments (`panel` is looked up late: it is made after the editor).
 const BUBBLE = "M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z";
-const sideTabs = (panel) => [{ id: "comments", label: () => t("comments.title"), icon: BUBBLE, node: $("commentsBody"), shown: () => Boolean(panel()?.available()) }];
+const SCREEN = "M3 5h18v11H3zM8 20h8M12 16v4";
+const sideTabs = (panel, slides) => [
+  { id: "comments", label: () => t("comments.title"), icon: BUBBLE, node: $("commentsBody"), shown: () => Boolean(panel()?.available()) },
+  { id: "presentation", label: () => t("slides.title"), icon: SCREEN, node: $("presentBody"), shown: () => Boolean(slides()), opened: () => slides()?.refresh() }, // visitors have no presentation
+];
 
+let slidesPanel = null;
 const editor = createEditor({
-  tabs: sideTabs(() => comments),
+  tabs: sideTabs(() => comments, () => slidesPanel),
   live: liveButton(() => engine.current && share.open(engine.current.path)),
   libraries: editorLibraries,
   container: $("editor"),
@@ -269,6 +276,7 @@ const workspace = createWorkspace({
 });
 const previews = createPreviewCache();
 
+slidesPanel = createPresentationPanel({ presentation: createPresentation({ editor }), editor });
 let visitorPanel = null; // the comments of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
@@ -513,7 +521,7 @@ if (liveInvite) {
     },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ tabs: sideTabs(() => visitorPanel), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => createEditor({ tabs: sideTabs(() => visitorPanel, () => null), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
   });
 } else {
   setupSignIn(() => signIn.signIn());

@@ -64,5 +64,5 @@ test("the page keeps no inline style, and links every stylesheet once at a versi
   assert.doesNotMatch(html, /<style[\s>]/, "styles live in src/styles");
   const linked = [...html.matchAll(/<link rel="stylesheet" href="\/(src\/[^"?]+\.css)\?v=[0-9a-f]{12}">/g)].map((m) => m[1]);
   assert.equal(new Set(linked).size, linked.length, "no stylesheet linked twice");
-  assert.deepEqual(linked.slice().sort(), ["base", "comments", "dialog", "editor", "home", "login"].map((n) => `src/styles/${n}.css`));
+  assert.deepEqual(linked.slice().sort(), ["base", "comments", "dialog", "editor", "home", "login", "present"].map((n) => `src/styles/${n}.css`));
 });

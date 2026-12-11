@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-vn9ROblvpAB8Co6/6DszfAyf4vIBqJEAbplr/EjsoBw='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-qw91FbmYPN0juRn8PkTEVLeX18j9QLVqy0u/0hHZuuc='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -14,13 +14,14 @@
   <link rel="stylesheet" href="/src/styles/dialog.css?v=2709e43392c5">
   <link rel="stylesheet" href="/src/styles/editor.css?v=125b1b41f2a4">
   <link rel="stylesheet" href="/src/styles/comments.css?v=356a106e58b8">
+  <link rel="stylesheet" href="/src/styles/present.css?v=9e973487a22e">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=b29dad5e0499",
+    "/src/main.js": "/src/main.js?v=9e1bd29d8c9f",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=66cc4ca370eb",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=29ce298b71a0",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=7fbd9570803e",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -28,6 +29,7 @@
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
     "/src/adapters/live-socket.js": "/src/adapters/live-socket.js?v=39d094f684b0",
+    "/src/adapters/pdf.js": "/src/adapters/pdf.js?v=c719678d9bc7",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
     "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=9cb0d5fa2e39",
     "/src/adapters/usage-stats.js": "/src/adapters/usage-stats.js?v=03db8d537df2",
@@ -37,6 +39,7 @@
     "/src/app/mirror.js": "/src/app/mirror.js?v=838cc30e44b4",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=7632aad23c8a",
+    "/src/app/presentation.js": "/src/app/presentation.js?v=1dd372c7ed82",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
     "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=05e569d27c19",
     "/src/app/sharing.js": "/src/app/sharing.js?v=644046358cd7",
@@ -50,12 +53,13 @@
     "/src/domain/listing.js": "/src/domain/listing.js?v=06d402132e1a",
     "/src/domain/paths.js": "/src/domain/paths.js?v=f0874399e492",
     "/src/domain/plan-sync.js": "/src/domain/plan-sync.js?v=43deeebc1600",
+    "/src/domain/slides.js": "/src/domain/slides.js?v=e5a873692fa5",
     "/src/domain/time.js": "/src/domain/time.js?v=f8b740391238",
     "/src/ports/cipher.js": "/src/ports/cipher.js?v=a04504de101d",
     "/src/ports/clock.js": "/src/ports/clock.js?v=085f7df43fbd",
     "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
-    "/src/ports/editor.js": "/src/ports/editor.js?v=e762cb2d6bb9",
+    "/src/ports/editor.js": "/src/ports/editor.js?v=0d3b9ebf5fea",
     "/src/ports/live.js": "/src/ports/live.js?v=f2131abbf316",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
@@ -72,9 +76,10 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=6597e164157f",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=eee2d672aceb",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=21e102454519",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=0b3a9c0a6d71",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=f4f00ef23b75",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
+    "/src/ui/presentation.js": "/src/ui/presentation.js?v=3d106d8ad027",
     "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
     "/src/ui/select.js": "/src/ui/select.js?v=61967b2b167a",
     "/src/ui/share.js": "/src/ui/share.js?v=8da8037a6d45",
@@ -85,10 +90,10 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=b29dad5e0499">
+  <link rel="modulepreload" href="/src/main.js?v=9e1bd29d8c9f">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=66cc4ca370eb">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=29ce298b71a0">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=7fbd9570803e">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -96,6 +101,7 @@
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
   <link rel="modulepreload" href="/src/adapters/live-socket.js?v=39d094f684b0">
+  <link rel="modulepreload" href="/src/adapters/pdf.js?v=c719678d9bc7">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
   <link rel="modulepreload" href="/src/adapters/server-client.js?v=9cb0d5fa2e39">
   <link rel="modulepreload" href="/src/adapters/usage-stats.js?v=03db8d537df2">
@@ -105,6 +111,7 @@
   <link rel="modulepreload" href="/src/app/mirror.js?v=838cc30e44b4">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/offline-storage.js?v=7632aad23c8a">
+  <link rel="modulepreload" href="/src/app/presentation.js?v=1dd372c7ed82">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
   <link rel="modulepreload" href="/src/app/shared-folders.js?v=05e569d27c19">
   <link rel="modulepreload" href="/src/app/sharing.js?v=644046358cd7">
@@ -118,12 +125,13 @@
   <link rel="modulepreload" href="/src/domain/listing.js?v=06d402132e1a">
   <link rel="modulepreload" href="/src/domain/paths.js?v=f0874399e492">
   <link rel="modulepreload" href="/src/domain/plan-sync.js?v=43deeebc1600">
+  <link rel="modulepreload" href="/src/domain/slides.js?v=e5a873692fa5">
   <link rel="modulepreload" href="/src/domain/time.js?v=f8b740391238">
   <link rel="modulepreload" href="/src/ports/cipher.js?v=a04504de101d">
   <link rel="modulepreload" href="/src/ports/clock.js?v=085f7df43fbd">
   <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
-  <link rel="modulepreload" href="/src/ports/editor.js?v=e762cb2d6bb9">
+  <link rel="modulepreload" href="/src/ports/editor.js?v=0d3b9ebf5fea">
   <link rel="modulepreload" href="/src/ports/live.js?v=f2131abbf316">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
@@ -140,9 +148,10 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=6597e164157f">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=eee2d672aceb">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=21e102454519">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=0b3a9c0a6d71">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=f4f00ef23b75">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
+  <link rel="modulepreload" href="/src/ui/presentation.js?v=3d106d8ad027">
   <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
   <link rel="modulepreload" href="/src/ui/select.js?v=61967b2b167a">
   <link rel="modulepreload" href="/src/ui/share.js?v=8da8037a6d45">
@@ -403,10 +412,30 @@
     <div class="opening paper" aria-hidden="true">
       <svg class="scribble" viewBox="0 0 132 22"><path d="M3 13c14-8 22 7 36 1s20-11 34-3 22 6 30 0 16-6 26-2"/></svg>
     </div>
+    <div id="presenter" hidden>
+      <div id="presentCatcher"></div>
+      <div class="present-bar">
+        <button class="icon-button" type="button" id="presentPrev" data-t-label="slides.previous" data-t-title="slides.previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span id="presentCount"></span>
+        <button class="icon-button" type="button" id="presentNext" data-t-label="slides.next" data-t-title="slides.next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="icon-button" type="button" id="presentExit" data-t-label="slides.exit" data-t-title="slides.exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
     <div id="pins"></div>
     <div id="pinCatcher" hidden></div>
     <!-- Where the side panel's pages wait while their tab is closed (adapters/editor.js moves them in). -->
     <div id="shelf" hidden>
+    <div id="presentBody">
+      <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M100 14c40-3 80-2 120 1 2 26 1 50-1 76-40 2-80 1-120-1-2-25-1-50 1-76z"/><path pathLength="100" stroke="#b197fc" d="M146 36l30 18-30 18z"/><path pathLength="100" d="M160 92v12M136 106h50"/><path pathLength="100" stroke="#4dabf7" d="M250 30c14-2 28-1 42 0 1 12 1 24-1 36-14 1-28 1-42-1-1-11-1-24 1-35z"/><path pathLength="100" stroke="#fcc419" d="M262 56c10-10 20 6 32-4"/><path pathLength="100" stroke="#69db7c" d="M312 52c14-2 28-1 42 0 1 12 1 24-1 36-14 1-28 1-42-1-1-11-1-24 1-35z"/><path pathLength="100" stroke="#ffa94d" d="M380 30l9-9M386 50h16"/><path pathLength="100" stroke="#ff8787" d="M76 40l-8-4M72 60h-14"/></svg>
+      <p id="slideHint" data-t="slides.hint"></p>
+      <p id="slideEmpty" data-t="slides.empty" hidden></p>
+      <div id="slideActions" class="present-actions" hidden>
+        <button class="primary" type="button" id="presentStart"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="slides.present"></span></button>
+        <button class="secondary" type="button" id="presentPdf" data-t="slides.pdf"></button>
+      </div>
+      <ul id="slideList"></ul>
+      <p class="error" id="slideError" role="alert"></p>
+    </div>
     <div id="commentsBody">
       <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M70 18c44-3 88-2 132 1 2 28 1 56-1 84-44 2-88 1-132-1-2-28-1-56 1-84z"/><path pathLength="100" stroke="#ff8787" d="M110 50a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M119 59v18"/><path pathLength="100" stroke="#fcc419" d="M92 86c14-6 26 3 44-2"/><path pathLength="100" stroke="#4dabf7" d="M236 28h90q12 0 12 12v24q0 12-12 12h-52l-18 16v-16h-20q-12 0-12-12V40q0-12 12-12z"/><path pathLength="100" stroke="#b197fc" d="M250 46h60M250 60h36"/><path pathLength="100" stroke="#ffa94d" d="M360 30l9-9M366 48h16"/></svg>
       <div class="comment-tabs" role="group">
@@ -435,6 +464,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=b29dad5e0499"></script>
+  <script type="module" src="/src/main.js?v=9e1bd29d8c9f"></script>
 </body>
 </html>

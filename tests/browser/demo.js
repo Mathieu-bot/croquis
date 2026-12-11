@@ -23,6 +23,8 @@ import { createSharedFolders } from "../../src/app/shared-folders.js";
 import { createMembers } from "../../src/ui/members.js";
 import { createComments } from "../../src/app/comments.js";
 import { createCommentsPanel } from "../../src/ui/comments.js";
+import { createPresentation } from "../../src/app/presentation.js";
+import { createPresentationPanel } from "../../src/ui/presentation.js";
 
 const { convertToExcalidrawElements, serializeAsJSON } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.0-02fbf77?deps=react@19.3.1,react-dom@19.3.1&bundle");
 
@@ -116,7 +118,8 @@ const editor = createEditor({
   libraries: loadEditorLibraries(),
   container: document.getElementById("editor"),
   getLanguage: () => demoLanguage,
-  tabs: [{ id: "comments", label: () => "Comments", icon: "M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z", node: document.getElementById("commentsBody"), shown: () => true }],
+  tabs: [{ id: "comments", label: () => "Comments", icon: "M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z", node: document.getElementById("commentsBody"), shown: () => true },
+    { id: "presentation", label: () => "Presentation", icon: "M3 5h18v11H3zM8 20h8M12 16v4", node: document.getElementById("presentBody"), shown: () => true, opened: () => slides.refresh() }],
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
   onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
@@ -143,6 +146,7 @@ const folders = createSharedFolders(shared);
 const members = createMembers({ folders, onChanged: () => home.render() });
 const share = createShare({ sharing });
 const threads = createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() });
+const slides = createPresentationPanel({ presentation: createPresentation({ editor }), editor });
 const comments = createCommentsPanel({ comments: threads, editor, signedIn: () => true, owns: true });
 
 saveAndApplyTheme(currentTheme());

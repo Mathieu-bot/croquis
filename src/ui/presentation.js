@@ -1,0 +1,151 @@
+// The presentation tab of the side panel (the slides of the open drawing), and the full-screen show.
+import { $, runBusy, svgIcon } from "./dom.js";
+import { describeError } from "./shell.js";
+import { t } from "./i18n.js";
+
+const REFRESH = 1500; // how often the list follows the drawing while its tab is open
+const SWIPE = 50; // pixels
+const AWAKE = 2500; // how long the controls stay visible after the pointer moved
+const PLAY = "M8 5l11 7-11 7z";
+
+/**
+ * @param {object} deps
+ * @param {ReturnType<import("../app/presentation.js").createPresentation>} deps.presentation
+ * @param {import("../ports/editor.js").Editor} deps.editor
+ */
+export function createPresentationPanel({ presentation, editor }) {
+  const pictures = new Map(); // slide id → { version, svg }
+  let shown = ""; // what the list on screen is made from
+  let sleep = 0;
+
+  const nameOf = (slide) => slide.name ?? t("slides.default", { number: slide.number });
+  const inTab = () => $("presentBody").parentElement?.id !== "shelf"; // parked in the shelf when its tab is not on screen
+
+  async function draw(box, slide) { // one picture per version of a slide
+    let picture = pictures.get(slide.id);
+    if (picture?.version !== slide.version) {
+      try {
+        picture = { version: slide.version, svg: await editor.renderSlide(slide.id, { width: 480 }) };
+      } catch (err) {
+        return console.error(err);
+      }
+      pictures.set(slide.id, picture);
+    }
+    box.replaceChildren(picture.svg.cloneNode(true));
+  }
+
+  function card(slide, index) {
+    const item = document.createElement("li");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "slide";
+    const thumb = document.createElement("span");
+    thumb.className = "thumb";
+    const name = document.createElement("span");
+    name.className = "slide-name";
+    name.textContent = `${slide.number}. ${nameOf(slide)}`;
+    open.append(thumb, name);
+    open.addEventListener("click", () => editor.showSlide(slide.id));
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "icon-button slide-play";
+    play.title = t("slides.fromHere");
+    play.setAttribute("aria-label", t("slides.fromHere"));
+    play.append(svgIcon(PLAY, { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linejoin": "round" }));
+    play.addEventListener("click", () => start(index));
+    item.append(open, play);
+    return { item, thumb };
+  }
+
+  async function renderList() {
+    const slides = editor.slides();
+    $("slideEmpty").hidden = slides.length > 0;
+    $("slideActions").hidden = slides.length === 0;
+    const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version]));
+    if (signature === shown) return;
+    shown = signature;
+    const cards = slides.map(card);
+    $("slideList").replaceChildren(...cards.map((c) => c.item));
+    for (const [i, { thumb }] of cards.entries()) { // one after the other: a big drawing is not asked for everything at once
+      if (shown !== signature) return;
+      await draw(thumb, slides[i]);
+    }
+  }
+
+  setInterval(() => inTab() && renderList(), REFRESH);
+
+  function showCount() {
+    const { number, count } = presentation.position();
+    $("presentCount").textContent = `${number} / ${count}`;
+  }
+
+  function wake() {
+    $("presenter").classList.add("awake");
+    clearTimeout(sleep);
+    sleep = setTimeout(() => $("presenter").classList.remove("awake"), AWAKE);
+  }
+
+  function start(from = 0) {
+    if (!presentation.start(from)) return;
+    editor.closeSidebar();
+    $("editorView").dataset.presenting = "";
+    $("presenter").hidden = false;
+    showCount();
+    wake();
+    $("editorView").requestFullscreen?.()?.catch(() => {}); // refused: it still presents, in the window
+  }
+
+  function stop() {
+    if (!presentation.active) return;
+    presentation.stop();
+    delete $("editorView").dataset.presenting;
+    $("presenter").hidden = true;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  const go = (move) => () => {
+    move();
+    showCount();
+    wake();
+  };
+  const next = go(presentation.next);
+  const previous = go(presentation.previous);
+  const KEYS = { ArrowRight: next, ArrowDown: next, PageDown: next, " ": next, Enter: next, ArrowLeft: previous, ArrowUp: previous, PageUp: previous, Backspace: previous, Home: go(presentation.first), End: go(presentation.last), Escape: stop };
+  document.addEventListener("keydown", (e) => {
+    const run = presentation.active && KEYS[e.key];
+    if (!run) return;
+    e.preventDefault();
+    e.stopPropagation(); // the editor would act on it as well
+    run();
+  }, true);
+  document.addEventListener("fullscreenchange", () => document.fullscreenElement || stop());
+
+  let pressedAt = null;
+  $("presentCatcher").addEventListener("pointerdown", (e) => (pressedAt = e.clientX));
+  $("presentCatcher").addEventListener("pointerup", (e) => {
+    const moved = e.clientX - (pressedAt ?? e.clientX);
+    if (Math.abs(moved) > SWIPE) (moved < 0 ? next : previous)();
+    else (e.clientX < window.innerWidth / 3 ? previous : next)(); // the left third goes back, the rest forward
+  });
+  $("presenter").addEventListener("pointermove", wake);
+  $("presentPrev").addEventListener("click", previous);
+  $("presentNext").addEventListener("click", next);
+  $("presentExit").addEventListener("click", stop);
+  $("presentStart").addEventListener("click", () => start(0));
+
+  $("presentPdf").addEventListener("click", () => runBusy($("presentPdf"), t("slides.pdfBusy"), async () => {
+    $("slideError").textContent = "";
+    try {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([await editor.slidesPdf()], { type: "application/pdf" }));
+      link.download = `${$("drawingName").textContent || "Skizz"}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    } catch (err) {
+      console.error(err);
+      $("slideError").textContent = describeError(err);
+    }
+  }));
+
+  return { refresh: renderList, stop };
+}

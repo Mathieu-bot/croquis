@@ -10,4 +10,9 @@
  * @property {boolean} mounted
  * @property {() => string} serialize   The mounted drawing as file content.
  * @property {() => Promise<string>} emptyDrawing   File content of a new, empty drawing.
+ * @property {() => { id: string, name: string | null, number: number, version: number }[]} slides   The frames, in reading order.
+ * @property {(id: string, options?: { animate: boolean }) => void} showSlide
+ * @property {(on: boolean) => void} setPresenting   Read-only and bare while presenting.
+ * @property {(id: string, options?: { type?: "svg" | "jpeg", width?: number }) => Promise<SVGSVGElement | { jpeg: Uint8Array, width: number, height: number }>} renderSlide
+ * @property {() => Promise<Uint8Array>} slidesPdf   The slides as a PDF file.
  */

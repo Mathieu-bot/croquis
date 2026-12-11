@@ -1,0 +1,23 @@
+/* Presentations: the slides tab of the side panel, and the full-screen show. */
+#presentBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; overflow-y: auto; }
+#presentBody p { margin: 0; font-size: 13px; color: var(--muted); }
+#presentBody .art { height: 84px; flex: none; }
+.present-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.present-actions .primary { flex: 1; }
+#slideList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#slideList li { position: relative; }
+.slide { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 8px; border: 1px solid var(--hover); text-align: left; }
+.slide:hover { border-color: var(--accent); }
+.slide .thumb { display: block; height: 96px; border-radius: 6px; background: var(--island); }
+.slide .thumb svg { width: 100%; height: 100%; }
+.slide-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide-play { position: absolute; right: 14px; top: 14px; background: var(--island); box-shadow: var(--shadow); opacity: 0; }
+#slideList li:hover .slide-play, .slide-play:focus-visible { opacity: 1; }
+
+#editorView[data-presenting] .island, #editorView[data-presenting] #pins, #editorView[data-presenting] #commentPopover, #editorView[data-presenting] .layer-ui__wrapper { display: none; }
+#presenter { position: absolute; inset: 0; z-index: 150; }
+#presentCatcher { position: absolute; inset: 0; }
+.present-bar { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); opacity: 0; transition: opacity .2s; }
+#presenter.awake .present-bar, .present-bar:focus-within { opacity: 1; }
+#presentCount { min-width: 56px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (hover: none) { #presenter .present-bar { opacity: 1; } }
