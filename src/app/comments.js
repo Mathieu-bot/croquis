@@ -23,13 +23,22 @@ export function createComments({ spaces, cipher, newId = () => crypto.randomUUID
     }
   }
 
+  /** The threads of a space, oldest first. */
+  async function list(space) {
+    const all = (await Promise.all((await spaces.comments(space.id)).map((row) => unseal(space, row)))).filter(Boolean);
+    const threads = new Map(all.filter((c) => !c.parentId).map((c) => [c.id, c]));
+    for (const comment of all) threads.get(comment.parentId)?.replies.push(comment);
+    return [...threads.values()];
+  }
+
   return {
-    /** The threads of a space, oldest first. */
-    async list(space) {
-      const all = (await Promise.all((await spaces.comments(space.id)).map((row) => unseal(space, row)))).filter(Boolean);
-      const threads = new Map(all.filter((c) => !c.parentId).map((c) => [c.id, c]));
-      for (const comment of all) threads.get(comment.parentId)?.replies.push(comment);
-      return [...threads.values()];
+    list,
+
+    /** How many threads are open on a drawing shared as `links`; a link closed to comments is not asked.
+     *  Open, not unseen: the editor's comments button shows the same number, on every device, with nothing stored. */
+    async openThreads(links) {
+      const lists = await Promise.all(links.filter((link) => link.comments !== "off").map(list));
+      return lists.flat().filter((thread) => !thread.resolved).length;
     },
 
     async add(space, { text, name, at, parentId }) {
