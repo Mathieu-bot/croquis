@@ -132,6 +132,12 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - **STUN only**, with Cloudflare's free and unlimited STUN service *(verified 2026-12-09)*. There is no TURN relay: it costs $0.05/GB outside Cloudflare's video product.
   - On a network that blocks direct connections (some schools and companies), Skizz says plainly that voice is unavailable. Drawing together still works.
 - **Who saves:** only members with access to the drawing's storage save it. A guest's changes reach storage through them.
+- **A session ends when its starter leaves the drawing,** and a new start gives a new link.
+  - Why: reusing a room meant that whatever was drawn in it could be merged into another drawing and overwrite work. A fresh room cannot.
+  - Stopping the session takes the guests out. If the starter's tab just closes, the guests stay connected and are told that nothing is saved.
+- **A live link stays valid 24 hours and cannot be revoked.**
+  - Why: the relay stores nothing and knows no accounts; it only checks that a pass is signed and not expired. Revoking would mean keeping a list of rooms and of their owners on the server.
+  - What it means: whoever still holds the link can enter the room within those 24 hours. Once the starter has left it, nothing drawn there reaches their drawing.
 
 ## D13 — Presentation and PDF
 - **Choice:**

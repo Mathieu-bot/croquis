@@ -56,6 +56,11 @@ Not yet tried with two real GitHub accounts, nor on a real phone or tablet: see 
 
 Planned, and specified before being built: Google Drive storage, voice and screen sharing, presentations with PDF export, and AI with your own key. See [docs/00-product.md](docs/00-product.md) and [docs/07-roadmap.md](docs/07-roadmap.md).
 
+### Two limits of live drawing, and why
+
+- **Leaving the drawing ends your session; the next one has a new link.** Reusing a room could merge what was drawn in it into another drawing and overwrite your work.
+- **A live link stays valid for 24 hours and cannot be revoked.** The relay stores nothing and knows no accounts, so it keeps no list to revoke from. Send the link only to people you trust. Whoever still has it can enter the room, but once you have left, nothing drawn there reaches your drawing.
+
 ## Your account and your drawings
 
 Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on one you choose. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters. It also counts visits anonymously, which you can turn off (see [TRUST.md](TRUST.md)).
