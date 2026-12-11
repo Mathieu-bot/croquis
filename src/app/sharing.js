@@ -50,15 +50,17 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
   // Only call inside the queue.
   async function publish(record) {
     const base = bases.load(record.id);
-    // The shared document is tied to this file whatever was done to it: a mirror never deletes it, and a
-    // missing file is brought back from it.
+    // The shared document is tied to this file whatever was done to it: nothing a guest or the server does
+    // removes the file (deletes: false), and a missing file is brought back from it.
     const known = base[MAIN];
     const { entries } = await storage.list();
     const present = entries.some((e) => e.path === record.path);
     base[MAIN] = known && present ? { ...known, path: record.path } : { path: record.path, version: 0, sha: "" };
     try {
-      const { written } = await mirror({ space: createSpaceStorage({ spaces, cipher, space: record }), storage, view: shareView(record.path), base });
+      const space = createSpaceStorage({ spaces, cipher, space: record });
+      const { written, missing } = await mirror({ space, storage, view: shareView(record.path), base, deletes: false });
       if (written.length) onPulled(written);
+      if (missing.includes(MAIN)) throw new UserError("error.shareUnavailable"); // the link opens nothing
     } finally {
       bases.save(record.id, base);
     }

@@ -116,9 +116,11 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ## F7 — A shared drawing survives our server
 ```
 ∀ member m, shared drawing d. opened(m, d) → ◇ inOwnStorage(m, d)
+∀ d removed or taken back to an older version in a storage by a sync. a holder of the key wrote that
 ```
-- **Translation:** `src/app/mirror.js` writes the member's copy into their storage, through the sync engine's queue and conditional writes (F2, F3).
-- **Checked by:** property tests with a server that vanishes at a random moment; checklist step 15.
+- **Translation:** `src/app/mirror.js` writes the member's copy into their storage, through the sync engine's queue and conditional writes (F2, F3). `src/app/space-storage.js` seals each document with its id and version, and a deletion as a sealed marker, so only a holder of the key can remove a drawing; each device remembers the highest version it has seen. Through a share link, nothing removes the owner's drawing.
+- **Checked by:** property tests with a server that vanishes at a random moment; tests with a server that hides, flags or replays documents; checklist step 15.
+- **Does not cover:** a device that sees a drawing for the first time trusts the version it is given.
 - **Milestone:** M5.
 
 ## F9 — No edit made in a shared space is lost

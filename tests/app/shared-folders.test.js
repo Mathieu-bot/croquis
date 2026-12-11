@@ -255,3 +255,17 @@ test("a new key the server forges for a member is refused, even with a real key 
   assert.deepEqual(carol.errors.map((err) => err.key), ["error.keyRefused", "error.keyRefused"]);
   assert.equal(carol.folders.at("shared/team").epoch, 1);
 });
+
+test("a deletion made before a key change still reaches a member who was away", async () => {
+  const { server, alice, bob, record } = await team();
+  const carol = person(server, "carol", 3);
+  await carol.folders.join(link(alice, record));
+  await alice.sync();
+  await alice.remove("team/plan.excalidraw");
+  await alice.sync();
+  await alice.folders.remove(record, carol.id);
+  await alice.sync();
+  await bob.sync();
+  assert.deepEqual(bob.drawings(), {});
+  assert.deepEqual([...alice.errors, ...bob.errors], []);
+});

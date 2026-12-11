@@ -15,11 +15,13 @@ import { UserError } from "../domain/errors.js";
  * @param {ReturnType<import("./space-storage.js").createSpaceStorage>} deps.space
  * @param {import("../ports/storage.js").Storage} deps.storage
  * @param {View} deps.view
- * @param {Record<string, { path: string, version: number, sha: string }>} deps.base   changed in place
- * @returns {Promise<{ conflicts: number, written: string[] }>}   `written`: storage paths that changed
+ * @param {Record<string, { path: string, version: number, sha: string, gone?: boolean }>} deps.base   changed in place
+ * @param {boolean} [deps.deletes]   false: a deletion in the space never removes a file
+ * @returns {Promise<{ conflicts: number, written: string[], missing: string[] }>}
+ *   `written`: storage paths that changed; `missing`: documents the space should show but does not
  */
-export async function mirror({ space, storage, view, base, now = () => new Date() }) {
-  const result = { conflicts: 0, written: [] };
+export async function mirror({ space, storage, view, base, deletes = true, now = () => new Date() }) {
+  const result = { conflicts: 0, written: [], missing: [] };
   const listing = await space.list();
   const here = await storage.list();
   // A partial listing would make missing files look deleted.
@@ -29,12 +31,18 @@ export async function mirror({ space, storage, view, base, now = () => new Date(
     const at = e.sha.lastIndexOf(":");
     return [e.sha.slice(0, at), { version: Number(e.sha.slice(at + 1)), path: e.path }];
   }));
-  const unreadable = new Set(listing.meta.docs.filter((d) => !d.deleted && !docs.has(d.docId)).map((d) => d.docId));
+  const { gone } = listing;
+  result.missing = Object.keys(base).filter((id) => base[id].version && !base[id].gone && !docs.has(id) && !gone.has(id));
   const files = new Map(here.entries.filter((e) => e.type === "blob" && isDrawing(e.path)).map((e) => [e.path, e.sha]));
 
-  const docSha = (docId) => `${docId}:${docs.get(docId).version}`;
+  // Remembered even when never seen alive: an older copy served later must not count as new.
+  for (const [docId, version] of gone) base[docId] ??= { path: "", version, gone: true };
+  const versionOf = (docId) => docs.get(docId)?.version ?? gone.get(docId);
+  const docSha = (docId) => `${docId}:${versionOf(docId)}`;
   const readDoc = (docId) => space.read(docSha(docId));
   const track = (docId, path, version, sha) => (base[docId] = { path, version, sha });
+  const retire = (docId, version) => (base[docId] = { ...base[docId], version, gone: true });
+  const isTracked = (path) => Object.values(base).some((b) => !b.gone && b.path === path);
 
   async function writeFile(path, text, expected) {
     const sha = await storage.write(path, text, expected, `sync ${path}`);
@@ -68,9 +76,8 @@ export async function mirror({ space, storage, view, base, now = () => new Date(
     const text = await readDoc(docId);
     const taken = files.has(path);
     if (taken) {
-      const tracked = Object.values(base).some((b) => b.path === path);
       // The same name made on both sides, apart: keep both.
-      if (!tracked) return keepBoth(docId, path);
+      if (!isTracked(path)) return keepBoth(docId, path);
       path = conflictPath(path, now()); // two documents of the same name
     }
     const sha = await writeFile(path, text, undefined);
@@ -79,18 +86,19 @@ export async function mirror({ space, storage, view, base, now = () => new Date(
   }
 
   const steps = {
-    forget: ({ docId }) => delete base[docId],
+    forget: ({ docId }) => retire(docId, versionOf(docId)),
     pull: async ({ docId, path }) => track(docId, path, docs.get(docId).version, await writeFile(path, await readDoc(docId), files.get(path))),
     push: async ({ docId, path }) =>
-      writeDoc(view.toDoc(path) ?? docs.get(docId).path, await storage.read(files.get(path)), docSha(docId), path, files.get(path)),
+      writeDoc(view.toDoc(path) ?? docs.get(docId)?.path, await storage.read(files.get(path)), docSha(docId), path, files.get(path)),
     both: ({ docId, path }) => keepBoth(docId, path),
     async recreate({ docId, path }) {
-      delete base[docId];
+      if (base[docId].version) retire(docId, versionOf(docId));
+      else delete base[docId];
       await writeDoc(view.toDoc(path) ?? path.slice(path.lastIndexOf("/") + 1), await storage.read(files.get(path)), undefined, path, files.get(path));
     },
     async deleteDoc({ docId, path }) {
-      await space.remove(path, docSha(docId));
-      delete base[docId];
+      const removed = await space.remove(path, docSha(docId));
+      retire(docId, Number(removed.slice(removed.lastIndexOf(":") + 1)));
     },
     async deleteFile({ docId, path }) {
       const fresh = await storage.list();
@@ -98,16 +106,16 @@ export async function mirror({ space, storage, view, base, now = () => new Date(
       await storage.apply([{ path, sha: null }], fresh.base, `delete ${path}`);
       files.delete(path);
       result.written.push(path);
-      delete base[docId];
+      retire(docId, versionOf(docId));
     },
     newDoc: ({ docId }) => base[docId] ?? adopt(docId),
     async newFile({ path }) {
-      if (Object.values(base).some((b) => b.path === path)) return; // adopted above
+      if (isTracked(path)) return; // adopted above
       await writeDoc(view.toDoc(path), await storage.read(files.get(path)), undefined, path, files.get(path));
     },
   };
 
-  for (const action of planSync(base, docs, unreadable, files, (path) => view.toDoc(path) !== null)) {
+  for (const action of planSync(base, docs, gone, files, (path) => view.toDoc(path) !== null, deletes)) {
     try {
       await steps[action.type](action);
     } catch (err) {

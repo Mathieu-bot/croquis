@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createSpaceStorage } from "../../src/app/space-storage.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { ConflictError } from "../../src/ports/storage.js";
-import { createSpaceServer } from "./space-server.js";
+import { createSpaceServer, lying } from "./space-server.js";
 
 const cipher = createCipher();
 
@@ -68,4 +68,39 @@ test("an unreachable or refusing server says so", async () => {
   await assert.rejects(server.client("bob", 2).destroy(id), /error\.shareRefused/);
   await owner.destroy(id);
   await assert.rejects(mine.list(), /error\.shareGone/);
+});
+
+test("an older sealed copy served as the newest version does not open", async () => {
+  const { server, id, key, mine, owner } = await shared();
+  await mine.write("a.excalidraw", "old", undefined);
+  const old = await owner.readDoc(id, "main");
+  await mine.write("a.excalidraw", "new", "main:1");
+  const spaces = lying(server.client("alice"));
+  spaces.change = (doc) => ({ ...doc, version: 3 });
+  spaces.served.set("main", { ...old, version: 3 });
+  assert.deepEqual((await createSpaceStorage({ spaces, cipher, space: { id, key } }).list()).entries, []);
+});
+
+test("a version older than one already seen is refused", async () => {
+  const { server, id, key, mine, owner } = await shared();
+  await mine.write("a.excalidraw", "old", undefined);
+  const old = await owner.readDoc(id, "main");
+  const spaces = lying(server.client("alice"));
+  const seen = createSpaceStorage({ spaces, cipher, space: { id, key } });
+  await mine.write("a.excalidraw", "new", "main:1");
+  await seen.list();
+  spaces.change = (doc) => ({ ...doc, version: 1 });
+  spaces.served.set("main", old);
+  assert.deepEqual((await seen.list()).entries.map((e) => e.sha), ["main:2"]);
+});
+
+test("only a sealed deletion counts as one", async () => {
+  const { server, id, key, mine, guest } = await shared();
+  const v1 = await mine.write("a.excalidraw", "a", undefined);
+  const spaces = lying(server.client("alice"));
+  spaces.change = (doc) => ({ ...doc, deleted: true });
+  assert.deepEqual([...(await createSpaceStorage({ spaces, cipher, space: { id, key } }).list()).gone], []);
+  await mine.remove("a.excalidraw", v1);
+  const listing = await guest.list();
+  assert.deepEqual([listing.entries, [...listing.gone]], [[], [["main", 2]]]);
 });

@@ -135,7 +135,9 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     }
     const before = storeOf(record, record.oldKey);
     const after = storeOf(record);
-    for (const { path, sha } of (await before.list()).entries) await after.write(path, await before.read(sha), sha);
+    const { entries, gone } = await before.list();
+    for (const { path, sha } of entries) await after.write(path, await before.read(sha), sha);
+    for (const [docId, version] of gone) await after.remove(null, `${docId}:${version}`);
     const { oldKey, rotating, removed, ...done } = record;
     await save(done);
   }

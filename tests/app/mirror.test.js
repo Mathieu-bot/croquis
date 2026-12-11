@@ -6,7 +6,7 @@ import { createSpaceStorage } from "../../src/app/space-storage.js";
 import { mirror } from "../../src/app/mirror.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { createFakeStorage } from "../fakes/fake-storage.js";
-import { createSpaceServer } from "./space-server.js";
+import { createSpaceServer, lying } from "./space-server.js";
 
 const cipher = createCipher();
 const DIR = "shared/team/";
@@ -156,4 +156,77 @@ test("whatever happens on both sides, with failures, nothing changed is lost and
     }),
     { numRuns: 300 },
   );
+});
+
+// A mirror whose server may lie, after "a" reached both sides.
+async function synced() {
+  const server = createSpaceServer();
+  const spaces = lying(server.client("alice"));
+  const key = cipher.newKey();
+  const id = await spaces.create({ kind: "share", mode: "read", comments: "off" });
+  const fake = createFakeStorage({ [DIR + at("a")]: "v1" });
+  const base = {};
+  const sync = () => mirror({ space: createSpaceStorage({ spaces, cipher, space: { id, key } }), storage: fake.storage, view, base });
+  await sync();
+  return { spaces, id, key, fake, base, sync };
+}
+
+test("a drawing the server calls deleted, or leaves out, stays", async () => {
+  const s = await synced();
+  for (const lie of [(doc) => ({ ...doc, deleted: true }), () => null]) {
+    s.spaces.change = lie;
+    await s.sync();
+    assert.equal(s.fake.textAt(DIR + at("a")), "v1");
+  }
+});
+
+test("an older version served again is never pulled over a newer drawing", async () => {
+  const s = await synced();
+  const old = await s.spaces.readDoc(s.id, "main");
+  s.fake.externalWrite(DIR + at("a"), "v2");
+  await s.sync();
+  s.spaces.served.set("main", old);
+  s.spaces.change = (doc) => ({ ...doc, version: old.version });
+  await s.sync();
+  s.spaces.change = (doc) => ({ ...doc, version: 9 });
+  s.spaces.served.set("main", { ...old, version: 9 });
+  await s.sync();
+  assert.equal(s.fake.textAt(DIR + at("a")), "v2");
+});
+
+test("a deleted drawing served again by the server does not come back", async () => {
+  const s = await synced();
+  const old = await s.spaces.readDoc(s.id, "main");
+  const { base } = await s.fake.storage.list();
+  await s.fake.storage.apply([{ path: DIR + at("a"), sha: null }], base, "delete");
+  await s.sync();
+  s.spaces.served.set("main", old);
+  s.spaces.change = (doc) => ({ ...doc, version: old.version, deleted: false });
+  await s.sync();
+  assert.deepEqual(s.fake.paths(), []);
+});
+
+test("a deletion of a drawing never seen here is remembered, so it cannot be served alive later", async () => {
+  const s = await synced();
+  const space = createSpaceStorage({ spaces: s.spaces, cipher, space: { id: s.id, key: s.key } });
+  await space.list();
+  const born = await space.write(at("b"), "b", undefined);
+  const docId = born.slice(0, born.lastIndexOf(":"));
+  const alive = await s.spaces.readDoc(s.id, docId);
+  await space.remove(at("b"), born);
+  await s.sync();
+  s.spaces.served.set(docId, alive);
+  s.spaces.change = (doc) => (doc.docId === docId ? { ...doc, version: alive.version } : doc);
+  await s.sync();
+  assert.deepEqual(s.fake.paths().filter((p) => p.endsWith(".excalidraw")), [DIR + at("a")]);
+});
+
+test("a deletion carrying the version this device already holds is a fork, and removes nothing", async () => {
+  const s = await synced();
+  s.fake.externalWrite(DIR + at("a"), "v2");
+  await s.sync();
+  const bytes = await cipher.seal(s.key, `${s.id}/main/2`, new TextEncoder().encode(JSON.stringify({ deleted: true })));
+  s.spaces.served.set("main", { version: 2, bytes });
+  await s.sync();
+  assert.equal(s.fake.textAt(DIR + at("a")), "v2");
 });

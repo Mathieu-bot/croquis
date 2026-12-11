@@ -88,3 +88,43 @@ test("when publishing fails, no space is left behind", async () => {
   await assert.rejects(s.sharing.create(PLAN, { mode: "read" }), /error\.serverOffline/);
   assert.equal(s.sharing.links(PLAN).length, 0);
 });
+
+test("a server that drops the shared copy leaves the drawing, and the owner is told", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "edit" });
+  await s.server.client("alice").removeDoc(record.id, "main", 1);
+  await s.sync();
+  assert.equal(s.fake.textAt(PLAN), "v1");
+  assert.deepEqual(s.errors.map((e) => e.key), ["error.shareUnavailable"]);
+});
+
+test("a guest's deletion of the shared drawing is written over, never followed", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "edit" });
+  const theirs = s.guest(record);
+  const [entry] = (await theirs.list()).entries;
+  await theirs.remove(entry.path, entry.sha);
+  await s.sync();
+  assert.equal(s.fake.textAt(PLAN), "v1");
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v1" });
+  assert.deepEqual(s.errors, []);
+});
+
+test("a guest's deletion of a conflict copy leaves the file, and is taken in once", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "edit" });
+  const theirs = s.guest(record);
+  const copy = "plan (conflit 2026-01-01 10h00m00s).excalidraw";
+  await theirs.list();
+  await theirs.write(copy, "late edit", undefined);
+  await s.sync();
+  const { entries } = await theirs.list();
+  await theirs.remove(copy, entries.find((e) => e.path === copy).sha);
+  await s.sync();
+  assert.equal(s.fake.textAt(`work/${copy}`), "late edit");
+  const before = s.server.requests();
+  await s.sharing.refresh();
+  await s.settle();
+  assert.equal(s.server.requests() - before, 1); // one look, nothing left to publish
+  assert.deepEqual([(await theirs.list()).entries.length, s.errors], [1, []]);
+});
