@@ -25,6 +25,12 @@ export function viewLink() {
   return /^[\w-]{1,64}$/.test(id) && /^[\w-]{20,128}$/.test(key ?? "") ? { id, key } : null;
 }
 
+/** The live session this page was opened with ("#live=<room>,<pass>,<key>"), or null. Kept in the address: a reload rejoins. */
+export function liveLink() {
+  const [room, token, key] = (new URLSearchParams(location.hash.slice(1)).get("live") ?? "").split(",");
+  return /^[\w-]{22}$/.test(room) && /^\d+\.[\w-]{43}$/.test(token ?? "") && /^[\w-]{20,128}$/.test(key ?? "") ? { room, token, key } : null;
+}
+
 /**
  * An invitation to a shared folder ("#join=<space>.<key>.<invite>.<name>"): returns it and puts the address
  * back home. Null for any other address.

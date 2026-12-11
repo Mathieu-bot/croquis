@@ -58,3 +58,12 @@ dialog[open] { animation: pop .14s ease-out; }
 #membersBody .hint { font-size: 12.5px; color: var(--muted); }
 #members .row-text .error { color: var(--danger); }
 #membersBody > .primary, #membersBody > .secondary { align-self: flex-start; }
+
+/* Live collaboration, under the links of the share dialog. */
+.live { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hover); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.live h3 { margin: 0; font-size: 15px; }
+.live p { font-size: 13px; color: var(--muted); }
+.live[hidden], .live-on[hidden], .live [hidden] { display: none; }
+.live-on { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
+.live-link { display: flex; gap: 8px; }
+.live-link input { flex: 1; min-width: 0; }

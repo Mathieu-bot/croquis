@@ -40,8 +40,8 @@ export function copyButton(value) {
   return button;
 }
 
-/** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void }} deps */
-export function createShare({ sharing, onChanged = () => {} }) {
+/** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void, onOpen?: (path: string) => void }} deps */
+export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }) {
   let path = null;
 
   $("shareCreate").addEventListener("click", () => runBusy($("shareCreate"), t("share.creating"), async () => {
@@ -102,6 +102,7 @@ export function createShare({ sharing, onChanged = () => {} }) {
       $("shareLinks").replaceChildren();
       $("shareStatus").replaceChildren(loader(t("share.loading")));
       $("share").showModal();
+      onOpen(drawing);
       try {
         await sharing.load();
         if (path === drawing) render();

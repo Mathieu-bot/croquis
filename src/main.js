@@ -7,6 +7,10 @@ import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
 import { createGitHubSession } from "./adapters/github-session.js";
 import { createUsageStats } from "./adapters/usage-stats.js";
+import { createSocketLive } from "./adapters/live-socket.js";
+import { createLiveSession } from "./app/live.js";
+import { createLivePanel, joinLive, showLiveEnd } from "./ui/live.js";
+import { askName } from "./ui/guest.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
 import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
@@ -41,7 +45,7 @@ import { createShare } from "./ui/share.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
 import { openVisit } from "./ui/visitor.js";
-import { viewLink } from "./ui/address.js";
+import { viewLink, liveLink } from "./ui/address.js";
 
 initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
@@ -135,14 +139,23 @@ const statsChoice = {
   },
 };
 
+// Drawing together, hidden until a relay is deployed. `liveSession` is the one of the editor on screen.
+const relaySocket = createSocketLive();
+let liveSession = null;
+const liveButton = (open) => (relaySocket.available ? { label: () => t("live.title"), active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
+
 const editor = createEditor({
   stats: statsChoice,
+  live: liveButton(() => engine.current && share.open(engine.current.path)),
   libraries: editorLibraries,
   container: $("editor"),
   getLanguage: languageAmong,
   getTheme: currentTheme,
   onThemeChange: saveAndApplyTheme,
-  onSceneChange: (fingerprint) => engine.noteChange(fingerprint),
+  onSceneChange: (fingerprint) => {
+    engine.noteChange(fingerprint);
+    liveSession?.changed();
+  },
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
   share: { label: () => t("share.button"), open: () => engine.current && share.open(engine.current.path) },
   welcome: { heading: () => t("welcome.heading") },
@@ -267,6 +280,7 @@ const workspace = createWorkspace({
 const previews = createPreviewCache();
 
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
+const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
@@ -275,6 +289,7 @@ const comments = visit ? null : createCommentsPanel({ comments: commentThreads, 
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
 
 function showHome() {
+  livePanel?.leave();
   comments?.hide();
   resetTitle();
   showView("home");
@@ -304,6 +319,7 @@ const navigation = createNavigation({
 });
 
 function showOpening(path) {
+  livePanel?.leave();
   comments?.hide();
   $("editorView").dataset.opening = "";
   showView("editorView");
@@ -415,7 +431,9 @@ const dialog = createDialog({
   },
 });
 const members = createMembers({ folders, onChanged: () => home.render() });
-const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path) });
+liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onClosed: showLiveEnd });
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.relanguage() });
+const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path), onOpen: (path) => livePanel?.show(path) });
 const history = createHistory({
   workspace,
   engine,
@@ -442,7 +460,7 @@ const home = createHome({
 setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => {
-  if (visit || viewLink()) return location.reload();
+  if (visit || liveInvite || viewLink() || liveLink()) return location.reload();
   invitations.keepFromAddress();
   invitations.offer();
   const url = takeLibraryLink(engine.current?.path);
@@ -474,7 +492,22 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
-if (visit) {
+if (liveInvite) {
+  const guestEditor = createEditor({
+    libraries: editorLibraries,
+    container: $("editor"),
+    getLanguage: languageAmong,
+    getTheme: currentTheme,
+    onThemeChange: saveAndApplyTheme,
+    onSceneChange: () => liveSession.changed(),
+    stats: statsChoice,
+    live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
+  });
+  shownEditor = guestEditor;
+  liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onClosed: showLiveEnd });
+  joinLive({ link: liveInvite, editor: guestEditor, session: liveSession });
+  usage.note("live_join");
+} else if (visit) {
   // A visitor who is signed in here comments under their GitHub name.
   const visitorSpaces = createServerClient({ getTicket: () => session.ticket().catch(() => null) });
   openVisit({
@@ -502,6 +535,7 @@ counted(workspace, "restoreDeleted", "trash_restore");
 counted(sharing, "create", (path, { mode }) => `share_${mode === "edit" ? "edit" : "view"}`);
 counted(folders, "join", "folder_join");
 shownEditor ??= editor;
+if (livePanel) counted(liveSession, "start", "live_start");
 $("statsChoice").addEventListener("click", statsChoice.toggle);
 showStatsChoice();
 if (visit) usage.note("visit_link");

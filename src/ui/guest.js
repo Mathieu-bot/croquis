@@ -6,6 +6,7 @@ import { folderColor } from "../domain/listing.js";
 const NAME_STORE = "skizz-comment-name";
 
 export const guestName = () => localStorage.getItem(NAME_STORE) ?? "";
+export const keepName = (name) => localStorage.setItem(NAME_STORE, name);
 
 export function suggestName(random = Math.random) {
   const pick = (words) => words.split(",")[Math.floor(random() * words.split(",").length)];
