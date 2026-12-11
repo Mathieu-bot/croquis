@@ -35,7 +35,7 @@
 .home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .home-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
 #drawingCount { flex: 1; color: var(--muted); font-size: 14px; white-space: nowrap; }
-.search { display: flex; align-items: center; gap: 8px; width: 260px; height: 40px; padding: 0 8px 0 14px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); color: var(--muted); }
+.search { display: flex; align-items: center; gap: 8px; width: 260px; height: var(--control); padding: 0 8px 0 14px; border-radius: var(--radius); background: var(--island); box-shadow: var(--shadow); color: var(--muted); }
 .search:focus-within { box-shadow: var(--ring); }
 .search svg { width: 17px; height: 17px; flex-shrink: 0; }
 .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); }
