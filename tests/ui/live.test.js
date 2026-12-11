@@ -20,7 +20,7 @@ test("a live link is read from the address, a broken one is not", () => {
   delete globalThis.location;
 });
 
-test("the owner starts and stops a session on the open drawing, and finds its room again", async () => {
+test("the owner starts a session on the open drawing only, in a new room every time", async () => {
   const { $ } = installFakeDom();
   globalThis.location = { origin: "https://skizz.pages.dev" };
   let rooms = 0;
@@ -39,10 +39,8 @@ test("the owner starts and stops a session on the open drawing, and finds its ro
   assert.equal(session.active, false);
   $("liveStart").click();
   await settle();
-  assert.equal(rooms, 1); // the same room again
-  $("liveStop").click();
-  $("liveStart").click();
-  await settle();
   assert.equal(rooms, 2);
+  $("liveStop").click();
+  assert.equal(session.active, false);
   delete globalThis.location;
 });

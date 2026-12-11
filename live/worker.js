@@ -33,7 +33,7 @@ export class Room {
       const id = newId();
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment({ id, at: Date.now() });
-      server.send(JSON.stringify({ type: "welcome", you: id, peers: others.map((s) => peerOf(s).id) }));
+      this.#push(server, JSON.stringify({ type: "welcome", you: id, peers: others.map((s) => peerOf(s).id) }));
       this.#tell(others, { type: "join", id });
     } else {
       server.accept(); // accepted only to say why: a browser cannot read a refused upgrade
@@ -47,8 +47,17 @@ export class Room {
     return this.ctx.getWebSockets().filter((s) => s !== without && peerOf(s)).sort((a, b) => peerOf(a).at - peerOf(b).at);
   }
 
+  // A socket on its way out refuses to send: it must not keep the others from their message.
+  #push(socket, data) {
+    try {
+      socket.send(data);
+    } catch {
+      // closing: its close event says the rest
+    }
+  }
+
   #tell(sockets, event) {
-    for (const socket of sockets) socket.send(JSON.stringify(event));
+    for (const socket of sockets) this.#push(socket, JSON.stringify(event));
   }
 
   webSocketMessage(socket, data) {
@@ -60,7 +69,10 @@ export class Room {
       return this.webSocketClose(socket);
     }
     this.#times.set(id, result.times);
-    for (const { to, bytes } of result.sends) sockets.find((s) => peerOf(s).id === to)?.send(bytes);
+    for (const { to, bytes } of result.sends) {
+      const target = sockets.find((s) => peerOf(s).id === to);
+      if (target) this.#push(target, bytes);
+    }
   }
 
   webSocketClose(socket) {

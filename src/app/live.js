@@ -3,8 +3,11 @@
 
 const TICK = 100;
 const MAX_SEALED = 1_000_000; // under the relay's 1 MiB a message
-const BATCH = 500; // elements a message
+const BATCH = 300_000; // characters of elements a message, under the limit even uncompressed
 const stamp = (element) => `${element.version}:${element.versionNonce}`;
+// What others send is theirs to forge: only well-formed values reach the editor.
+const finite = (...values) => values.every(Number.isFinite);
+const plain = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : undefined);
 
 /**
  * @param {object} deps
@@ -27,7 +30,9 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
   function send(s, message, to = null) {
     s.outgoing = s.outgoing.then(async () => {
       const sealed = await cipher.seal(s.key, context(s), new TextEncoder().encode(JSON.stringify(message)));
-      if (current === s && sealed.length <= MAX_SEALED) s.connection.send(to, sealed);
+      if (current !== s) return;
+      if (sealed.length > MAX_SEALED) return console.warn(`Too large to send live: ${message.type}`);
+      s.connection.send(to, sealed);
     }).catch((err) => console.error(err));
   }
 
@@ -36,8 +41,22 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
     onPeers(s.peers.size);
   }
 
-  function sendScene(s, elements, to = null) {
-    for (let at = 0; at < elements.length; at += BATCH) send(s, { type: "scene", elements: elements.slice(at, at + BATCH) }, to);
+  // Cut by size and queued: a tick sends one message, so a large drawing never floods the relay.
+  function queueScene(s, elements, to = null) {
+    let batch = [];
+    let size = 0;
+    const flush = () => batch.length && s.backlog.push({ message: { type: "scene", elements: batch }, to });
+    for (const element of elements) {
+      const length = JSON.stringify(element).length;
+      if (size + length > BATCH) {
+        flush();
+        batch = [];
+        size = 0;
+      }
+      batch.push(element);
+      size += length;
+    }
+    flush();
   }
 
   const handlers = {
@@ -47,19 +66,22 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
     },
     scene: (s, peer, { elements }) => {
       if (!Array.isArray(elements)) return;
-      for (const element of elements) s.known.set(element.id, stamp(element));
-      editor.applyRemote(elements);
+      const sound = elements.filter((element) => typeof element?.id === "string");
+      for (const element of sound) s.known.set(element.id, stamp(element));
+      editor.applyRemote(sound);
       s.dirty = true; // what is newer here goes back
     },
     file: (s, peer, { file }) => {
+      // An embedded image only: an address would make every viewer's browser fetch it.
+      if (typeof file?.id !== "string" || !String(file.dataURL).startsWith("data:image/")) return;
       s.sentFiles.add(file.id);
       editor.addFiles([file]);
     },
     pointer: (s, peer, { pointer, button, selected }) => {
-      Object.assign(peer, { pointer, button, selected });
+      Object.assign(peer, { pointer: finite(pointer?.x, pointer?.y) ? pointer : undefined, button: button === "down" ? "down" : "up", selected: plain(selected) });
       publish(s);
     },
-    viewport: (s, peer, { view }, from) => from === s.following && editor.showViewport(view),
+    viewport: (s, peer, { view }, from) => from === s.following && finite(view?.scrollX, view?.scrollY, view?.zoom) && view.zoom > 0 && editor.showViewport(view),
     follow: (s, peer, { on }, from) => {
       if (on) s.followers.add(from);
       else s.followers.delete(from);
@@ -95,8 +117,10 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
       send(s, { type: "hello", name: s.name }, id);
       // The oldest in the room gives the newcomer the drawing, so it is sent once.
       if (s.order[0] === s.me) {
-        sendScene(s, editor.liveElements(), id);
-        for (const file of Object.values(editor.files())) send(s, { type: "file", file }, id);
+        const elements = editor.liveElements();
+        queueScene(s, elements, id);
+        if (s.peers.size === 1) for (const element of elements) s.known.set(element.id, stamp(element)); // nobody else to tell
+        s.sentFiles.clear(); // the images follow one at a time
       }
       publish(s);
     },
@@ -126,7 +150,11 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
       s.dirty = false;
       const changed = editor.liveElements().filter((element) => s.known.get(element.id) !== stamp(element));
       for (const element of changed) s.known.set(element.id, stamp(element));
-      if (changed.length) sendScene(s, changed);
+      if (changed.length) queueScene(s, changed);
+    }
+    if (s.backlog.length) {
+      const { message, to } = s.backlog.shift();
+      send(s, message, to);
     }
     if (s.ticks % 3 === 0) { // images are large: one at a time, once each
       const file = Object.values(editor.files()).find((f) => !s.sentFiles.has(f.id));
@@ -143,7 +171,7 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
       const view = editor.viewport();
       if (view && JSON.stringify(view) !== s.view) {
         s.view = JSON.stringify(view);
-        for (const id of s.followers) send(s, { type: "viewport", view }, id);
+        send(s, { type: "viewport", view }); // once for all: only those following apply it
       }
     }
   }
@@ -165,10 +193,13 @@ export function createLiveSession({ live, cipher, editor, onPeers = () => {}, on
       return current !== null;
     },
 
+    /** Resolves once what has been sent or received so far is done. */
+    idle: () => Promise.all([current?.outgoing, current?.incoming]),
+
     /** Joins a room; the drawing now open is the one drawn together. */
     start({ room, token, key, name }) {
       stop();
-      const s = { room, key, name, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
+      const s = { room, key, name, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
       current = s;
       s.connection = live.join(room, token, (event) => {
         s.incoming = s.incoming.then(() => current === s && events[event.type]?.(s, event)).catch((err) => console.error(err));

@@ -7,8 +7,6 @@ import { showDrawingTitle } from "./editor-chrome.js";
 import { showView, showLoading } from "./screens.js";
 import { t } from "./i18n.js";
 
-const ROOMS = "skizz-live"; // drawing path -> its room, found again for as long as its pass lasts
-
 export const liveAddress = ({ room, token, key }) => `${location.origin}/#live=${room},${token},${key}`;
 
 const nameToWear = () => guestName() || suggestName();
@@ -25,21 +23,10 @@ export const showLiveEnd = (reason) => ($("visitBadge").textContent = t(reason =
  * @param {() => string | undefined} deps.openPath   the drawing in the editor
  * @param {boolean} deps.available
  * @param {() => void} deps.onChange   the session started or stopped
- * @param {Storage} [deps.store]
- * @param {() => number} [deps.now]
  */
-export function createLivePanel({ session, openRoom, newKey, openPath, available, onChange, store = localStorage, now = Date.now }) {
+export function createLivePanel({ session, openRoom, newKey, openPath, available, onChange }) {
   let path = null; // the drawing the dialog is about
   let room = null; // the one being drawn in
-
-  const rooms = () => {
-    try {
-      return JSON.parse(store.getItem(ROOMS)) ?? {};
-    } catch {
-      return {};
-    }
-  };
-  const remember = (name, value) => store.setItem(ROOMS, JSON.stringify({ ...rooms(), [name]: value }));
 
   function render() {
     $("liveSection").hidden = !available || !path || openPath() !== path;
@@ -55,10 +42,9 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
     const asked = path;
     $("liveError").textContent = "";
     try {
-      const kept = rooms()[asked];
-      const next = kept && Number(kept.token.split(".")[0]) > now() ? kept : { ...(await openRoom()), key: newKey() };
+      // A new room every time: an old one may still hold another drawing's guests, whose scene would merge in here.
+      const next = { ...(await openRoom()), key: newKey() };
       if (openPath() !== asked) return; // another drawing by now: it is not the one to share
-      remember(asked, next);
       room = next;
       const name = nameToWear();
       keepName(name);
@@ -81,7 +67,6 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
 
   $("liveStop").addEventListener("click", () => {
     session.stop();
-    remember(path, undefined); // the next session gets a new room
     onChange();
     render();
   });

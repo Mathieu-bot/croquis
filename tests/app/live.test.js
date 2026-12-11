@@ -6,7 +6,11 @@ import { createCipher } from "../../src/adapters/crypto.js";
 import { relay } from "../../live/room.js";
 
 const cipher = createCipher();
-const settle = () => new Promise((r) => setTimeout(r, 40));
+const sessions = [];
+// A message sent by one is then received by another: a few rounds reach the end of the chain.
+async function settle() {
+  for (let round = 0; round < 4; round++) for (const session of sessions) await session.idle();
+}
 
 // A room in memory: it relays with the real rules and keeps every frame it saw.
 function room() {
@@ -57,6 +61,7 @@ function person(live, name, elements = [], key) {
   };
   let tick;
   const session = createLiveSession({ live, cipher, editor, every: (run) => ((tick = run), () => {}) });
+  sessions.push(session);
   return {
     editor,
     session,
@@ -83,6 +88,7 @@ test("a newcomer gets the drawing from the oldest, then both ways converge, dele
   await settle();
   guest.start();
   await settle();
+  await host.tick();
   assert.deepEqual(guest.texts(), ["secret plan"]);
   assert.equal([...guest.editor.people.values()][0].username, "Loutre");
 
@@ -90,6 +96,7 @@ test("a newcomer gets the drawing from the oldest, then both ways converge, dele
   const before = seen.length;
   third.start();
   await settle();
+  await host.tick();
   assert.deepEqual(third.texts(), ["secret plan"]);
   assert.equal(seen.slice(before).filter((f) => f[0]).length, 3); // two hellos and one drawing
 
@@ -120,7 +127,7 @@ test("what was drawn while away is merged on return, and a stopped session touch
   assert.deepEqual(host.texts(), ["one"]);
   host.start();
   await settle();
-  await host.tick();
+  await guest.tick(); // the one who stayed is the oldest now: it sends the drawing
   assert.deepEqual(host.texts(), ["one", "while away"]);
 });
 
@@ -155,4 +162,27 @@ test("pointers go once a tick, a view only to a follower, and another room's mes
   stranger.start();
   await settle();
   assert.deepEqual(guest.texts(), []);
+});
+
+test("a large drawing leaves in several messages, one a tick, and forged values never reach the editor", async () => {
+  const { live, seen } = room();
+  const key = cipher.newKey();
+  const big = () => Array.from({ length: 150_000 }, () => Math.random().toString(36)[2]).join("");
+  const host = person(live, "a", [el("a", big()), el("b", big()), el("c", big())], key);
+  const guest = person(live, "b", [], key);
+  host.start();
+  await settle();
+  guest.start();
+  await settle();
+  const before = seen.length;
+  await host.tick();
+  assert.equal(seen.length - before, 1);
+  await host.tick();
+  await host.tick();
+  assert.equal(guest.texts().length, 3);
+
+  guest.session.pointer({ pointer: { x: "evil", y: 0 }, button: "up", selected: ["x"] });
+  await guest.tick();
+  const [seenByHost] = host.editor.people.values();
+  assert.deepEqual([seenByHost.pointer, seenByHost.selectedElementIds], [undefined, undefined]);
 });

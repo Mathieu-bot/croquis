@@ -280,7 +280,7 @@ const workspace = createWorkspace({
 const previews = createPreviewCache();
 
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
-const liveInvite = liveLink(); // opened to draw together: the room's drawing, with no account
+const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
 // One panel per page: the visitor makes its own, on the same buttons.
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
