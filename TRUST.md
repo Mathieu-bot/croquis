@@ -18,6 +18,9 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Turn it off:** Do Not Track and Global Privacy Control are obeyed: nothing is sent or kept. The report of a visit leaves 15 seconds after it opens.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
+## Private notes
+Comments on your own drawing, without a link, go to a space of ours that only your account can open. The text is sealed with a key that stays in your repository; the server sees an account name, how many notes, their sizes and times.
+
 ## Live drawing
 Changes, pointers and names pass through a relay of ours (`live/`) as messages it cannot read: the key stays in the link. It sees who connects from which address, when, and message sizes, and stores nothing. Anyone holding the link can join and draw for 24 hours; only the session's starter saves, and stopping the session takes the others out of it. Tried on `skizz.pages.dev` on 2026-12-11 between two tabs of one computer: both-way drawing, cursors, follow, stop, and the save of the guest's change. Not yet tried: two devices, a phone, images, a lost network.
 
