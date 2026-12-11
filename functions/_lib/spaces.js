@@ -229,6 +229,13 @@ async function resolveComment({ db, request, space, user, now }, commentId) {
   return reply(204);
 }
 
+// The owner takes a comment down (spam, say): a thread goes with its replies, and their bytes stop counting at once.
+// Already gone (deleted from another device) is not an error.
+async function deleteComment({ db, space }, commentId) {
+  await run(db, "DELETE FROM comments WHERE space_id = ? AND (id = ? OR parent_id = ?)", space.id, commentId, commentId);
+  return reply(204);
+}
+
 async function join({ db, request, space, user, now }) {
   if (!user) refuse(401, "sign_in_required");
   if (space.kind !== "folder") refuse(400, "bad_request");
@@ -266,7 +273,7 @@ function route(method, [, second, third, ...rest]) {
   }
   if (second === "comments") {
     if (third === undefined) return { GET: [listComments, "read"], POST: [addComment, "read"] }[method];
-    return { PATCH: [resolveComment, "read"] }[method];
+    return { PATCH: [resolveComment, "read"], DELETE: [deleteComment, "owner"] }[method];
   }
   if (second === "members") {
     if (third === undefined) return { POST: [join, "anyone"] }[method];
