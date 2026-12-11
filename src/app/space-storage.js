@@ -46,9 +46,9 @@ export function createSpaceStorage({ spaces, cipher, space, newId = () => crypto
   async function list() {
     const meta = await spaces.describe(space.id);
     everUsed = meta.docs.length > 0;
-    const stored = meta.docs.filter((d) => !d.deleted); // the server's word alone removes nothing
-    for (const { docId, version } of stored) if (docs.get(docId)?.version !== version) await fetchDoc(docId);
-    const known = stored.filter(({ docId }) => docs.has(docId)).map(({ docId }) => [docId, docs.get(docId)]);
+    // Only a sealed deletion removes: what the server says or omits does not.
+    for (const { docId, version } of meta.docs) if (docs.get(docId)?.version !== version) await fetchDoc(docId);
+    const known = meta.docs.filter(({ docId }) => docs.has(docId)).map(({ docId }) => [docId, docs.get(docId)]);
     // Whoever may write to the space chose these paths: only plain drawing paths are listed.
     const entries = known
       .filter(([, doc]) => !doc.deleted && isSafeDrawingPath(doc.path))

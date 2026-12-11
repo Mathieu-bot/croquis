@@ -70,10 +70,6 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
       const res = await call("PUT", `/${id}/docs/${docId}`, { headers: writeHeaders(expected, rights), body: bytes });
       return (await res.json()).version;
     },
-    async removeDoc(id, docId, expected, rights) {
-      return (await (await call("DELETE", `/${id}/docs/${docId}`, { headers: writeHeaders(expected, rights) })).json()).version;
-    },
-
     async comments(id) {
       const { comments } = await (await call("GET", `/${id}/comments`)).json();
       return comments.map((c) => ({ ...c, data: bytesOf(c.data) }));

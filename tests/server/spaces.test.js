@@ -77,7 +77,6 @@ test("an edit link writes with its secret only", async () => {
   const id = await create({ mode: "edit", writeToken: WRITE });
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": "x".repeat(43) } })).status, 401);
   assert.equal((await put(call, id, "main", Uint8Array.of(1), "*", { headers: { "X-Write": WRITE } })).status, 200);
-  assert.equal((await call("DELETE", `/${id}/docs/main`, { headers: { "X-Write": WRITE, "If-Match": "1" } })).status, 403, "a link never deletes");
 });
 
 test("an edit link adds only a few drawings: each one lands in the owner's storage", async () => {
@@ -183,13 +182,13 @@ test("a member's public key and its proof are stored as sent, if they look like 
   assert.deepEqual((await call("GET", `/${id}`, { as: "alice" })).data.members, [{ id: 2, login: "bob", publicKey: "pb", proof: PROOF }]);
 });
 
-test("a deleted document stays marked, and its id is never used again", async () => {
+test("no request removes a document, so nobody can freeze one for the others", async () => {
   const { call, create } = await server();
   const id = await create();
   await put(call, id, "d", Uint8Array.of(1), "*", { as: "alice" });
-  assert.equal((await call("DELETE", `/${id}/docs/d`, { as: "alice", headers: { "If-Match": "1" } })).status, 200);
-  assert.deepEqual((await call("GET", `/${id}`)).data.docs, [{ docId: "d", version: 2, deleted: true, epoch: 1 }]);
-  for (const ifMatch of ["*", "2"]) assert.equal((await put(call, id, "d", Uint8Array.of(2), ifMatch, { as: "alice" })).status, 412);
+  assert.equal((await call("DELETE", `/${id}/docs/d`, { as: "alice", headers: { "If-Match": "1" } })).status, 404);
+  assert.deepEqual((await call("GET", `/${id}`)).data.docs, [{ docId: "d", version: 1, epoch: 1 }]);
+  assert.equal((await put(call, id, "d", Uint8Array.of(2), "1", { as: "alice" })).status, 200);
 });
 
 test("without its database the server says so, and a ticket cannot be forged or outlive its time", async () => {

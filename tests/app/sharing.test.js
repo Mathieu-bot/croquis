@@ -92,7 +92,7 @@ test("when publishing fails, no space is left behind", async () => {
 test("a server that drops the shared copy leaves the drawing, and the owner is told", async () => {
   const s = setup();
   const record = await s.sharing.create(PLAN, { mode: "edit" });
-  await s.server.client("alice").removeDoc(record.id, "main", 1);
+  await s.server.drop(record.id, "main");
   await s.sync();
   assert.equal(s.fake.textAt(PLAN), "v1");
   assert.deepEqual(s.errors.map((e) => e.key), ["error.shareUnavailable"]);

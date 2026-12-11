@@ -82,10 +82,10 @@ async function openInvitation(db, spaceId, token, now) {
 }
 
 async function describeSpace({ db, space, user, rights }) {
-  const docs = await all(db, "SELECT doc_id AS docId, version, blob IS NULL AS deleted, epoch FROM docs WHERE space_id = ?", space.id);
+  const docs = await all(db, "SELECT doc_id AS docId, version, epoch FROM docs WHERE space_id = ?", space.id);
   const body = {
     kind: space.kind, mode: space.mode, comments: space.comments, epoch: space.epoch, owner: rights.owner,
-    docs: docs.map((d) => ({ ...d, deleted: Boolean(d.deleted) })),
+    docs,
   };
   // Only members see who owns a folder: a link never names the account that shared it.
   if (space.kind === "folder") {
@@ -167,8 +167,7 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
   const bytes = await readBytes(request, LIMITS.doc);
   if (!bytes) refuse(413, "too_large");
   const current = await first(db, "SELECT version, blob, size FROM docs WHERE space_id = ? AND doc_id = ?", space.id, docId);
-  // A document id is never used again once deleted: the others still read it as "deleted".
-  if (expected === null ? current : !current?.blob || current.version !== expected) refuse(412, "stale");
+  if (expected === null ? current : current?.version !== expected) refuse(412, "stale");
 
   const used = await first(db, "SELECT COALESCE(SUM(d.size), 0) AS bytes FROM docs d JOIN spaces s ON s.id = d.space_id WHERE s.owner_id = ?", space.owner_id);
   if (used.bytes - (current?.size ?? 0) + bytes.length > LIMITS.bytes) refuse(413, "quota_full");
@@ -190,19 +189,6 @@ async function writeDoc({ db, request, space, user, rights, now }, docId) {
   await run(db, "DELETE FROM chunks WHERE blob = ?", changed ? (current?.blob ?? "") : blob);
   if (!changed) refuse(412, "stale"); // someone wrote in between
   return reply(200, { version }, { ETag: etag(version) });
-}
-
-async function removeDoc({ db, request, space, rights, now }, docId) {
-  // A link lets people change a drawing, never delete it.
-  if (!rights.owner && !rights.member) refuse(403, "forbidden");
-  const expected = expectedVersion(request);
-  const current = await first(db, "SELECT version, blob FROM docs WHERE space_id = ? AND doc_id = ?", space.id, docId);
-  if (!current?.blob || current.version !== expected) refuse(412, "stale");
-  // The row stays, as the mark that tells the others it was deleted.
-  if (!(await run(db, "UPDATE docs SET version = ?, blob = NULL, size = 0, updated = ? WHERE space_id = ? AND doc_id = ? AND version = ?",
-    expected + 1, now, space.id, docId, expected))) refuse(412, "stale");
-  await run(db, "DELETE FROM chunks WHERE blob = ?", current.blob);
-  return reply(200, { version: expected + 1 });
 }
 
 // Whether `user` may comment here (D10). Anyone who can read the space can read its comments.
@@ -276,7 +262,7 @@ function route(method, [, second, third, ...rest]) {
     return { GET: [describeSpace, "read"], PATCH: [changeSpace, "owner"], DELETE: [deleteSpace, "owner"] }[method];
   }
   if (second === "docs" && third !== undefined) {
-    return { GET: [readDoc, "read"], PUT: [writeDoc, "write"], DELETE: [removeDoc, "write"] }[method];
+    return { GET: [readDoc, "read"], PUT: [writeDoc, "write"] }[method];
   }
   if (second === "comments") {
     if (third === undefined) return { GET: [listComments, "read"], POST: [addComment, "read"] }[method];
