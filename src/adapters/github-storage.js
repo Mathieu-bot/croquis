@@ -19,6 +19,9 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
 
+// A listing is reused this long: start-up asks for it several times in a row, each two slow round trips.
+const FRESH_FOR = 5000;
+
 const COMMITS_PER_PAGE = 100;
 // shortcut: "recently deleted" searches the latest 500 commits (five pages asked at once, as slow as one); search
 // further if an older deletion must be restored from the app.
@@ -30,7 +33,7 @@ const DELETION_PAGES = 5;
  * @param {string} config.repo
  * @param {ReturnType<import("./github-api.js").createGitHubApi>} config.request
  */
-export function createGitHubStorage({ owner, repo, request }) {
+export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
   const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   const api = (path, options) => request(base + path, options);
@@ -63,6 +66,13 @@ export function createGitHubStorage({ owner, repo, request }) {
     }));
   }
 
+  let listed = null; // the last listing: its tree stays true for as long as the branch points at its commit
+  let listedAt = -Infinity;
+  let writes = 0;
+  // After a write, refused or not, only the branch itself says what is there.
+  const changed = () => ((listedAt = -Infinity), writes++);
+  const copy = ({ entries, base, complete }) => ({ entries: [...entries], base: { ...base }, complete });
+
   // 409 = stale sha, 422 = sha missing for an existing file or non fast-forward ref update.
   const asConflict = (err) =>
     err.status === 409 || err.status === 422 ? new ConflictError("Changed elsewhere in the meantime.") : err;
@@ -71,13 +81,19 @@ export function createGitHubStorage({ owner, repo, request }) {
     // Lists one exact commit; apply builds on that same commit, so a change pushed
     // in between makes the ref update fail (ConflictError) instead of being silently undone.
     async list() {
+      if (now() - listedAt < FRESH_FOR) return copy(listed);
+      const before = writes;
       const ref = await api(`/git/ref/heads/${BRANCH}`);
-      const data = await api(`/git/trees/${ref.object.sha}?recursive=1`);
-      return {
-        entries: data.tree.map(({ path, type, sha }) => ({ path, type, sha })),
-        base: { commit: ref.object.sha, tree: data.sha },
-        complete: !data.truncated, // GitHub stops at 100,000 entries or 7 MB
-      };
+      if (listed?.base.commit !== ref.object.sha) {
+        const data = await api(`/git/trees/${ref.object.sha}?recursive=1`);
+        listed = {
+          entries: data.tree.map(({ path, type, sha }) => ({ path, type, sha })),
+          base: { commit: ref.object.sha, tree: data.sha },
+          complete: !data.truncated, // GitHub stops at 100,000 entries or 7 MB
+        };
+      }
+      if (before === writes) listedAt = now(); // a write that crossed this listing leaves it unfresh
+      return copy(listed);
     },
 
     async lastModified(paths) {
@@ -101,6 +117,8 @@ export function createGitHubStorage({ owner, repo, request }) {
         return data.content.sha;
       } catch (err) {
         throw asConflict(err);
+      } finally {
+        changed();
       }
     },
 
@@ -163,6 +181,8 @@ export function createGitHubStorage({ owner, repo, request }) {
         await api(`/git/refs/heads/${BRANCH}`, { method: "PATCH", body: { sha: commit.sha } });
       } catch (err) {
         throw asConflict(err);
+      } finally {
+        changed();
       }
     },
   };
