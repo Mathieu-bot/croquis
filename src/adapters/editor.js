@@ -29,12 +29,12 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   // At once, not one after the other: each wait is a round trip on a slow network.
   // "bundle": the editor in a few large files instead of some 170 small ones.
-  const [{ default: React }, { createRoot }, { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction }] = await Promise.all([
+  const [{ default: React }, { createRoot }, { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction }] = await Promise.all([
     import("https://esm.sh/react@19.3.1"),
     import("https://esm.sh/react-dom@19.3.1/client"),
     import(`https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1&bundle`),
   ]);
-  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, reconcileElements, restoreElements, CaptureUpdateAction };
+  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -85,8 +85,11 @@ function mainMenu({ React, MainMenu, languages }, share, language) {
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
  * @param {{ active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
+ * @param {{ id: string, label: () => string, icon: string, node: HTMLElement, shown: () => boolean }[]} [deps.tabs]   tabs added to the side panel, each
+ *   showing a page element that stays in the document (parked where it was) while its tab is closed
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live, tabs = [] }) {
+  const parked = tabs.map((tab) => ({ ...tab, home: tab.node.parentElement })); // where each element waits while its tab is closed
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
   let api = null; // editor API of the drawing currently mounted
@@ -123,6 +126,18 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const topRight = () => share
         ? React.createElement("button", { type: "button", className: live?.active() ? "skizz-share on" : "skizz-share", onClick: share.open }, share.label())
         : React.createElement(loaded.LiveCollaborationTrigger, { isCollaborating: live.active(), onSelect: live.open });
+      // The side panel's own tabs (search, library) stay; ours come after, as on Excalidraw+. A tab's element moves
+      // in when it opens and back out when it closes, so its state and the page's lookups by id survive.
+      const sidebar = () => {
+        const shown = parked.filter((tab) => tab.shown());
+        if (!shown.length) return null;
+        const { DefaultSidebar, Sidebar } = loaded;
+        const icon = (path) => React.createElement("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("path", { d: path }));
+        return React.createElement(DefaultSidebar, null,
+          React.createElement(DefaultSidebar.TabTriggers, null, ...shown.map((tab) => React.createElement(Sidebar.TabTrigger, { key: tab.id, tab: tab.id, title: tab.label() }, icon(tab.icon)))),
+          ...shown.map((tab) => React.createElement(Sidebar.Tab, { key: tab.id, tab: tab.id },
+            React.createElement("div", { className: "skizz-tab", ref: (tab.attach ??= (box) => (box.append(tab.node), () => tab.home.append(tab.node))) }))));
+      };
       render = () => root.render(
         React.createElement(Excalidraw, {
           key,
@@ -142,14 +157,19 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
             ready();
           },
           onChange,
-        }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette)),
+        }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette), sidebar()),
       );
       render();
       return mounted;
     },
 
+    /** The side panel: shows one of the tabs added above, closes, and says which one is open (null when closed). */
+    openSidebar: (tab) => api?.toggleSidebar({ name: "default", tab, force: true }),
+    closeSidebar: () => api?.toggleSidebar({ name: "default", force: false }),
+    sidebarTab: () => (view?.openSidebar?.name === "default" ? view.openSidebar.tab ?? null : null),
+
     /** Redraws the open drawing's controls in the language now picked; the drawing itself is untouched. */
-    relanguage: () => api && render(),
+    redraw: () => api && render(),
 
     /** The shapes of a ".excalidrawlib" file. */
     async parseLibrary(json) {

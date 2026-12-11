@@ -126,7 +126,7 @@ export async function joinLive({ link, editor, session }) {
     await editor.mount(t("live.drawing"), scene);
     $("visitBadge").textContent = t("live.guest");
     session.start({ ...link, name });
-    editor.relanguage();
+    editor.redraw();
   } catch (err) {
     console.error(err);
     showLoading(describeError(err));

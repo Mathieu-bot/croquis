@@ -12,7 +12,7 @@ installFakeDom();
 const { createCommentsPanel } = await import("../../src/ui/comments.js"); // its imports read the page at once
 initLanguage({ getItem: () => null }, ["fr"]);
 
-const EDITOR = { toScreen: (at) => at, toScene: (x, y) => ({ x, y }), focusOn() {}, watchView() {} };
+const EDITOR = { openSidebar() {}, closeSidebar() {}, sidebarTab: () => null, redraw() {}, toScreen: (at) => at, toScene: (x, y) => ({ x, y }), focusOn() {}, watchView() {} };
 
 // A panel over a drawing shared with comments, with one thread from a guest, open in its popover.
 async function sharedDrawing(options) {
@@ -64,7 +64,7 @@ test("a guest pins a comment, replies without losing what is typed, then resolve
   const space = { id: await server.client("alice").create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey(), comments: "anyone" };
   const comments = createComments({ spaces: server.client(), cipher });
   localStorage.setItem("skizz-comment-name", "Loutre Agile");
-  const editor = { toScreen: (at) => at, toScene: (x, y) => ({ x, y }), focusOn: () => {}, watchView: () => {} };
+  const editor = EDITOR;
   createCommentsPanel({ comments, editor, signedIn: () => false }).show([space]);
   globalThis.setInterval = every;
   const popover = $("commentPopover");

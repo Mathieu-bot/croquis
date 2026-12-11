@@ -7,7 +7,7 @@
 .pin .avatar-badge { width: 26px; height: 26px; }
 #pinCatcher { position: absolute; inset: 0; z-index: 3; cursor: crosshair; background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
-#commentPopover, #commentsPanel { position: absolute; background: var(--island); box-shadow: var(--shadow), 0 0 0 1px var(--hover); }
+#commentPopover { position: absolute; background: var(--island); box-shadow: var(--shadow), 0 0 0 1px var(--hover); }
 #commentPopover { position: fixed; z-index: 101; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 10px; width: min(300px, calc(100% - 32px)); max-height: min(420px, calc(100% - 16px)); padding: 12px; border-radius: 14px; }
 #commentPopover.anchored { left: 0; right: auto; top: 0; }
 #commentPopover header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -16,10 +16,10 @@
 #commentPopover header svg { width: 16px; height: 16px; }
 #commentPopover .messages { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
 
-#commentsPanel { z-index: 5; top: 64px; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 12px; width: min(300px, calc(100% - 32px)); padding: 14px; border-radius: 14px; }
-#commentsPanel header { display: flex; align-items: center; justify-content: space-between; }
-#commentsPanel h2 { margin: 0; font-size: 16px; }
-#commentsPanel p, #commentPopover p { margin: 0; }
+/* The comments page of the editor's side panel. */
+#commentsBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; }
+#commentsBody p, #commentPopover p { margin: 0; }
+#commentsBody .art { height: 84px; }
 .comment-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ground); }
 .comment-tabs button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .comment-tabs button[aria-pressed="true"] { background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
@@ -70,6 +70,5 @@
 
 @media (max-width: 700px) {
   /* Above the editor's own bottom bar. */
-  #commentsPanel { z-index: 100; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; max-height: 60%; }
   #commentPopover, #commentPopover.anchored { z-index: 101; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; transform: none !important; }
 }
