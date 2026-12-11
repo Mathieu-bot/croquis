@@ -38,3 +38,7 @@ test("only the server client talks to the spaces API", () => {
   const talking = code.filter(({ text }) => text.includes("/api/spaces")).map(({ file }) => file);
   assert.deepEqual(talking, ["src/adapters/server-client.js"]);
 });
+
+test("only the statistics adapter sends a usage report", () => {
+  assert.deepEqual(code.filter(({ text }) => text.includes("/api/stats")).map(({ file }) => file), ["src/adapters/usage-stats.js"]);
+});
