@@ -5,7 +5,7 @@ function element(tag = "div") {
   const attributes = new Map();
   const listeners = {};
   const node = {
-    tagName: tag, className: "", children: [], hidden: false, disabled: false, value: "", style: {}, dataset: {}, offsetWidth: 0, offsetHeight: 0,
+    tagName: tag, className: "", children: [], hidden: false, disabled: false, value: "", style: { setProperty: () => {} }, dataset: {}, offsetWidth: 0, offsetHeight: 0,
     classList: { toggle: () => {} },
     get childNodes() { return node.children; },
     set textContent(text) { node.children = [String(text)]; },
@@ -49,6 +49,7 @@ export function installFakeDom() {
     getElementById: (id) => byId.get(id) ?? byId.set(id, element()).get(id),
   });
   globalThis.document = document;
+  globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
   globalThis.window = { innerWidth: 1280, innerHeight: 720 };
   globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   return { $: (id) => document.getElementById(id), document };

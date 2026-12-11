@@ -9,6 +9,7 @@ import { navigateToDrawing } from "./address.js";
 const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
 const PEOPLE_ICON = "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.500 3 5";
+const COMMENT_ICON = "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z";
 const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "home.earlier" };
 
 /**
@@ -17,12 +18,17 @@ const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "hom
  * @param {(sha: string) => Promise<SVGSVGElement | null>} deps.renderPreview   preview of one stored version
  * @param {ReturnType<import("./dialog.js").createDialog>} deps.dialog   the prompts for new, rename, delete
  * @param {(path: string) => void} deps.showHistory   the versions of a drawing
- * @returns {{ render: () => void }}   render: redraws the sidebar and the grid from the workspace
+ * @param {(path: string) => Promise<number>} [deps.openThreads]   open comment threads of a drawing; 0 without a request when it takes no comments
+ * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false }) {
+export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0 }) {
   const { askNewDrawing, askNewFolder, askRename, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
+
+  const openCounts = new Map(); // drawing path -> its open comment threads, as last counted
+  const badges = new Map(); // drawing path -> the badge on its card, for the cards shown
+  let counting = 0; // the latest count asked, so an older answer never overwrites it
 
   $("allDrawings").addEventListener("click", () => selectFolder(""));
   $("search").addEventListener("input", render);
@@ -104,6 +110,7 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
 
   function render() {
     thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
+    badges.clear();
     const selectedFolder = workspace.selectedFolder;
     const drawings = workspace.visibleDrawings();
     renderSidebar(drawings.length);
@@ -158,12 +165,41 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     meta.textContent = [folder, relativeTime(drawing.modified, now, uiLanguage())].filter(Boolean).join(" · ");
     const open = document.createElement("button");
     open.className = "open";
-    open.append(thumb, name, meta);
+    const badge = document.createElement("span");
+    badge.className = "comment-badge";
+    badge.setAttribute("role", "img");
+    badges.set(drawing.path, badge);
+    showBadge(badge, openCounts.get(drawing.path) ?? 0);
+    open.append(thumb, name, meta, badge);
     open.addEventListener("click", () => navigateToDrawing(drawing.path));
     const card = document.createElement("article");
     card.className = "card";
     card.append(open, moreButton(t("home.drawingActions", { name: drawing.name }), { kind: "drawing", path: drawing.path }));
     return card;
+  }
+
+  // ---------- open comments ----------
+
+  function showBadge(badge, n) {
+    badge.hidden = !n;
+    if (!n) return;
+    const label = plural("home.openComments", n);
+    badge.setAttribute("aria-label", label);
+    badge.title = label;
+    badge.replaceChildren(svgIcon(COMMENT_ICON, { fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linejoin": "round" }), String(n));
+  }
+
+  /** Counts the open comments of the shared drawings, once the grid shows. A failure costs only its badge. */
+  function countComments() {
+    const asked = ++counting;
+    for (const { path } of workspace.visibleDrawings()) {
+      openThreads(path).then((n) => {
+        if (asked !== counting) return;
+        openCounts.set(path, n);
+        const badge = badges.get(path);
+        if (badge) showBadge(badge, n);
+      }, (err) => console.error(err));
+    }
   }
 
   // ---------- thumbnails ----------
@@ -203,5 +239,5 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
   }
 
-  return { render };
+  return { render, countComments };
 }

@@ -1,0 +1,51 @@
+// The home screen without a browser: what each card and folder chip says.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { installFakeDom } from "../fakes/fake-dom.js";
+import { initLanguage } from "../../src/ui/i18n.js";
+import { folderOf, drawingName } from "../../src/domain/paths.js";
+
+installFakeDom();
+const { createHome } = await import("../../src/ui/home.js");
+initLanguage({ getItem: () => null }, ["en"]);
+
+function homeOf(paths, { openThreads, folders = [] } = {}) {
+  const { $ } = installFakeDom();
+  const drawings = paths.map((path) => ({ path, name: drawingName(path), folder: folderOf(path), sha: path, modified: new Date() }));
+  const home = createHome({
+    workspace: { selectedFolder: "", visibleDrawings: () => drawings, folders: () => folders, selectFolder() {} },
+    dialog: {},
+    renderPreview: async () => null,
+    openThreads,
+  });
+  home.render();
+  return { $, home };
+}
+
+test("a shared drawing's card shows its open comments once counted, and keeps them across renders", async () => {
+  const asked = [];
+  const { $, home } = homeOf(["plans/roof.excalidraw", "broken.excalidraw", "alone.excalidraw"], {
+    openThreads: async (path) => {
+      asked.push(path);
+      if (path === "broken.excalidraw") throw new Error("server down");
+      return path === "plans/roof.excalidraw" ? 3 : 0;
+    },
+  });
+  const shown = () => $("drawings").querySelectorAll(".comment-badge").filter((b) => !b.hidden).map((b) => b.getAttribute("aria-label"));
+  assert.deepEqual(shown(), []);
+
+  const errors = [];
+  const { error } = console;
+  console.error = (err) => errors.push(err.message);
+  try {
+    home.countComments();
+    await new Promise(setImmediate);
+  } finally {
+    console.error = error;
+  }
+  assert.deepEqual(shown(), ["3 open comments"]);
+  assert.deepEqual(errors, ["server down"]);
+  home.render();
+  assert.deepEqual(shown(), ["3 open comments"]);
+  assert.equal(asked.length, 3);
+});

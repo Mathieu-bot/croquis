@@ -141,13 +141,14 @@ const sharing = createSharing(shared);
 const folders = createSharedFolders(shared);
 const members = createMembers({ folders, onChanged: () => home.render() });
 const share = createShare({ sharing });
-const comments = createCommentsPanel({ comments: createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() }), editor, signedIn: () => true, owns: true });
+const threads = createComments({ spaces: createServerClient({ getTicket: async () => (await fetch(DEV_TICKET)).text() }), cipher: createCipher() });
+const comments = createCommentsPanel({ comments: threads, editor, signedIn: () => true, owns: true });
 
 saveAndApplyTheme(currentTheme());
 const dialog = createDialog({ workspace, engine, onChanged: () => home.render() });
 const history = createHistory({ workspace, engine, onChanged: () => home.render(), renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)) });
 createTrash({ workspace, engine, onChanged: () => home.render() });
-const home = createHome({ workspace, dialog, showHistory: history.open, showShare: share.open, showMembers: members.open, isSharedFolder: (path) => folders.at(path)?.path === path, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const home = createHome({ openThreads: (path) => threads.openThreads(sharing.links(path)), workspace, dialog, showHistory: history.open, showShare: share.open, showMembers: members.open, isSharedFolder: (path) => folders.at(path)?.path === path, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await engine.exclusive(() => workspace.deleteItem("personal/Old moodboard.excalidraw"));
 await engine.exclusive(() => workspace.deleteItem("archive"));
 await workspace.fetchListing();
@@ -169,4 +170,4 @@ window.openDemo = async (name) => {
   comments.show(sharing.links(`${name}.excalidraw`));
 };
 window.theme = saveAndApplyTheme;
-window.demo = { engine, sharing, folders, members, storage, workspace, share };
+window.demo = { home, engine, sharing, folders, members, storage, workspace, share };

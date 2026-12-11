@@ -61,6 +61,9 @@
 .card-meta { padding: 0 4px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .more { position: absolute; top: 8px; right: 8px; background: var(--island); box-shadow: var(--shadow); color: var(--ink); opacity: 0; }
 .card:hover .more, .card:focus-within .more { opacity: 1; }
+.comment-badge { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; box-shadow: var(--shadow); pointer-events: none; }
+.comment-badge[hidden] { display: none; }
+.comment-badge svg { width: 14px; height: 14px; }
 .empty { margin: 8vh auto 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--muted); }
 .empty p { margin: 0; font-size: 16px; }
 
@@ -124,6 +127,7 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
   .thumb { aspect-ratio: 4 / 3; padding: 8px; }
   .card .more { top: 6px; right: 6px; }
+  .comment-badge { top: 6px; left: 6px; }
   /* A drawing's menu opens as a sheet at the bottom, within thumb reach. */
   #itemMenu { inset: auto 8px calc(8px + env(safe-area-inset-bottom)) !important; width: auto; border-radius: 14px; }
   .menu-item { min-height: 44px; }
