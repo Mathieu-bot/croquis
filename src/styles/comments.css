@@ -20,6 +20,11 @@
 #commentsBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; }
 #commentsBody p, #commentPopover p { margin: 0; }
 #commentsBody .art { height: 84px; }
+.pin-setting { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.pin-setting input { accent-color: var(--accent); }
+.comment-head .lock { display: flex; color: var(--muted); }
+.comment-head .lock svg { width: 14px; height: 14px; }
+#commentPopover .dropdown { height: 34px; }
 .comment-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ground); }
 .comment-tabs button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .comment-tabs button[aria-pressed="true"] { background: var(--island); color: var(--ink); box-shadow: var(--shadow); }

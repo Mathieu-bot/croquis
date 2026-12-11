@@ -143,3 +143,38 @@ test("a thread deleted elsewhere says so in its open popover", async () => {
   document.fire("keydown", { key: "Escape" });
   assert.equal(popover.hidden, true);
 });
+
+test("an owner with no link comments in private notes, opened on the first comment only", async () => {
+  const { $ } = installFakeDom();
+  const server = createSpaceServer();
+  const cipher = createCipher();
+  const owner = server.client("alice");
+  const comments = createComments({ spaces: owner, cipher });
+  let opened = 0;
+  let notes = null;
+  const startNotes = async () => {
+    opened++;
+    return (notes ??= { id: await owner.create({ kind: "notes", mode: "read", comments: "signed-in" }), key: cipher.newKey(), comments: "signed-in", kind: "notes" });
+  };
+  const panel = createCommentsPanel({ comments, editor: EDITOR, signedIn: () => true, owns: true });
+  panel.show([], { startNotes });
+  assert.equal(panel.available(), true);
+  assert.equal(opened, 0); // looking costs nothing
+
+  const popover = $("commentPopover");
+  const send = (text) => {
+    popover.querySelector("textarea").value = text;
+    popover.querySelector("textarea").fire("keydown", { key: "Enter" });
+  };
+  $("commentAdd").click();
+  $("pinCatcher").fire("click", { clientX: 5, clientY: 6 });
+  assert.equal(popover.querySelector("select"), null); // only one place to write: no question asked
+  send("à faire");
+  await until(() => $("pins").children.length === 1);
+  assert.equal(opened, 1);
+  assert.equal((await comments.list(notes)).length, 1);
+  assert.equal((await createComments({ spaces: server.client("bob", 2), cipher }).list(notes).catch(() => "refused")), "refused");
+
+  panel.hide();
+  assert.equal(panel.available(), false);
+});

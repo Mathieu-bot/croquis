@@ -277,7 +277,7 @@ const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw 
 const commentThreads = createComments({ spaces, cipher });
 counted(commentThreads, "add", "comment");
 const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true });
-const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.links(path))).catch(showShareError);
+const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
 function showHome() {
   livePanel?.leave();
@@ -436,7 +436,7 @@ const history = createHistory({
 });
 createTrash({ workspace, engine, onChanged: () => home.render() });
 const home = createHome({
-  openThreads: (path) => commentThreads.openThreads(sharing.links(path)),
+  openThreads: (path) => commentThreads.openThreads(sharing.commentSpaces(path)),
   workspace,
   dialog,
   showHistory: history.open,
