@@ -211,7 +211,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 ## D21 — Private notes on a drawing
 - **Choice:** the owner can comment on their own drawing without any share link. Each such drawing gets, on its first comment, a `notes` space on our server: comments only, readable and writable by its owner alone, never holding a drawing. Its key stays in the owner's own storage with the other space records.
 - **Why:** comments are useful alone (notes, to-dos) and should not force a public link. One space per drawing keeps the 500-comment limit per drawing and lets a deleted or moved drawing take its notes along, as links do.
-- **Consequence:** like link comments, notes live only on our server, sealed with a key the server never sees (see docs/05-threats.md, limits 13 to 15). Each notes space counts toward the 100 spaces per account.
+- **Consequence:** like link comments, notes live only on our server, sealed with a key the server never sees (see docs/05-threats.md, limits 13 to 15). Notes have their own cap of 300 per account, so they never use up the 100 spaces for links and shared folders.
 
 ## D22 — Presentations: frames are slides
 
