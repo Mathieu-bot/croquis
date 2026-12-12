@@ -20,7 +20,7 @@ const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.b
  * @param {(request: { task: string, provider: string, key: string, model: string, prompt: string }) => Promise<unknown>} deps.ask
  * @param {(task: string, prompt: string) => string} deps.webPrompt   the request as one message to paste into a chat
  * @param {(task: string, text: string) => unknown} deps.readAnswer   what a chat answered, read; throws when there is nothing
- * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => Promise<void>, insertNote: (text: string) => void, drawingText: () => string }} deps.editor
+ * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => Promise<void>, insertNote: (text: string) => void, readNotes: () => { text: string, count: number, selected: boolean } }} deps.editor
  */
 export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }) {
   let memoryKey = ""; // lives until the page closes
@@ -41,13 +41,24 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   $("aiProvider").addEventListener("change", () => ($("aiModel").value = defaultModel()));
 
   const task = () => $("aiTask").value;
+  let notes = { text: "", count: 0, selected: false };
+  const reads = () => FROM_DRAWING.includes(task()) || (notes.count > 0 && $("aiNotes").checked);
   /** What the model is given: the sentence, or the drawing's own words with the sentence as a wish about them. */
   const subject = () => {
     const typed = $("aiPrompt").value.trim();
-    if (!FROM_DRAWING.includes(task())) return typed;
-    const words = editor.drawingText();
-    return words && typed ? `Request: ${typed}\n\nNotes:\n${words}` : words;
+    if (!reads()) return typed;
+    // The "Notes:" mark is what makes the model keep to them: there with or without a request.
+    return notes.text ? `${typed ? `Request: ${typed}\n\n` : ""}Notes:\n${notes.text}` : "";
   };
+  // Says in so many words what the model will read, before anything is sent.
+  function showScope() {
+    const forced = FROM_DRAWING.includes(task());
+    $("aiNotesRow").hidden = !notes.count;
+    $("aiNotes").disabled = forced;
+    if (forced) $("aiNotes").checked = true;
+    $("aiNotesLabel").textContent = notes.selected ? t("ai.notesSelected", { count: notes.count }) : t("ai.notesAll", { count: notes.count });
+    $("aiPrompt").placeholder = reads() ? t("ai.wishHint") : t("ai.promptHint");
+  }
 
   function layout() {
     $("aiModeKey").setAttribute("aria-pressed", String(!web));
@@ -55,11 +66,15 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiKeyBlock").hidden = web;
     $("aiWebBlock").hidden = !web;
     $("aiForget").hidden = web;
-    $("aiPrompt").placeholder = FROM_DRAWING.includes(task()) ? t("ai.wishHint") : t("ai.promptHint");
+    showScope();
     $("aiGo").textContent = t(web ? "ai.useAnswer" : GOES[task()]);
     $("aiError").textContent = "";
   }
-  $("aiTask").addEventListener("change", layout);
+  $("aiTask").addEventListener("change", () => {
+    $("aiNotes").checked = true;
+    layout();
+  });
+  $("aiNotes").addEventListener("change", showScope);
   $("aiModeKey").addEventListener("click", () => ((web = false), layout()));
   $("aiModeWeb").addEventListener("click", () => ((web = true), layout()));
 
@@ -123,6 +138,8 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
       $("aiKey").placeholder = memoryKey ? t("ai.keyKept") : t("ai.keyHint");
       $("aiRemember").checked = Boolean(key);
       web = !memoryKey; // without a key, the chat way is the one that works
+      notes = editor.readNotes();
+      $("aiNotes").checked = true;
       $("aiCopyPrompt").textContent = t("ai.copy");
       layout();
       $("aiDialog").showModal();

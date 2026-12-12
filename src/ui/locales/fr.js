@@ -173,6 +173,8 @@ export default {
   "call.people.other": "{n} dans l’appel",
   "error.call.full": "L’appel est complet : quatre personnes au plus peuvent parler en même temps.",
   "ai.wishHint": "Facultatif : ce que tu veux (couleurs, longueur, ce qu’il faut faire ressortir)",
+  "ai.notesSelected": "Partir des textes sélectionnés ({count})",
+  "ai.notesAll": "Partir des textes écrits dans le dessin ({count})",
   "ai.promptHint": "Les étapes d’une inscription, du formulaire au mail de bienvenue",
   "ai.provider": "Fournisseur d’IA",
   "ai.model": "Modèle",

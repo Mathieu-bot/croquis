@@ -3,6 +3,7 @@
 import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
 import { themeOf } from "../domain/slide-themes.js";
+import { notesOf } from "../domain/notes.js";
 import { layoutSlide, paginate, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
@@ -241,7 +242,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const spot = freeSpot(right - left, bottom - top);
       const dx = spot.x - left;
       const dy = spot.y - top;
-      const placed = shapes.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+      const placed = shapes.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy, customData: { ...e.customData, ai: true } }));
       if (files && Object.keys(files).length) api.addFiles(Object.values(files));
       api.updateScene({
         elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
@@ -251,21 +252,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api.setViewport({ target: placed, fit: "scale-down", animation: { duration: 300 } });
     },
 
-    /** The words of the drawing (shape labels, texts, frame names and speaker notes), for a summary. */
-    drawingText() {
-      const words = [];
-      for (const e of [...api.getSceneElements()].sort((a, b) => a.y - b.y || a.x - b.x)) { // reading order, not drawing order
-        if (e.type === "text" && e.text?.trim()) words.push(e.text.trim());
-        else if ((e.type === "frame" || e.type === "magicframe") && e.name?.trim()) words.push(`[${e.name.trim()}]`);
-        if (typeof e.customData?.notes === "string" && e.customData.notes.trim()) words.push(`(notes) ${e.customData.notes.trim()}`);
-      }
-      return words.join("\n").slice(0, 60_000);
-    },
+    /** What the assistant reads of the drawing: see domain/notes.js. */
+    readNotes: () => notesOf(api.getSceneElements(), api.getAppState().selectedElementIds),
 
     /** Text in the middle of the view, selected, as one undo step. */
     insertNote(text) {
       const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, ...freeSpot(400, 200) }]);
-      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), note], appState: { selectedElementIds: { [note.id]: true } }, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), { ...note, customData: { ai: true } }], appState: { selectedElementIds: { [note.id]: true } }, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: note, fit: "scale-down", animation: { duration: 300 } });
     },
 
@@ -301,6 +294,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         const { notes } = pages[at++];
         if (notes) e.customData = { ...e.customData, notes };
       }
+      for (const e of made) e.customData = { ...e.customData, ai: true };
       api.updateScene({ elements: [...elements, ...made], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: made.filter((e) => e.type === "frame"), fit: "scale-down", animation: { duration: 300 } });
     },
