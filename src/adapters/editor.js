@@ -3,7 +3,7 @@
 import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
 import { themeOf } from "../domain/slide-themes.js";
-import { notesOf } from "../domain/notes.js";
+import { byAssistant, notesOf } from "../domain/notes.js";
 import { layoutSlide, paginate, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
@@ -242,7 +242,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const spot = freeSpot(right - left, bottom - top);
       const dx = spot.x - left;
       const dy = spot.y - top;
-      const placed = shapes.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy, customData: { ...e.customData, ai: true } }));
+      const placed = shapes.map((e) => byAssistant({ ...e, x: e.x + dx, y: e.y + dy }));
       if (files && Object.keys(files).length) api.addFiles(Object.values(files));
       api.updateScene({
         elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
@@ -260,7 +260,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     /** Text in the middle of the view, selected, as one undo step. */
     insertNote(text) {
       const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, ...freeSpot(400, 200) }]);
-      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), { ...note, customData: { ai: true } }], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), byAssistant(note)], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: note, fit: "scale-down", animation: { duration: 300 } });
     },
 
@@ -296,7 +296,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         const { notes } = pages[at++];
         if (notes) e.customData = { ...e.customData, notes };
       }
-      for (const e of made) e.customData = { ...e.customData, ai: true };
+      for (const e of made) e.customData = byAssistant(e).customData;
       api.updateScene({ elements: [...elements, ...made], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: made.filter((e) => e.type === "frame"), fit: "scale-down", animation: { duration: 300 } });
     },

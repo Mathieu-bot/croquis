@@ -358,7 +358,9 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     return messages.some(writtenByMe) && messages.some((c) => !writtenByMe(c) || c.reactions.some((r) => r.authors.some((a) => normalized(a) !== normalized(me()))));
   };
   // What this device has read: the time of the latest message of each thread when it was last opened.
-  const latest = (thread) => Math.max(...[thread, ...thread.replies].filter((c) => !writtenByMe(c)).map((c) => c.created), 0);
+  // Others' messages, and their reactions to the reader's own.
+  const newsIn = (c) => (writtenByMe(c) ? c.reactions.flatMap((r) => r.dates.filter((_, i) => normalized(r.authors[i]) !== normalized(me()))) : [c.created]);
+  const latest = (thread) => Math.max(...[thread, ...thread.replies].flatMap(newsIn), 0);
   const seen = () => {
     try {
       return JSON.parse(localStorage.getItem(SEEN)) ?? {};
@@ -411,6 +413,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     const thread = threads.find((th) => th.id === open.id);
     if (!thread) return showGone();
     $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(entry));
+    if (!document.hidden) markRead(thread); // what just arrived is on screen
   }
 
   // "👍 2 ❤️ 1" over a whole thread, for the side list where a card cannot hold buttons.

@@ -12,8 +12,10 @@ const $ = (id) => document.getElementById(id);
 let notes = { text: "deliver on time", count: 1, selected: false };
 const sent = [];
 const said = [];
-const editor = { readNotes: () => notes, insertMermaid: async () => {}, notify: (message) => said.push(message) };
-const dialog = createAiDialog({ providers: [{ id: "p", name: "P", model: "m" }], ask: async (request) => (sent.push(request.prompt), "flowchart TD"), webPrompt: () => "", readAnswer: () => "", editor });
+const drawn = [];
+let slow = null; // an answer the test gives when it likes
+const editor = { readNotes: () => notes, insertMermaid: async () => {}, insertSlides: async () => drawn.push("slides"), insertNote: () => drawn.push("note"), notify: (message) => said.push(message) };
+const dialog = createAiDialog({ providers: [{ id: "p", name: "P", model: "m" }], ask: async (request) => (sent.push(request.prompt), slow ? await slow : "flowchart TD"), webPrompt: () => "", readAnswer: () => "", editor });
 
 async function go(task, typed, ticked = true) {
   dialog.open();
@@ -42,4 +44,25 @@ test("sheets with nothing to read send nothing and say why", async () => {
   assert.equal(await go("board", "about the sea"), null);
   assert.match($("aiError").textContent, /texte|text/i);
   assert.equal($("aiNotesRow").hidden, false);
+});
+
+test("choosing another task while the model answers changes nothing of where the answer goes", async () => {
+  notes = { text: "deliver on time", count: 1, selected: false };
+  let answer;
+  slow = new Promise((resolve) => (answer = resolve));
+  dialog.open();
+  $("aiTask").value = "slides";
+  $("aiTask").fire("change");
+  $("aiModeKey").click();
+  $("aiKey").value = "k";
+  $("aiNotes").checked = true;
+  $("aiGo").click();
+  $("aiTask").value = "summary";
+  $("aiTask").fire("change");
+  notes = { text: "", count: 0, selected: false };
+  answer([]);
+  for (let i = 0; i < 100 && $("aiDialog").open; i++) await new Promise((r) => setTimeout(r, 5));
+  slow = null;
+  assert.deepEqual(drawn, ["slides"]);
+  assert.match(said.at(-1), /dessin|drawing/);
 });

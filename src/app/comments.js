@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{ id: string, key: string }} Space
- * @typedef {{ id: string, text: string, author: string, verified: boolean, created: number, resolved: boolean, at?: { x: number, y: number }, space: Space, replies: Comment[], reactions: { emoji: string, authors: string[] }[] }} Comment
+ * @typedef {{ id: string, text: string, author: string, verified: boolean, created: number, resolved: boolean, at?: { x: number, y: number }, space: Space, replies: Comment[], reactions: { emoji: string, authors: string[], dates: number[] }[] }} Comment
  */
 
 /** The reactions on offer. A reaction is a reply of the thread that carries one of them and names what it is about. */
@@ -39,13 +39,13 @@ export function createComments({ spaces, cipher, newId = () => crypto.randomUUID
     for (const comment of all.filter((c) => c.reaction).sort((a, b) => a.created - b.created)) {
       const { emoji, on, off } = comment.reaction;
       const authors = byTarget.get(on)?.get(emoji) ?? new Map();
-      authors.set(comment.author, !off);
+      authors.set(comment.author, off ? null : comment.created);
       byTarget.get(on)?.set(emoji, authors);
     }
     for (const comment of written) {
       comment.reactions = REACTIONS.flatMap((emoji) => {
-        const authors = [...(byTarget.get(comment.id)?.get(emoji) ?? [])].filter(([, active]) => active).map(([author]) => author);
-        return authors.length ? [{ emoji, authors }] : [];
+        const given = [...(byTarget.get(comment.id)?.get(emoji) ?? [])].filter(([, date]) => date !== null);
+        return given.length ? [{ emoji, authors: given.map(([author]) => author), dates: given.map(([, date]) => date) }] : [];
       });
     }
     return [...threads.values()];
