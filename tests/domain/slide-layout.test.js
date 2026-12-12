@@ -1,7 +1,7 @@
 // Nothing an AI writes, however long, leaves its slide or covers another text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fit, layoutSlide, LAYOUTS, SLIDE } from "../../src/domain/slide-layout.js";
+import { fit, layoutSlide, paginate, LAYOUTS, SLIDE } from "../../src/domain/slide-layout.js";
 
 const box = (e) => {
   if (e.type !== "text") return { x: e.x, y: e.y, width: e.width, height: e.height };
@@ -41,4 +41,27 @@ test("an emoji is one picture: it keeps the size of its circle", () => {
     assert.equal(drawn.text, icon);
     assert.equal(drawn.fontSize, 75, icon);
   }
+});
+
+test("a slide too full goes on over more slides: nothing is cut or left out", () => {
+  const items = Array.from({ length: 11 }, (_, i) => ({ title: `Point ${i + 1}`, text: words(25) }));
+  for (const layout of LAYOUTS) {
+    const pages = paginate({ layout, title: "T", items, notes: "say" });
+    assert.ok(pages.length > 1, layout);
+    assert.deepEqual(pages.flatMap((p) => p.items), items, layout);
+    assert.deepEqual(pages.map((p) => p.notes).filter(Boolean), ["say"], layout);
+    pages.forEach((page) => {
+      const texts = layoutSlide(page, { x: 0, y: 0, key: "s" }).filter((e) => e.type === "text");
+      assert.ok(texts.every((e) => !e.text.includes("…")), layout);
+    });
+    assert.equal(new Set(pages.map((p) => p.name)).size, pages.length, `${layout}: frame names differ`);
+  }
+  assert.equal(paginate({ layout: "cards", title: "T", items: [{ title: "a" }] }).length, 1);
+});
+
+test("texts are wrapped by the measure given, such as the real font's", () => {
+  const measure = (text) => text.length * 2; // a very wide font
+  const made = layoutSlide({ layout: "cover", title: "A title long enough to wrap" }, { x: 0, y: 0, key: "s", measure });
+  const title = made.find((e) => e.type === "text");
+  assert.ok(title.text.split("\n").every((line) => measure(line) * title.fontSize <= SLIDE.width - 96));
 });

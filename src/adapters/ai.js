@@ -1,7 +1,7 @@
 // Drawing a diagram from a sentence with the user's own AI key. The key goes from this page straight to the
 // provider's host (the page's Content-Security-Policy lists only these four), in a header, and nowhere else.
 import { UserError } from "../domain/errors.js";
-import { LAYOUTS, MAX_ITEMS } from "../domain/slide-layout.js";
+import { LAYOUTS } from "../domain/slide-layout.js";
 
 const DIAGRAM = "You turn a request into one Mermaid diagram (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2 or erDiagram). Reply with only the diagram inside a ```mermaid code block, no explanation. Keep labels short and write them in the language of the request.";
 
@@ -45,11 +45,12 @@ const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json c
   + 'layout is "cover" (opening slide: icon, title, subtitle, no items), "cards" (2 to 6 ideas side by side), "steps" (a process or a timeline, 2 to 5 items in order) or "list" (up to 5 points). '
   + 'Never use the same layout on two slides in a row, and open with a cover when there are several slides. Give every slide and every item one fitting emoji, so that each idea is remembered by its picture. '
   + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. notes are one or two sentences for the speaker. '
-  + 'Make as many slides as the request asks for (4 to 8 when it does not say, never more than 12), all written in the language of the request.';
+  + 'Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.';
 const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
 
 const TIMEOUT = 120_000; // a free model can take a minute
-const MAX_SLIDES = 12;
+const MAX_SLIDES = 40; // bounds against a runaway answer; what a slide cannot hold goes on to the next
+const MAX_GIVEN = 30;
 const fenced = (text) => text.match(/```(?:json|mermaid)?\s*\n([\s\S]*?)```/)?.[1] ?? text;
 const words = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 // One emoji, or nothing: a model sometimes puts a word there.
@@ -74,9 +75,9 @@ export function slidesIn(text) {
   if (!Array.isArray(list)) return null;
   const slides = list.slice(0, MAX_SLIDES).filter((s) => words(s?.title, 1)).map((s) => {
     const given = Array.isArray(s.items) ? s.items : Array.isArray(s.bullets) ? s.bullets.map((b) => ({ text: b })) : [];
-    const items = given.map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 40), text: words(i?.text, 160) })).filter((i) => i.title || i.text);
+    const items = given.slice(0, MAX_GIVEN).map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 80), text: words(i?.text, 400) })).filter((i) => i.title || i.text);
     const layout = LAYOUTS.includes(s.layout) ? s.layout : "list";
-    return without({ layout, icon: emoji(s.icon), title: words(s.title, 70), subtitle: words(s.subtitle, 140), items: items.slice(0, MAX_ITEMS[layout]), notes: words(s.notes, 600) });
+    return without({ layout, icon: emoji(s.icon), title: words(s.title, 120), subtitle: words(s.subtitle, 240), items, notes: words(s.notes, 1000) });
   });
   return slides.length ? slides : null;
 }
