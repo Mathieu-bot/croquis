@@ -1,0 +1,36 @@
+// Nothing an AI writes, however long, leaves its slide or covers another text.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fit, layoutSlide, LAYOUTS, SLIDE } from "../../src/domain/slide-layout.js";
+
+const box = (e) => {
+  if (e.type !== "text") return { x: e.x, y: e.y, width: e.width, height: e.height };
+  const lines = e.text.split("\n");
+  const width = Math.max(...lines.map((l) => [...l].reduce((s, c) => s + (c.codePointAt(0) > 0x2e80 ? 1.8 : 0.6), 0))) * e.fontSize;
+  return { x: e.textAlign === "center" ? e.x - width / 2 : e.x, y: e.y, width, height: lines.length * e.fontSize * 1.25 };
+};
+const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
+const words = (n) => Array.from({ length: n }, (_, i) => ["idea", "memorable", "a", "extraordinairement", "🚀"][i % 5]).join(" ");
+
+test("every layout keeps every element inside the frame and no text over another, short or endless", () => {
+  for (const layout of LAYOUTS) for (const n of [0, 1, 2, 3, 4, 5, 6]) for (const long of [1, 8, 120]) {
+    const slide = { layout, icon: "🌱", title: words(long), subtitle: words(long), items: Array.from({ length: n }, () => ({ icon: "⭐", title: words(long), text: words(long * 2) })) };
+    const made = layoutSlide(slide, { x: 100, y: 200, key: "s" });
+    const where = `${layout}, ${n} items, ${long} words`;
+    for (const e of made) {
+      const b = box(e);
+      assert.ok(b.x >= 100 - 0.5 && b.y >= 200 - 0.5 && b.x + b.width <= 100 + SLIDE.width + 0.5 && b.y + b.height <= 200 + SLIDE.height + 0.5, `${where}: ${e.type} leaves the slide ${JSON.stringify(b)} ${e.text ?? ""}`);
+    }
+    const texts = made.filter((e) => e.type === "text");
+    texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => assert.ok(!overlap(box(a), box(b)), `${where}: "${a.text}" covers "${b.text}"`)));
+    assert.equal(new Set(made.map((e) => e.id)).size, made.length);
+  }
+});
+
+test("a text is shrunk before it is cut, and a word wider than its box is broken", () => {
+  assert.equal(fit("short", { width: 400, height: 40, size: 24 }).size, 24);
+  const squeezed = fit(words(30), { width: 300, height: 120, size: 32, min: 12 });
+  assert.ok(squeezed.size < 32 && !squeezed.text.includes("…"));
+  assert.match(fit(words(200), { width: 200, height: 40, size: 20, min: 14 }).text, /…$/);
+  assert.ok(fit("x".repeat(200), { width: 100, height: 200, size: 20, min: 12 }).text.split("\n").every((l) => l.length * 0.6 * 12 <= 100 + 0.01));
+});

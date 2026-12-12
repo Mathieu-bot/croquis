@@ -57,7 +57,7 @@ test("the diagram is taken from a fenced block, or from the text when it is bare
 test("an outline is read from a fenced answer and cut to what a slide holds", async () => {
   const { slidesIn } = await import("../../src/adapters/ai.js");
   const answer = '```json\n{"slides":[{"title":"  Intro ","bullets":["a","",5,"b"]},{"title":""},{"nope":1}]}\n```';
-  assert.deepEqual(slidesIn(answer), [{ title: "Intro", bullets: ["a", "b"] }]);
+  assert.deepEqual(slidesIn(answer), [{ layout: "list", title: "Intro", items: [{ text: "a" }, { text: "b" }] }]);
   assert.equal(slidesIn("no json here"), null);
   assert.equal(slidesIn('{"slides":[]}'), null);
   assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, bullets: [] })) })).length, 12);
@@ -77,17 +77,25 @@ test("the summary and slides requests carry their own instructions, and the key 
   const calls = [];
   const fetchFn = async (url, init) => (calls.push({ url, init }), { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: '{"slides":[{"title":"T","bullets":[]}]}' }] }) });
   const out = await askAi({ task: "slides", provider: "anthropic", key: "sk-secret", model: "", prompt: "the sea", fetchFn });
-  assert.deepEqual(out, [{ title: "T", bullets: [] }]);
-  assert.match(JSON.parse(calls[0].init.body).system, /slide outline/);
+  assert.deepEqual(out, [{ layout: "list", title: "T", items: [] }]);
+  assert.match(JSON.parse(calls[0].init.body).system, /slide deck/);
   assert.equal(calls[0].url.includes("sk-secret") || calls[0].init.body.includes("sk-secret"), false);
 });
 
 test("slide notes are kept, and a provider that never answers is reported as slow", async () => {
   const { slidesIn, askAi } = await import("../../src/adapters/ai.js");
-  assert.deepEqual(slidesIn('{"slides":[{"title":"T","bullets":[],"notes":" say this "}]}'), [{ title: "T", bullets: [], notes: "say this" }]);
+  assert.deepEqual(slidesIn('{"slides":[{"title":"T","bullets":[],"notes":" say this "}]}'), [{ layout: "list", title: "T", items: [], notes: "say this" }]);
   const fetchFn = async (url, init) => {
     assert.ok(init.signal);
     throw Object.assign(new Error("too long"), { name: "TimeoutError" });
   };
   await assert.rejects(askAi({ provider: "anthropic", key: "k", model: "", prompt: "p", fetchFn }), /error\.ai\.slow/);
+});
+
+test("a designed slide keeps its layout and one emoji per idea, within what the layout holds", async () => {
+  const { slidesIn } = await import("../../src/adapters/ai.js");
+  const [slide] = slidesIn(JSON.stringify({ slides: [{ layout: "steps", icon: "🚀🚀", title: "T", items: Array.from({ length: 9 }, () => ({ icon: "tree", title: "a".repeat(90) })) }] }));
+  assert.equal(slide.icon, "🚀");
+  assert.equal(slide.items.length, 5);
+  assert.deepEqual(slide.items[0], { title: "a".repeat(40) });
 });

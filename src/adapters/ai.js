@@ -1,6 +1,7 @@
 // Drawing a diagram from a sentence with the user's own AI key. The key goes from this page straight to the
 // provider's host (the page's Content-Security-Policy lists only these four), in a header, and nowhere else.
 import { UserError } from "../domain/errors.js";
+import { LAYOUTS, MAX_ITEMS } from "../domain/slide-layout.js";
 
 const DIAGRAM = "You turn a request into one Mermaid diagram (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2 or erDiagram). Reply with only the diagram inside a ```mermaid code block, no explanation. Keep labels short and write them in the language of the request.";
 
@@ -16,7 +17,7 @@ export const PROVIDERS = {
     name: "Anthropic (Claude)", host: "api.anthropic.com", model: "claude-haiku-5-5", path: () => "/v1/messages",
     request: (key, model, prompt, system) => ({
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: { model, max_tokens: 2048, system, messages: [{ role: "user", content: prompt }] },
+      body: { model, max_tokens: 8192, system, messages: [{ role: "user", content: prompt }] },
     }),
     text: (reply) => reply?.content?.find((part) => part.type === "text")?.text,
   },
@@ -40,15 +41,25 @@ export function mermaidIn(text) {
   return /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline)\b/.test(body) ? body : null;
 }
 
-const SLIDES = 'You turn a topic into a slide outline. Reply with only JSON inside a ```json code block, shaped {"slides":[{"title":"...","bullets":["..."],"notes":"..."}]}: as many slides as the topic asks for (4 to 8 when it does not say, never more than 12), at most 5 short bullets each, notes being one or two sentences for the speaker, all written in the language of the topic.';
+const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json code block, shaped {"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
+  + 'layout is "cover" (opening slide: icon, title, subtitle, no items), "cards" (2 to 6 ideas side by side), "steps" (a process or a timeline, 2 to 5 items in order) or "list" (up to 5 points). '
+  + 'Vary the layouts, and open with a cover when there are several slides. Give every slide and every item one fitting emoji, so that each idea is remembered by its picture. '
+  + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. notes are one or two sentences for the speaker. '
+  + 'Make as many slides as the request asks for (4 to 8 when it does not say, never more than 12), all written in the language of the request.';
 const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
 
 const TIMEOUT = 120_000; // a free model can take a minute
 const MAX_SLIDES = 12;
-const MAX_BULLETS = 6;
 const fenced = (text) => text.match(/```(?:json|mermaid)?\s*\n([\s\S]*?)```/)?.[1] ?? text;
+const words = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+// One emoji, or nothing: a model sometimes puts a word there.
+const emoji = (value) => {
+  const [first] = new Intl.Segmenter().segment(words(value, 16));
+  return first && /\p{Extended_Pictographic}/u.test(first.segment) ? first.segment : "";
+};
+const without = (object) => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== ""));
 
-/** The outline in an answer: a list of { title, bullets, notes? }, cut to sizes a slide can hold; null when there is none. */
+/** The slides in an answer, cut to what a slide can hold; null when there is none. A plain list of bullets is read too. */
 export function slidesIn(text) {
   if (typeof text !== "string") return null;
   let outline;
@@ -59,11 +70,12 @@ export function slidesIn(text) {
   }
   const list = Array.isArray(outline) ? outline : outline?.slides;
   if (!Array.isArray(list)) return null;
-  const slides = list.slice(0, MAX_SLIDES).filter((s) => typeof s?.title === "string" && s.title.trim()).map((s) => ({
-    title: s.title.trim().slice(0, 80),
-    bullets: (Array.isArray(s.bullets) ? s.bullets : []).filter((b) => typeof b === "string" && b.trim()).slice(0, MAX_BULLETS).map((b) => b.trim().slice(0, 120)),
-    ...(typeof s.notes === "string" && s.notes.trim() && { notes: s.notes.trim().slice(0, 600) }),
-  }));
+  const slides = list.slice(0, MAX_SLIDES).filter((s) => words(s?.title, 1)).map((s) => {
+    const given = Array.isArray(s.items) ? s.items : Array.isArray(s.bullets) ? s.bullets.map((b) => ({ text: b })) : [];
+    const items = given.map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 40), text: words(i?.text, 160) })).filter((i) => i.title || i.text);
+    const layout = LAYOUTS.includes(s.layout) ? s.layout : "list";
+    return without({ layout, icon: emoji(s.icon), title: words(s.title, 70), subtitle: words(s.subtitle, 140), items: items.slice(0, MAX_ITEMS[layout]), notes: words(s.notes, 600) });
+  });
   return slides.length ? slides : null;
 }
 

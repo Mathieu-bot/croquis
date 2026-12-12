@@ -2,6 +2,7 @@
 
 import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
+import { layoutSlide, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
 
@@ -249,16 +250,15 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const elements = api.getSceneElementsIncludingDeleted();
       const last = slidesOf(elements).at(-1);
       const frame = last && elements.find((e) => e.id === last.id);
-      const size = { width: 960, height: 540 };
+      const size = SLIDE;
       const spot = frame ? { x: frame.x + frame.width + 80, y: frame.y } : freeSpot(size.width, size.height);
       let { x } = spot;
       const { y } = spot;
       const skeleton = [];
       outline.forEach((slide, i) => {
-        const ids = [`title${i}`, `body${i}`];
-        skeleton.push({ type: "text", id: ids[0], text: slide.title, fontSize: 44, x: x + 48, y: y + 40 });
-        skeleton.push({ type: "text", id: ids[1], text: slide.bullets.map((b) => `• ${b}`).join("\n") || " ", fontSize: 28, x: x + 48, y: y + 150 });
-        skeleton.push({ type: "frame", name: slide.title, children: ids, x, y, ...size });
+        const key = `slide${Date.now().toString(36)}-${i}`; // ids are kept, so a second deck must not repeat the first
+        const inside = layoutSlide(slide, { x, y, key });
+        skeleton.push(...inside, { type: "frame", name: slide.title, children: inside.map((e) => e.id), x, y, ...size });
         x += size.width + 80;
       });
       const made = loaded.convertToExcalidrawElements(skeleton, { regenerateIds: false });
