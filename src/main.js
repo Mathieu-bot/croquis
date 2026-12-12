@@ -135,7 +135,7 @@ const liveButton = (open) => (relaySocket.available ? { active: () => Boolean(li
 const BUBBLE = "M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z";
 const SCREEN = "M3 5h18v11H3zM8 20h8M12 16v4";
 const sideTabs = (panel, slides) => [
-  { id: "comments", label: () => t("comments.title"), icon: BUBBLE, node: $("commentsBody"), shown: () => Boolean(panel()?.available()) },
+  { id: "comments", label: () => t("comments.title"), icon: BUBBLE, node: $("commentsBody"), shown: () => Boolean(panel()?.available()), opened: () => panel()?.refresh() },
   { id: "presentation", label: () => t("slides.title"), icon: SCREEN, node: $("presentBody"), shown: () => Boolean(slides()), opened: () => slides()?.refresh() }, // visitors have no presentation
 ];
 
@@ -227,6 +227,7 @@ invitations.keepFromAddress();
 async function showPulled(paths) {
   const open = engine.current;
   if (open && paths.includes(open.path) && !engine.hasUnsavedEdit) {
+    slidesPanel.stop();
     engine.close();
     editor.unmount();
     followHash();
@@ -288,6 +289,7 @@ const comments = visit ? null : createCommentsPanel({ comments: commentThreads, 
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
 function showHome() {
+  slidesPanel.stop();
   livePanel?.leave();
   comments?.hide();
   resetTitle();
@@ -318,6 +320,7 @@ const navigation = createNavigation({
 });
 
 function showOpening(path) {
+  slidesPanel.stop();
   livePanel?.leave();
   comments?.hide();
   $("editorView").dataset.opening = "";

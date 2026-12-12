@@ -65,6 +65,7 @@ const message = (comment) => {
  */
 export function createCommentsPanel({ comments, editor, signedIn, owns = false }) {
   let links = []; // the spaces of the open drawing that take comments
+  let generation = 0; // changes with each drawing, so a slow answer about the previous one is not taken for this one
   let startNotes = null; // the owner's way to open the private notes of this drawing, made on the first comment
   let threads = [];
   let timer = null;
@@ -75,7 +76,10 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   const isPrivate = (space) => space.kind === "notes";
   // Where a new comment can go: the private notes first (made on the first comment), then each link that takes comments.
   const destinations = () => [
-    ...(startNotes ? [{ label: t("comments.private"), space: () => links.find(isPrivate) ?? startNotes().then((space) => ((links = [...links, space]), space)) }] : []),
+    ...(startNotes ? [{ label: t("comments.private"), space: () => {
+      const mine = generation;
+      return links.find(isPrivate) ?? startNotes().then((space) => (mine === generation && (links = [...links, space]), space));
+    } }] : []),
     ...links.filter((space) => !isPrivate(space) && mayPost(space)).map((space) => ({ label: t("comments.viaLink", { mode: t(space.mode === "edit" ? "share.edit" : "share.read") }), space: () => space })),
   ];
   const target = () => destinations()[0];
@@ -352,6 +356,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   }
 
   function hide() {
+    generation++;
     links = [];
     startNotes = null;
     threads = [];
@@ -366,6 +371,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
 
   return {
     hide,
+    refresh,
     /** Whether the open drawing takes comments: the editor then shows the tab. */
     available: () => links.length > 0 || Boolean(startNotes),
     /**

@@ -27,6 +27,7 @@ export function createPresentationPanel({ presentation, editor }) {
       try {
         picture = { version: slide.version, svg: await editor.renderSlide(slide.id, { width: 480 }) };
       } catch (err) {
+        shown = ""; // the next tick tries again
         return console.error(err);
       }
       pictures.set(slide.id, picture);
@@ -64,6 +65,7 @@ export function createPresentationPanel({ presentation, editor }) {
     const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version]));
     if (signature === shown) return;
     shown = signature;
+    for (const id of pictures.keys()) if (!slides.some((s) => s.id === id)) pictures.delete(id); // gone slides
     const cards = slides.map(card);
     $("slideList").replaceChildren(...cards.map((c) => c.item));
     for (const [i, { thumb }] of cards.entries()) { // one after the other: a big drawing is not asked for everything at once
