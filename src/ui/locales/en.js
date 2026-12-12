@@ -158,6 +158,7 @@ export default {
   "comments.viaLink": "Link · {mode}",
   "comments.where": "Who sees this comment",
   "comments.showPins": "Show the pins on the drawing",
+  "comments.mentionsYou": "Mentions you",
   "comments.add": "Pin a comment",
   "comments.place": "Click the drawing where it belongs.",
   "comments.write": "Your comment",

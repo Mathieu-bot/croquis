@@ -158,6 +158,7 @@ export default {
   "comments.viaLink": "Lien · {mode}",
   "comments.where": "Qui voit ce commentaire",
   "comments.showPins": "Afficher les épingles sur le dessin",
+  "comments.mentionsYou": "Te mentionne",
   "comments.add": "Épingler un commentaire",
   "comments.place": "Clique sur le dessin, là où tu veux le mettre.",
   "comments.write": "Ton commentaire",
