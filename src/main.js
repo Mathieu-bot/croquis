@@ -41,14 +41,17 @@ import { createSharing } from "./app/sharing.js";
 import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
-import { createShare } from "./ui/share.js";
+import { createShare, copyButton } from "./ui/share.js";
 import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
 import { createPresentation } from "./app/presentation.js";
+import { createRemote } from "./app/remote.js";
+import { qrCode } from "./adapters/qr.js";
+import { showRemote } from "./ui/remote.js";
 import { createPresentationPanel } from "./ui/presentation.js";
 import { openVisit } from "./ui/visitor.js";
-import { viewLink, liveLink } from "./ui/address.js";
+import { viewLink, liveLink, remoteLink } from "./ui/address.js";
 
 initLanguage(localStorage, navigator.languages);
 translatePage(); // before any screen shows
@@ -227,7 +230,7 @@ invitations.keepFromAddress();
 async function showPulled(paths) {
   const open = engine.current;
   if (open && paths.includes(open.path) && !engine.hasUnsavedEdit) {
-    slidesPanel.stop();
+    slidesPanel.leave();
     engine.close();
     editor.unmount();
     followHash();
@@ -277,10 +280,23 @@ const workspace = createWorkspace({
 });
 const previews = createPreviewCache();
 
-slidesPanel = createPresentationPanel({ presentation: createPresentation({ editor }), editor });
 let visitorPanel = null; // the comments of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
+const remoteInvite = relaySocket.available ? remoteLink() : null; // opened as a presentation remote: a phone's screen, no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
+const phoneRemote = createRemote({ live: relaySocket, cipher });
+slidesPanel = createPresentationPanel({
+  presentation: createPresentation({ editor }),
+  editor,
+  phone: {
+    available: relaySocket.available && !visit && !liveInvite && !remoteInvite,
+    open: async () => ({ ...(await spaces.openRoom()), key: cipher.newKey() }),
+    host: (options) => phoneRemote.host(options),
+    address: (link) => `${location.origin}/#remote=${link.room},${link.token},${link.key}`,
+    qr: qrCode,
+    copy: copyButton,
+  },
+});
 // One panel per page: the visitor makes its own, on the same buttons.
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
@@ -289,7 +305,7 @@ const comments = visit ? null : createCommentsPanel({ comments: commentThreads, 
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
 function showHome() {
-  slidesPanel.stop();
+  slidesPanel.leave();
   livePanel?.leave();
   comments?.hide();
   resetTitle();
@@ -320,7 +336,7 @@ const navigation = createNavigation({
 });
 
 function showOpening(path) {
-  slidesPanel.stop();
+  slidesPanel.leave();
   livePanel?.leave();
   comments?.hide();
   $("editorView").dataset.opening = "";
@@ -465,7 +481,7 @@ const home = createHome({
 setupEditorChrome({ engine, askRename: dialog.askRename });
 
 window.addEventListener("hashchange", () => {
-  if (visit || liveInvite || viewLink() || liveLink()) return location.reload();
+  if (visit || liveInvite || remoteInvite || viewLink() || liveLink() || remoteLink()) return location.reload();
   invitations.keepFromAddress();
   invitations.offer();
   const url = takeLibraryLink(engine.current?.path);
@@ -497,7 +513,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // 3. The right screen at once. A returning user goes straight to the repository opened last time.
-if (liveInvite) {
+if (remoteInvite) {
+  showRemote({ link: remoteInvite, remote: createRemote({ live: relaySocket, cipher }) });
+} else if (liveInvite) {
   const guestEditor = createEditor({
     libraries: editorLibraries,
     container: $("editor"),

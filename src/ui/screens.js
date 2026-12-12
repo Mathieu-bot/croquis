@@ -4,7 +4,7 @@ import { $ } from "./dom.js";
 export function showView(name) {
   $("loading").hidden = true;
   for (const menu of document.querySelectorAll(".menu:popover-open")) menu.hidePopover();
-  for (const view of ["login", "home", "editorView"]) $(view).hidden = view !== name;
+  for (const view of ["login", "home", "editorView", "remoteView"]) $(view).hidden = view !== name;
 }
 
 /** The loading screen, alone, with what is happening. */

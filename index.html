@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-sQ1tIe0rk8gOTGqmu8zmyR1ZbOgiTeKzK/x9noQaA9c='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-odiRhPvx3gJk1OEYwy7NHKeYOr7aXK47IIyWYAAvO2A='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -14,11 +14,11 @@
   <link rel="stylesheet" href="/src/styles/dialog.css?v=2709e43392c5">
   <link rel="stylesheet" href="/src/styles/editor.css?v=125b1b41f2a4">
   <link rel="stylesheet" href="/src/styles/comments.css?v=356a106e58b8">
-  <link rel="stylesheet" href="/src/styles/present.css?v=915c180c43a2">
+  <link rel="stylesheet" href="/src/styles/present.css?v=b40c0646a47e">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=1e7680b938cd",
+    "/src/main.js": "/src/main.js?v=71ba643c6e44",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=66cc4ca370eb",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=197f5ba384db",
@@ -32,6 +32,7 @@
     "/src/adapters/pdf.js": "/src/adapters/pdf.js?v=c719678d9bc7",
     "/src/adapters/pptx.js": "/src/adapters/pptx.js?v=302df09e7a56",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
+    "/src/adapters/qr.js": "/src/adapters/qr.js?v=4cd06fe08e1e",
     "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=9cb0d5fa2e39",
     "/src/adapters/usage-stats.js": "/src/adapters/usage-stats.js?v=03db8d537df2",
     "/src/adapters/zip.js": "/src/adapters/zip.js?v=e48d5d67b5de",
@@ -41,8 +42,9 @@
     "/src/app/mirror.js": "/src/app/mirror.js?v=838cc30e44b4",
     "/src/app/navigation.js": "/src/app/navigation.js?v=fbab2799f260",
     "/src/app/offline-storage.js": "/src/app/offline-storage.js?v=7632aad23c8a",
-    "/src/app/presentation.js": "/src/app/presentation.js?v=1dd372c7ed82",
+    "/src/app/presentation.js": "/src/app/presentation.js?v=22ea861e8ae4",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
+    "/src/app/remote.js": "/src/app/remote.js?v=135528e2997e",
     "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=05e569d27c19",
     "/src/app/sharing.js": "/src/app/sharing.js?v=644046358cd7",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
@@ -66,7 +68,7 @@
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
-    "/src/ui/address.js": "/src/ui/address.js?v=b83b6ef362bc",
+    "/src/ui/address.js": "/src/ui/address.js?v=eaf1c4f77964",
     "/src/ui/comments.js": "/src/ui/comments.js?v=d05fcf94bc2e",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=ba6963f42732",
     "/src/ui/dom.js": "/src/ui/dom.js?v=696394b58503",
@@ -78,11 +80,12 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=6597e164157f",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=9bff3608b827",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=1383703422ab",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=253be602e07b",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=3d232ac82eca",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
-    "/src/ui/presentation.js": "/src/ui/presentation.js?v=473f7e3a68f5",
-    "/src/ui/screens.js": "/src/ui/screens.js?v=768b14df1adc",
+    "/src/ui/presentation.js": "/src/ui/presentation.js?v=5e38f3a17827",
+    "/src/ui/remote.js": "/src/ui/remote.js?v=d4577c93b44a",
+    "/src/ui/screens.js": "/src/ui/screens.js?v=e8c027e3b83c",
     "/src/ui/select.js": "/src/ui/select.js?v=61967b2b167a",
     "/src/ui/share.js": "/src/ui/share.js?v=8da8037a6d45",
     "/src/ui/shell.js": "/src/ui/shell.js?v=c2e2c0565794",
@@ -92,7 +95,7 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=1e7680b938cd">
+  <link rel="modulepreload" href="/src/main.js?v=71ba643c6e44">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=66cc4ca370eb">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=197f5ba384db">
@@ -106,6 +109,7 @@
   <link rel="modulepreload" href="/src/adapters/pdf.js?v=c719678d9bc7">
   <link rel="modulepreload" href="/src/adapters/pptx.js?v=302df09e7a56">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
+  <link rel="modulepreload" href="/src/adapters/qr.js?v=4cd06fe08e1e">
   <link rel="modulepreload" href="/src/adapters/server-client.js?v=9cb0d5fa2e39">
   <link rel="modulepreload" href="/src/adapters/usage-stats.js?v=03db8d537df2">
   <link rel="modulepreload" href="/src/adapters/zip.js?v=e48d5d67b5de">
@@ -115,8 +119,9 @@
   <link rel="modulepreload" href="/src/app/mirror.js?v=838cc30e44b4">
   <link rel="modulepreload" href="/src/app/navigation.js?v=fbab2799f260">
   <link rel="modulepreload" href="/src/app/offline-storage.js?v=7632aad23c8a">
-  <link rel="modulepreload" href="/src/app/presentation.js?v=1dd372c7ed82">
+  <link rel="modulepreload" href="/src/app/presentation.js?v=22ea861e8ae4">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
+  <link rel="modulepreload" href="/src/app/remote.js?v=135528e2997e">
   <link rel="modulepreload" href="/src/app/shared-folders.js?v=05e569d27c19">
   <link rel="modulepreload" href="/src/app/sharing.js?v=644046358cd7">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
@@ -140,7 +145,7 @@
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
-  <link rel="modulepreload" href="/src/ui/address.js?v=b83b6ef362bc">
+  <link rel="modulepreload" href="/src/ui/address.js?v=eaf1c4f77964">
   <link rel="modulepreload" href="/src/ui/comments.js?v=d05fcf94bc2e">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=ba6963f42732">
   <link rel="modulepreload" href="/src/ui/dom.js?v=696394b58503">
@@ -152,11 +157,12 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=6597e164157f">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=9bff3608b827">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=1383703422ab">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=253be602e07b">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=3d232ac82eca">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
-  <link rel="modulepreload" href="/src/ui/presentation.js?v=473f7e3a68f5">
-  <link rel="modulepreload" href="/src/ui/screens.js?v=768b14df1adc">
+  <link rel="modulepreload" href="/src/ui/presentation.js?v=5e38f3a17827">
+  <link rel="modulepreload" href="/src/ui/remote.js?v=d4577c93b44a">
+  <link rel="modulepreload" href="/src/ui/screens.js?v=e8c027e3b83c">
   <link rel="modulepreload" href="/src/ui/select.js?v=61967b2b167a">
   <link rel="modulepreload" href="/src/ui/share.js?v=8da8037a6d45">
   <link rel="modulepreload" href="/src/ui/shell.js?v=c2e2c0565794">
@@ -411,6 +417,18 @@
       <button class="primary" data-t="join.enter"></button>
     </form>
   </dialog>
+  <section id="remoteView" class="paper" hidden>
+    <span class="logo"><img src="logo.png" alt="">Skizz</span>
+    <p id="remoteStatus" role="status"></p>
+    <p id="remoteCount"></p>
+    <h1 id="remoteName"></h1>
+    <div class="remote-buttons">
+      <button class="secondary" type="button" id="remotePrev" data-t="slides.previous"></button>
+      <button class="primary" type="button" id="remoteNext" data-t="slides.next"></button>
+    </div>
+    <p id="remoteNotes"></p>
+    <button class="secondary" type="button" id="remoteToggle"></button>
+  </section>
   <div id="editorView" hidden>
     <div id="editor"></div>
     <div class="opening paper" aria-hidden="true">
@@ -437,6 +455,14 @@
         <button class="primary" type="button" id="presentStart"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="slides.present"></span></button>
         <button class="secondary" type="button" id="presentPdf" data-t="slides.pdf"></button>
         <button class="secondary" type="button" id="presentPptx" data-t="slides.pptx"></button>
+        <button class="secondary" type="button" id="remoteOpen" data-t="remote.open" hidden></button>
+      </div>
+      <div id="remoteBox" hidden>
+        <p data-t="remote.hint"></p>
+        <div id="remoteQr"></div>
+        <input id="remoteLink" readonly aria-label="Link">
+        <span id="remoteCopy"></span>
+        <button class="secondary" type="button" id="remoteStop" data-t="remote.stop"></button>
       </div>
       <ul id="slideList"></ul>
       <p class="error" id="slideError" role="alert"></p>
@@ -469,6 +495,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=1e7680b938cd"></script>
+  <script type="module" src="/src/main.js?v=71ba643c6e44"></script>
 </body>
 </html>

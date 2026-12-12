@@ -17,6 +17,9 @@ export function createPresentation({ editor }) {
       return at >= 0;
     },
 
+    /** The slide being shown, or undefined. */
+    current: () => slides[at],
+
     /** Where the presentation is: slide `number` of `count`. */
     position: () => ({ number: at + 1, count: slides.length }),
 
