@@ -172,6 +172,7 @@ export default {
   "call.people.one": "{n} in the call",
   "call.people.other": "{n} in the call",
   "error.call.full": "The call is full: four people at most can talk at once.",
+  "ai.wishHint": "Optional: what you want (colours, length, what to highlight)",
   "ai.promptHint": "The steps of signing up, from the form to the welcome e-mail",
   "ai.provider": "AI provider",
   "ai.model": "Model",

@@ -55,6 +55,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiKeyBlock").hidden = web;
     $("aiWebBlock").hidden = !web;
     $("aiForget").hidden = web;
+    $("aiPrompt").placeholder = FROM_DRAWING.includes(task()) ? t("ai.wishHint") : t("ai.promptHint");
     $("aiGo").textContent = t(web ? "ai.useAnswer" : GOES[task()]);
     $("aiError").textContent = "";
   }
