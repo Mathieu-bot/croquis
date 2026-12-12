@@ -136,6 +136,14 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height };
   }
 
+  // Where something new of this size goes: under what the drawing holds, or in the middle of the view when empty.
+  function freeSpot(width, height) {
+    const elements = api.getSceneElements();
+    if (elements.length) return { x: Math.min(...elements.map((e) => e.x)), y: Math.max(...elements.map((e) => e.y + (e.height ?? 0))) + 80 };
+    const view = api.getAppState();
+    return { x: view.width / 2 / view.zoom.value - view.scrollX - width / 2, y: view.height / 2 / view.zoom.value - view.scrollY - height / 2 };
+  }
+
   return {
     parse,
 
@@ -201,13 +209,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const { elements, files } = await parseMermaidToExcalidraw(definition);
       const shapes = loaded.convertToExcalidrawElements(elements, { regenerateIds: true });
       if (!shapes.length) throw new UserError("error.ai.empty");
-      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
       const left = Math.min(...shapes.map((e) => e.x));
       const top = Math.min(...shapes.map((e) => e.y));
       const right = Math.max(...shapes.map((e) => e.x + (e.width ?? 0)));
       const bottom = Math.max(...shapes.map((e) => e.y + (e.height ?? 0)));
-      const dx = width / 2 / zoom.value - scrollX - (left + right) / 2;
-      const dy = height / 2 / zoom.value - scrollY - (top + bottom) / 2;
+      const spot = freeSpot(right - left, bottom - top);
+      const dx = spot.x - left;
+      const dy = spot.y - top;
       const placed = shapes.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
       if (files && Object.keys(files).length) api.addFiles(Object.values(files));
       api.updateScene({
@@ -231,9 +239,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     /** Text in the middle of the view, selected, as one undo step. */
     insertNote(text) {
-      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
-      const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, x: width / 2 / zoom.value - scrollX - 200, y: height / 2 / zoom.value - scrollY - 100 }]);
+      const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, ...freeSpot(400, 200) }]);
       api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), note], appState: { selectedElementIds: { [note.id]: true } }, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.setViewport({ target: note, fit: "scale-down", animation: { duration: 300 } });
     },
 
     /** An outline as slides: one frame each with its title and bullets, after the last slide. One undo step. */
@@ -241,10 +249,10 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const elements = api.getSceneElementsIncludingDeleted();
       const last = slidesOf(elements).at(-1);
       const frame = last && elements.find((e) => e.id === last.id);
-      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
       const size = { width: 960, height: 540 };
-      let x = frame ? frame.x + frame.width + 80 : width / 2 / zoom.value - scrollX - size.width / 2;
-      const y = frame ? frame.y : height / 2 / zoom.value - scrollY - size.height / 2;
+      const spot = frame ? { x: frame.x + frame.width + 80, y: frame.y } : freeSpot(size.width, size.height);
+      let { x } = spot;
+      const { y } = spot;
       const skeleton = [];
       outline.forEach((slide, i) => {
         const ids = [`title${i}`, `body${i}`];
@@ -254,6 +262,11 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         x += size.width + 80;
       });
       const made = loaded.convertToExcalidrawElements(skeleton, { regenerateIds: false });
+      let at = 0; // the frames come out in the outline's order
+      for (const e of made) if (e.type === "frame") {
+        const { notes } = outline[at++];
+        if (notes) e.customData = { ...e.customData, notes };
+      }
       api.updateScene({ elements: [...elements, ...made], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: made.filter((e) => e.type === "frame"), fit: "scale-down", animation: { duration: 300 } });
     },

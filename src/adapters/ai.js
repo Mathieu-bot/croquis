@@ -40,14 +40,15 @@ export function mermaidIn(text) {
   return /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline)\b/.test(body) ? body : null;
 }
 
-const SLIDES = 'You turn a topic into a slide outline. Reply with only JSON inside a ```json code block, shaped {"slides":[{"title":"...","bullets":["..."]}]}: 4 to 10 slides, at most 5 short bullets each, written in the language of the topic.';
+const SLIDES = 'You turn a topic into a slide outline. Reply with only JSON inside a ```json code block, shaped {"slides":[{"title":"...","bullets":["..."],"notes":"..."}]}: as many slides as the topic asks for (4 to 8 when it does not say, never more than 12), at most 5 short bullets each, notes being one or two sentences for the speaker, all written in the language of the topic.';
 const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
 
+const TIMEOUT = 120_000; // a free model can take a minute
 const MAX_SLIDES = 12;
 const MAX_BULLETS = 6;
 const fenced = (text) => text.match(/```(?:json|mermaid)?\s*\n([\s\S]*?)```/)?.[1] ?? text;
 
-/** The outline in an answer: a list of { title, bullets }, cut to sizes a slide can hold; null when there is none. */
+/** The outline in an answer: a list of { title, bullets, notes? }, cut to sizes a slide can hold; null when there is none. */
 export function slidesIn(text) {
   if (typeof text !== "string") return null;
   let outline;
@@ -61,6 +62,7 @@ export function slidesIn(text) {
   const slides = list.slice(0, MAX_SLIDES).filter((s) => typeof s?.title === "string" && s.title.trim()).map((s) => ({
     title: s.title.trim().slice(0, 80),
     bullets: (Array.isArray(s.bullets) ? s.bullets : []).filter((b) => typeof b === "string" && b.trim()).slice(0, MAX_BULLETS).map((b) => b.trim().slice(0, 120)),
+    ...(typeof s.notes === "string" && s.notes.trim() && { notes: s.notes.trim().slice(0, 600) }),
   }));
   return slides.length ? slides : null;
 }
@@ -98,10 +100,10 @@ export async function askAi({ task = "diagram", provider, key, model, prompt, fe
   let response;
   try {
     response = await fetchFn(`https://${spec.host}${spec.path(model.trim() || spec.model)}`, {
-      method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer",
+      method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(TIMEOUT),
     });
-  } catch {
-    throw new UserError("error.ai.offline");
+  } catch (err) {
+    throw new UserError(err?.name === "TimeoutError" ? "error.ai.slow" : "error.ai.offline");
   }
   if (response.status === 401 || response.status === 403) throw new UserError("error.ai.key");
   if (response.status === 429) throw new UserError("error.ai.limit");

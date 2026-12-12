@@ -81,3 +81,13 @@ test("the summary and slides requests carry their own instructions, and the key 
   assert.match(JSON.parse(calls[0].init.body).system, /slide outline/);
   assert.equal(calls[0].url.includes("sk-secret") || calls[0].init.body.includes("sk-secret"), false);
 });
+
+test("slide notes are kept, and a provider that never answers is reported as slow", async () => {
+  const { slidesIn, askAi } = await import("../../src/adapters/ai.js");
+  assert.deepEqual(slidesIn('{"slides":[{"title":"T","bullets":[],"notes":" say this "}]}'), [{ title: "T", bullets: [], notes: "say this" }]);
+  const fetchFn = async (url, init) => {
+    assert.ok(init.signal);
+    throw Object.assign(new Error("too long"), { name: "TimeoutError" });
+  };
+  await assert.rejects(askAi({ provider: "anthropic", key: "k", model: "", prompt: "p", fetchFn }), /error\.ai\.slow/);
+});
