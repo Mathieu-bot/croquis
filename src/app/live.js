@@ -6,6 +6,7 @@ const MAX_SEALED = 1_000_000; // under the relay's 1 MiB a message
 const BATCH = 300_000; // characters of elements, or of one image, a message: under the limit even uncompressed
 const MAX_PARTS = 30; // about 9 MB of image, above what the editor accepts
 const MAX_ARRIVING = 20; // images half received at once
+const SIGNED = ["scene", "file", "end"]; // what changes the drawing or ends the session: only those who hold the private key may say it
 const stamp = (element) => `${element.version}:${element.versionNonce}`;
 // What others send is theirs to forge: only well-formed values reach the editor.
 const finite = (...values) => values.every(Number.isFinite);
@@ -29,9 +30,17 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
   const context = (s) => `live/${s.room}`;
 
   // Sent in the order asked, whatever each one takes to seal.
+  // The sealed bytes of a message; the ones that change the drawing carry a signature when the room has a signer.
+  async function pack(s, message) {
+    const bytes = new TextEncoder().encode(JSON.stringify(message));
+    const signed = SIGNED.includes(message.type) && s.priv ? new TextEncoder().encode(JSON.stringify({ ...message, sig: await cipher.sign(s.priv, context(s), bytes) })) : bytes;
+    return cipher.seal(s.key, context(s), signed);
+  }
+
   function send(s, message, to = null) {
+    if (SIGNED.includes(message.type) && !s.write) return; // a viewer has nothing to say about the drawing
     s.outgoing = s.outgoing.then(async () => {
-      const sealed = await cipher.seal(s.key, context(s), new TextEncoder().encode(JSON.stringify(message)));
+      const sealed = await pack(s, message);
       if (current !== s) return;
       if (sealed.length > MAX_SEALED) return console.warn(`Too large to send live: ${message.type}`);
       s.connection.send(to, sealed);
@@ -42,7 +51,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     editor.setCollaborators(new Map([...s.peers].map(([id, p]) => [id, { socketId: id, id, username: p.name, pointer: p.pointer, button: p.button, selectedElementIds: p.selected }])));
   }
 
-  const hello = (s, to) => send(s, { type: "hello", name: s.name, host: s.host }, to);
+  const hello = (s, to) => send(s, { type: "hello", name: s.name, host: s.host, write: s.write }, to);
   // A peer not heard from yet may be the host: only a room that is known to lack one says so.
   const tellState = (s, online = true) => onState({ online, hostHere: [...s.peers.values()].some((p) => p.host || p.name === undefined) });
 
@@ -72,9 +81,10 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
   }
 
   const handlers = {
-    hello: (s, peer, { name, host }) => {
+    hello: (s, peer, { name, host, write }) => {
       peer.name = String(name).slice(0, 40);
       peer.host = host === true;
+      peer.write = write !== false;
       publish(s);
       tellState(s);
     },
@@ -124,6 +134,11 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     } catch {
       return; // not sealed for this room: never applied
     }
+    if (s.pub && SIGNED.includes(message?.type)) { // in a signed room, a change nobody with the private key made is not applied
+      const { sig, ...unsigned } = message;
+      if (typeof sig !== "string" || !(await cipher.verify(s.pub, context(s), new TextEncoder().encode(JSON.stringify(unsigned)), sig))) return;
+      message = unsigned;
+    }
     const peer = s.peers.get(from);
     if (current === s && peer) handlers[message?.type]?.(s, peer, message, from);
   }
@@ -143,8 +158,9 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       s.order.push(id);
       s.peers.set(id, {});
       hello(s, id);
-      // The oldest in the room gives the newcomer the drawing, so it is sent once.
-      if (s.order[0] === s.me) {
+      // The oldest of those who can write gives the newcomer the drawing, so it is sent once.
+      const writers = s.order.filter((other) => (other === s.me ? s.write : s.peers.get(other)?.write !== false));
+      if (s.write && writers[0] === s.me) {
         const elements = editor.liveElements();
         queueScene(s, elements, id);
         const files = Object.values(editor.files());
@@ -183,13 +199,14 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
   function tick(s) {
     if (!s.peers.size) return;
     s.ticks++;
+    if (s.dirty && !s.write) s.dirty = false;
     if (s.dirty) {
       s.dirty = false;
       const changed = editor.liveElements().filter((element) => s.known.get(element.id) !== stamp(element));
       for (const element of changed) s.known.set(element.id, stamp(element));
       if (changed.length) queueScene(s, changed);
     }
-    for (const file of Object.values(editor.files())) {
+    for (const file of s.write ? Object.values(editor.files()) : []) {
       if (s.sentFiles.has(file.id)) continue;
       s.sentFiles.add(file.id);
       queueFile(s, file);
@@ -221,7 +238,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     if (!s.host || !s.peers.size) return close();
     // Nothing is saved without the host: the others are told it is over, after what was already sent.
     return s.outgoing
-      .then(async () => s.connection.send(null, await cipher.seal(s.key, context(s), new TextEncoder().encode(JSON.stringify({ type: "end" })))))
+      .then(async () => s.connection.send(null, await pack(s, { type: "end" })))
       .catch((err) => console.error(err))
       .finally(close);
   }
@@ -237,9 +254,12 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     idle: () => Promise.all([current?.outgoing, current?.incoming]),
 
     /** Joins a room; the drawing now open is the one drawn together. */
-    start({ room, token, key, name, host = false }) {
+    /** Whether a link lets its holder change the drawing: a signed room needs the private key; an older link had none. */
+    canWrite: ({ pub, priv }) => !pub || Boolean(priv),
+
+    start({ room, token, key, pub, priv, name, host = false }) {
       stop();
-      const s = { room, key, name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
+      const s = { room, key, pub, priv, write: !pub || Boolean(priv), name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
       current = s;
       s.connection = live.join(room, token, (event) => {
         s.incoming = s.incoming.then(() => current === s && events[event.type]?.(s, event)).catch((err) => console.error(err));

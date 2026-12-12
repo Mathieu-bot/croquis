@@ -8,7 +8,9 @@ import { showDrawingTitle } from "./editor-chrome.js";
 import { showView, showLoading } from "./screens.js";
 import { t } from "./i18n.js";
 
-export const liveAddress = ({ room, token, key }) => `${location.origin}/#live=${room},${token},${key}`;
+export const liveAddress = ({ room, token, key, pub, priv }) => `${location.origin}/#live=${[room, token, key, pub, priv].filter(Boolean).join(",")}`;
+/** The same room, for someone who may only look: the private key stays out. */
+export const liveViewAddress = ({ priv, ...room }) => liveAddress(room);
 
 const nameToWear = () => guestName() || suggestName();
 
@@ -26,11 +28,12 @@ export function showLiveState({ online, hostHere }, guest) {
  * @param {ReturnType<import("../app/live.js").createLiveSession>} deps.session
  * @param {() => Promise<{ room: string, token: string }>} deps.openRoom
  * @param {() => string} deps.newKey
+ * @param {() => Promise<{ publicKey: string, privateKey: string }>} deps.newSigner   keys that decide who may change the drawing
  * @param {() => string | undefined} deps.openPath   the drawing in the editor
  * @param {boolean} deps.available
  * @param {() => void} deps.onChange   the session started or stopped
  */
-export function createLivePanel({ session, openRoom, newKey, openPath, available, onChange }) {
+export function createLivePanel({ session, openRoom, newKey, newSigner, openPath, available, onChange }) {
   let path = null; // the drawing the dialog is about
   let room = null; // the one being drawn in
 
@@ -57,6 +60,8 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
     $("liveLink").value = liveAddress(room);
     $("liveName").value = nameToWear();
     $("liveCopy").replaceChildren(copyButton(liveAddress(room)));
+    $("liveViewLink").value = liveViewAddress(room);
+    $("liveViewCopy").replaceChildren(copyButton(liveViewAddress(room)));
   }
 
   $("tabLink").addEventListener("click", () => showTab(false));
@@ -67,7 +72,8 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
     $("liveError").textContent = "";
     try {
       // A new room every time: an old one may still hold another drawing's guests, whose scene would merge in here.
-      const next = { ...(await openRoom()), key: newKey() };
+      const { publicKey, privateKey } = await newSigner();
+      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey };
       if (openPath() !== asked) return; // another drawing by now: it is not the one to share
       room = next;
       const name = nameToWear();
@@ -118,13 +124,13 @@ export function createLivePanel({ session, openRoom, newKey, openPath, available
 export async function joinLive({ link, editor, session }) {
   showLoading(t("live.joining"));
   try {
-    const name = await askName({ title: t("live.title"), canEdit: true });
+    const name = await askName({ title: t("live.title"), canEdit: session.canWrite(link) });
     const scene = await editor.parse(await editor.emptyDrawing());
     $("editorView").dataset.visit = "edit";
     showDrawingTitle(t("live.drawing"));
     showView("editorView");
-    await editor.mount(t("live.drawing"), scene);
-    $("visitBadge").textContent = t("live.guest");
+    await editor.mount(t("live.drawing"), scene, { readOnly: !session.canWrite(link) });
+    $("visitBadge").textContent = t(session.canWrite(link) ? "live.guest" : "live.viewer");
     session.start({ ...link, name });
     editor.redraw();
   } catch (err) {

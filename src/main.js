@@ -453,7 +453,7 @@ liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket
   showLiveEnd(reason);
   editor.redraw();
 } });
-const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.redraw() });
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.redraw() });
 const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path), onOpen: (path) => livePanel?.show(path) });
 const history = createHistory({
   workspace,

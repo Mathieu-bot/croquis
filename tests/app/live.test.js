@@ -50,7 +50,7 @@ function room() {
 }
 
 // An editor holding elements: the higher version wins, as the real merge does.
-function person(live, name, elements = [], key, host = false) {
+function person(live, name, elements = [], key, host = false, signer = {}) {
   const scene = new Map(elements.map((e) => [e.id, e]));
   const editor = {
     people: new Map(),
@@ -71,7 +71,7 @@ function person(live, name, elements = [], key, host = false) {
   return {
     editor,
     session,
-    start: (roomName = "r") => session.start({ room: roomName, token: "t", key, name, host }),
+    start: (roomName = "r") => session.start({ room: roomName, token: "t", key, name, host, ...signer }),
     draw(element) {
       scene.set(element.id, element);
       session.changed();
@@ -237,4 +237,79 @@ test("a large image arrives whole, and a host who stops takes the guests out", a
   await settle();
   assert.equal(guest.session.active, false);
   assert.equal(guest.editor.closed, "ended");
+});
+
+// A room where only holders of the private key may change the drawing: editors have both halves, viewers the public one.
+async function signedRoom() {
+  const { publicKey, privateKey } = await cipher.newSigner();
+  return { key: cipher.newKey(), editor: { pub: publicKey, priv: privateKey }, viewer: { pub: publicKey } };
+}
+
+test("a viewer sees the drawing and its changes, but what it draws or ends reaches nobody", async () => {
+  const { live } = room();
+  const { key, editor, viewer } = await signedRoom();
+  const host = person(live, "Loutre", [el("a", "plan")], key, true, editor);
+  const mate = person(live, "Renard", [], key, false, editor);
+  const eye = person(live, "Hibou", [], key, false, viewer);
+  host.start();
+  await settle();
+  mate.start();
+  await settle();
+  await host.tick(); // one message a tick: the drawing for the editor, then for the viewer
+  eye.start();
+  await settle();
+  await host.tick();
+  assert.deepEqual(eye.texts(), ["plan"]);
+  assert.deepEqual(mate.texts(), ["plan"]);
+
+  mate.draw(el("b", "by an editor"));
+  await mate.tick();
+  assert.deepEqual(eye.texts(), ["by an editor", "plan"]); // viewers follow what editors do
+  assert.deepEqual(host.texts(), ["by an editor", "plan"]);
+
+  eye.draw(el("c", "by a viewer"));
+  eye.draw(el("a", "plan", 5, { isDeleted: true }));
+  await eye.tick();
+  await host.tick();
+  await mate.tick();
+  assert.deepEqual(host.texts(), ["by an editor", "plan"]);
+  assert.deepEqual(mate.texts(), ["by an editor", "plan"]);
+});
+
+test("a message that is not signed with the room's key, or not signed at all, is refused by every peer", async () => {
+  const { live } = room();
+  const { key, editor, viewer } = await signedRoom();
+  const other = await cipher.newSigner();
+  const host = person(live, "Loutre", [el("a", "plan")], key, true, editor);
+  const forger = person(live, "Pirate", [], key, false, { pub: other.publicKey, priv: other.privateKey }); // knows the room's key, signs with its own
+  const legacy = person(live, "Ancien", [], key, false); // no signature at all
+  host.start();
+  await settle();
+  forger.start();
+  legacy.start();
+  await settle();
+  await host.tick();
+  forger.draw(el("x", "forged"));
+  legacy.draw(el("y", "unsigned"));
+  await forger.tick();
+  await legacy.tick();
+  await host.tick();
+  assert.deepEqual(host.texts(), ["plan"]);
+  assert.equal(host.editor.closed, undefined);
+
+  // The end of a session is the host's word alone.
+  const closing = person(live, "Hibou", [], key, true, viewer);
+  closing.start();
+  await settle();
+  closing.session.stop();
+  await settle();
+  assert.equal(host.editor.closed, undefined);
+});
+
+test("a viewer's editor is told it may not edit", async () => {
+  const { live } = room();
+  const { key, editor, viewer } = await signedRoom();
+  assert.equal(person(live, "a", [], key, false, editor).session.canWrite({ pub: editor.pub, priv: editor.priv }), true);
+  assert.equal(person(live, "b", [], key, false, viewer).session.canWrite({ pub: viewer.pub }), false);
+  assert.equal(person(live, "c", [], key).session.canWrite({}), true); // an older link: no signatures, everyone edits
 });

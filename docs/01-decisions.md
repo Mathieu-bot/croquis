@@ -217,6 +217,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 
 A frame is a slide; they are read by rows from top to bottom, left to right inside a row (`domain/slides.js`). Presenting uses the editor's own read-only and zen modes and the browser's full screen, so there is nothing to keep in step with the drawing. The PDF is written by hand (`adapters/pdf.js`, one JPEG per page): a library for a format this small would cost more than the thirty lines. Left out for now: a phone remote (it would go through the live relay), PowerPoint export, speaker notes.
 
+## D23 — View-only live rooms by signature
+- **Choice:** the host's live dialog gives two links. Both carry the room key (so both read); only the edit link carries the private half of a signing key pair made for the room. Changes to the drawing and the end of the session are signed (ECDSA P-256, WebCrypto) and unsigned or wrongly signed ones are dropped by every peer.
+- **Why:** hiding the editor in a viewer's page would stop nothing, since a viewer holds the room key and the relay carries any frame. A signature makes the limit real without the relay learning anything.
+- **Consequence:** older three-part links still work, unsigned, with everyone editing. A viewer cannot be the one who gives a newcomer the drawing: that falls to the oldest peer who can write.
+
 ## Open questions (settled by a small prototype before the milestone that needs them)
 
 | # | Question | Needed by | Why it matters |

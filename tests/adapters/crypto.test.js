@@ -50,3 +50,15 @@ test("a MAC depends on the key, the purpose and the text; a fingerprint on the t
   }
   assert.equal(await cipher.fingerprint("abc"), "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
 });
+
+test("a signature is made only with the private key, in its own context, over the same bytes", async () => {
+  const { publicKey, privateKey } = await cipher.newSigner();
+  const signature = await cipher.sign(privateKey, "live/r", text);
+  assert.equal(await cipher.verify(publicKey, "live/r", text, signature), true);
+  assert.equal(await cipher.verify(publicKey, "live/other", text, signature), false);
+  assert.equal(await cipher.verify(publicKey, "live/r", new TextEncoder().encode("altered"), signature), false);
+  const stranger = await cipher.newSigner();
+  assert.equal(await cipher.verify(stranger.publicKey, "live/r", text, signature), false);
+  assert.equal(await cipher.verify(publicKey, "live/r", text, "not-a-signature"), false); // refused, not thrown
+  assert.equal(await cipher.verify("not-a-key", "live/r", text, signature), false);
+});
