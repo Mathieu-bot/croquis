@@ -89,7 +89,20 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     notes.value = slide.notes;
     notes.placeholder = t("slides.notesHint");
     notes.setAttribute("aria-label", t("slides.notes"));
-    notes.addEventListener("blur", () => notes.value !== slide.notes && editor.setSlideNotes(slide.id, notes.value));
+    let kept = slide.notes;
+    let pause = 0;
+    const keep = () => {
+      clearTimeout(pause);
+      if (notes.value === kept) return;
+      kept = notes.value;
+      editor.setSlideNotes(slide.id, kept);
+      remote?.changed(); // the phone reads it as it is written
+    };
+    notes.addEventListener("input", () => {
+      clearTimeout(pause);
+      pause = setTimeout(keep, 500);
+    });
+    notes.addEventListener("blur", keep);
     item.append(open, row, notes);
     return { item, thumb };
   }
@@ -113,6 +126,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     }
   }
 
+  $("presentBody").addEventListener("wheel", (e) => e.stopPropagation()); // over a field, the editor would pan the drawing
   setInterval(() => {
     if (inTab()) renderList();
     remote?.changed(); // slides and notes change with the panel closed too

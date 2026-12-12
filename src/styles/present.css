@@ -22,7 +22,9 @@
 .slide-name { flex: 1; min-width: 0; height: 30px; padding: 0 6px; font-weight: 600; font-size: 13px; text-overflow: ellipsis; }
 .slide-notes { width: 100%; padding: 6px 8px; resize: vertical; font-size: 13px; border-color: var(--hover); background: var(--ground); }
 .slide-notes:focus { min-height: 96px; }
-.slide-name:hover { border-color: var(--hover); }
+#slideList .slide-notes { white-space: pre-wrap; field-sizing: content; min-height: 52px; max-height: 200px; } /* the box follows its text; the editor's own rule would keep one line */
+.slide-name { border-color: var(--hover); }
+.slide-name:hover { border-color: var(--muted); }
 .slide-name:focus, .slide-notes:focus { border-color: var(--accent); background: var(--island); outline: none; }
 
 #editorView[data-presenting] .island, #editorView[data-presenting] #pins, #editorView[data-presenting] #commentPopover, #editorView[data-presenting] .layer-ui__wrapper { display: none; }
@@ -32,9 +34,14 @@
 #presenter.awake .present-bar, .present-bar:focus-within { opacity: 1; }
 #presentCount { min-width: 56px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (hover: none) { #presenter .present-bar { opacity: 1; } }
-#remoteBox { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--island); }
-#remoteQr svg { width: 168px; height: 168px; border-radius: 8px; }
-#remoteLink { width: 100%; box-sizing: border-box; }
+/* The code beside its actions, so the slides stay in sight under it. */
+#remoteBox:not([hidden]) { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "hint hint" "qr link" "qr copy" "qr stop"; gap: 8px 12px; align-items: center; flex: none; padding: 12px; border: 1px solid var(--hover); border-radius: var(--radius); }
+#remoteBox p { grid-area: hint; }
+#remoteQr { grid-area: qr; }
+#remoteQr svg { display: block; width: 116px; height: 116px; border-radius: 8px; }
+#remoteLink { grid-area: link; width: 100%; min-width: 0; box-sizing: border-box; }
+#remoteCopy { grid-area: copy; }
+#remoteStop { grid-area: stop; }
 #remoteView:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px; text-align: center; box-sizing: border-box; min-height: 100dvh; }
 #remoteView h1 { margin: 0; font-size: 28px; line-height: 1.2; }
 #remoteCount { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
