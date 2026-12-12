@@ -31,7 +31,9 @@
 .slide-name:focus, .slide-notes:focus { border-color: var(--accent); background: var(--island); outline: none; }
 
 #editorView[data-presenting] .island, #editorView[data-presenting] #pins, #editorView[data-presenting] #commentPopover, #editorView[data-presenting] .layer-ui__wrapper { display: none; }
-#presenter { position: absolute; inset: 0; z-index: 150; }
+#presenter { position: absolute; inset: 0; z-index: 150; overflow: hidden; }
+/* Sits on the slide being shown; its shadow hides the rest of the drawing, the neighbouring slides above all. */
+#presentMask { position: absolute; box-shadow: 0 0 0 200vmax #121212; pointer-events: none; }
 #presentCatcher { position: absolute; inset: 0; }
 .present-bar { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); opacity: 0; transition: opacity .2s; }
 #presenter.awake .present-bar, .present-bar:focus-within { opacity: 1; }
