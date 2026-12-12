@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
   <link rel="stylesheet" href="/src/styles/comments.css?v=308948301a9c">
-  <link rel="stylesheet" href="/src/styles/present.css?v=80d5a309fc25">
+  <link rel="stylesheet" href="/src/styles/present.css?v=2be49c3b6f10">
   <script type="importmap">
 {
   "imports": {
@@ -291,11 +291,6 @@
     </main>
   </div>
 
-  <div class="menu" id="slideMenu" popover>
-    <button class="menu-item" type="button" id="presentPdf"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span data-t="slides.pdf"></span></button>
-    <button class="menu-item" type="button" id="presentPptx"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><span data-t="slides.pptx"></span></button>
-    <button class="menu-item" type="button" id="remoteOpen" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2"/></svg><span data-t="remote.open"></span></button>
-  </div>
   <div class="menu" id="itemMenu" popover>
     <button class="menu-item" id="itemPin"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg><span data-t="menu.pin"></span></button>
     <button class="menu-item" id="itemPresent"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="menu.present"></span></button>
@@ -543,6 +538,12 @@
       </div>
       <ul id="slideList"></ul>
       <p class="error" id="slideError" role="alert"></p>
+      <!-- Inside the panel, so the editor does not take a click in it for a click outside, which closes the panel. -->
+      <div class="menu" id="slideMenu" popover>
+      <button class="menu-item" type="button" id="presentPdf"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span data-t="slides.pdf"></span></button>
+      <button class="menu-item" type="button" id="presentPptx"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><span data-t="slides.pptx"></span></button>
+      <button class="menu-item" type="button" id="remoteOpen" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2"/></svg><span data-t="remote.open"></span></button>
+    </div>
     </div>
     <div id="commentsBody">
       <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M70 18c44-3 88-2 132 1 2 28 1 56-1 84-44 2-88 1-132-1-2-28-1-56 1-84z"/><path pathLength="100" stroke="#ff8787" d="M110 50a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M119 59v18"/><path pathLength="100" stroke="#fcc419" d="M92 86c14-6 26 3 44-2"/><path pathLength="100" stroke="#4dabf7" d="M236 28h90q12 0 12 12v24q0 12-12 12h-52l-18 16v-16h-20q-12 0-12-12V40q0-12 12-12z"/><path pathLength="100" stroke="#b197fc" d="M250 46h60M250 60h36"/><path pathLength="100" stroke="#ffa94d" d="M360 30l9-9M366 48h16"/></svg>

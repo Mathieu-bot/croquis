@@ -1,4 +1,7 @@
 /* Presentations: the slides tab of the side panel, and the full-screen show. */
+/* The editor's tab containers keep their content's height by default: without these, a long list is clipped, not scrolled. */
+.sidebar-tabs-root, .sidebar-tabs-root > [role="tabpanel"] { min-height: 0; }
+.skizz-tab { height: 100%; }
 #presentBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; overflow-y: auto; }
 #presentBody p { margin: 0; font-size: 13px; color: var(--muted); }
 #presentBody .art { height: 84px; flex: none; }
