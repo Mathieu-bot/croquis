@@ -34,3 +34,11 @@ test("a text is shrunk before it is cut, and a word wider than its box is broken
   assert.match(fit(words(200), { width: 200, height: 40, size: 20, min: 14 }).text, /…$/);
   assert.ok(fit("x".repeat(200), { width: 100, height: 200, size: 20, min: 12 }).text.split("\n").every((l) => l.length * 0.6 * 12 <= 100 + 0.01));
 });
+
+test("an emoji is one picture: it keeps the size of its circle", () => {
+  for (const icon of ["🌊", "🕸\uFE0F", "🛍\uFE0F", "👨‍👩‍👧"]) {
+    const drawn = layoutSlide({ layout: "cover", icon, title: "T" }, { x: 0, y: 0, key: "s" }).find((e) => e.type === "text");
+    assert.equal(drawn.text, icon);
+    assert.equal(drawn.fontSize, 75, icon);
+  }
+});

@@ -12,7 +12,10 @@ const CHAR = 0.6; // average width of a letter for a font size of 1, a little ge
 const INK = "#1e1e1e";
 const PALETTE = [["#e7f5ff", "#1971c2"], ["#ebfbee", "#2f9e44"], ["#fff9db", "#f08c00"], ["#fff0f6", "#c2255c"], ["#f3f0ff", "#6741d9"], ["#e6fcf5", "#0c8599"]];
 
-const widthOf = (text) => [...text].reduce((sum, c) => sum + (c.codePointAt(0) > 0x2e80 ? 1.8 : CHAR), 0);
+// By what is seen: an emoji is several code points and still one picture.
+const segmenter = new Intl.Segmenter();
+const characters = (text) => Array.from(segmenter.segment(text), (s) => s.segment);
+const widthOf = (text) => characters(text).reduce((sum, c) => sum + (c.codePointAt(0) > 0x2e80 || /\p{Extended_Pictographic}/u.test(c) && c.length > 1 ? 1.4 : CHAR), 0);
 
 function wrap(text, size, width) {
   const lines = [];
@@ -26,8 +29,8 @@ function wrap(text, size, width) {
       }
       if (line) lines.push(line);
       line = word;
-      while (widthOf(line) * size > width && [...line].length > 1) { // one word wider than the box
-        const letters = [...line];
+      while (widthOf(line) * size > width && characters(line).length > 1) { // one word wider than the box
+        const letters = characters(line);
         let n = letters.length - 1;
         while (n > 1 && widthOf(letters.slice(0, n).join("")) * size > width) n--;
         lines.push(letters.slice(0, n).join(""));

@@ -43,7 +43,7 @@ export function mermaidIn(text) {
 
 const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json code block, shaped {"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
   + 'layout is "cover" (opening slide: icon, title, subtitle, no items), "cards" (2 to 6 ideas side by side), "steps" (a process or a timeline, 2 to 5 items in order) or "list" (up to 5 points). '
-  + 'Vary the layouts, and open with a cover when there are several slides. Give every slide and every item one fitting emoji, so that each idea is remembered by its picture. '
+  + 'Never use the same layout on two slides in a row, and open with a cover when there are several slides. Give every slide and every item one fitting emoji, so that each idea is remembered by its picture. '
   + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. notes are one or two sentences for the speaker. '
   + 'Make as many slides as the request asks for (4 to 8 when it does not say, never more than 12), all written in the language of the request.';
 const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
@@ -55,7 +55,9 @@ const words = (value, max) => (typeof value === "string" ? value.trim().slice(0,
 // One emoji, or nothing: a model sometimes puts a word there.
 const emoji = (value) => {
   const [first] = new Intl.Segmenter().segment(words(value, 16));
-  return first && /\p{Extended_Pictographic}/u.test(first.segment) ? first.segment : "";
+  if (!first || !/\p{Extended_Pictographic}/u.test(first.segment)) return "";
+  // Some (🕸, 🍽, 🛡) are drawn as small black signs unless asked for in colour.
+  return /\p{Emoji_Presentation}|\uFE0F/u.test(first.segment) ? first.segment : `${first.segment}\uFE0F`;
 };
 const without = (object) => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== ""));
 
