@@ -116,6 +116,23 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
     });
   }
 
+  function askDuplicate({ path }) {
+    const taken = new Set(workspace.visibleDrawings().map((d) => d.path));
+    const nameOf = (n) => `${drawingName(path)} ${t(n === 1 ? "dialog.copySuffix" : "dialog.copySuffixN", { n })}`;
+    let copy = 1;
+    while (taken.has(drawingPath(folderOf(path), nameOf(copy)))) copy++; // "(copy)", then "(copy 2)"…
+    openDialog({
+      art: "rename",
+      title: t("dialog.duplicateDrawing"),
+      name: nameOf(copy),
+      folder: folderOf(path),
+      folderLabel: t("dialog.in"),
+      confirm: t("dialog.duplicate"),
+      busy: t("dialog.duplicating"),
+      action: ({ name, folder }) => workspace.duplicateDrawing(path, drawingPath(folder, name)),
+    });
+  }
+
   function askDelete({ kind, path }) {
     const isFolder = kind === "folder";
     const inside = workspace.visibleDrawings().filter((d) => isInside(d.path, path)).length;
@@ -136,5 +153,5 @@ export function createDialog({ workspace, engine, onChanged, sharingNote = () =>
     openDialog({ art: "join", title: t("dialog.joinTitle", { name }), text: t("dialog.joinText"), confirm: t("dialog.join"), busy: t("dialog.joining"), action: join });
   }
 
-  return { askNewDrawing, askNewFolder, askRename, askDelete, askJoin };
+  return { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete, askJoin };
 }
