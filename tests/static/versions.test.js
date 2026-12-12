@@ -41,14 +41,14 @@ test("one version per package across the page", () => {
   for (const [name, seen] of versions) assert.equal(new Set([...seen].map((v) => v.split(" ")[0])).size, 1, `${name}: ${[...seen].join(", ")}`);
 });
 
-test("the Content-Security-Policy allows only this site, esm.sh, the GitHub API, GitHub profile pictures, the library catalog and the four AI providers", () => {
+test("the Content-Security-Policy allows only this site, esm.sh, the GitHub API, GitHub profile pictures, the library catalog the four AI providers and Cloudflare's page counter", () => {
   const csp = read(join(ROOT, "index.html")).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const hosts = new Set(csp.split(/[\s;]+/).filter((s) => /^https?:/.test(s)));
-  assert.deepEqual([...hosts].sort(), ["https://api.anthropic.com", "https://api.github.com", "https://api.openai.com", "https://avatars.githubusercontent.com", "https://esm.sh", "https://generativelanguage.googleapis.com", "https://libraries.excalidraw.com", "https://openrouter.ai"]);
+  assert.deepEqual([...hosts].sort(), ["https://api.anthropic.com", "https://api.github.com", "https://api.openai.com", "https://avatars.githubusercontent.com", "https://cloudflareinsights.com", "https://esm.sh", "https://generativelanguage.googleapis.com", "https://libraries.excalidraw.com", "https://openrouter.ai", "https://static.cloudflareinsights.com"]);
   assert.match(csp, /img-src 'self' data: blob: https:\/\/avatars\.githubusercontent\.com;/, "profile pictures are images only");
-  assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh https:\/\/libraries\.excalidraw\.com https:\/\/api\.anthropic\.com https:\/\/api\.openai\.com https:\/\/generativelanguage\.googleapis\.com https:\/\/openrouter\.ai wss:\/\/skizz-live\.hei-tafita-2\.workers\.dev;/, "the page talks only to its own server, GitHub, esm.sh, the library catalog, the AI providers and the live relay");
+  assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh https:\/\/libraries\.excalidraw\.com https:\/\/api\.anthropic\.com https:\/\/api\.openai\.com https:\/\/generativelanguage\.googleapis\.com https:\/\/openrouter\.ai https:\/\/cloudflareinsights\.com wss:\/\/skizz-live\.hei-tafita-2\.workers\.dev;/, "the page talks only to its own server, GitHub, esm.sh, the library catalog, the AI providers and the live relay");
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
-  assert.match(csp, /script-src 'self' https:\/\/esm\.sh 'sha256-[A-Za-z0-9+/]+=*';/, "scripts: this site, esm.sh and the import map's hash only");
+  assert.match(csp, /script-src 'self' https:\/\/esm\.sh https:\/\/static\.cloudflareinsights\.com 'sha256-[A-Za-z0-9+/]+=*';/, "scripts: this site, esm.sh, Cloudflare's counter and the import map's hash only");
 });
 
 test("index.html is stamped with the current hash of every module (run npm run stamp)", async () => {

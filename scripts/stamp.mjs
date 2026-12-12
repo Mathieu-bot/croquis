@@ -43,7 +43,7 @@ export function stampedHtml(html = readFileSync(join(ROOT, "index.html"), "utf8"
   if (before < 0 || after < END.length) throw new Error(`index.html needs the markers ${START} and ${END}`);
   return (html.slice(0, before) + block + html.slice(after))
     // An inline import map runs only if the Content-Security-Policy names its hash.
-    .replace(/script-src 'self' https:\/\/esm\.sh[^;]*;/, `script-src 'self' https://esm.sh 'sha256-${hash(importMap, "base64")}';`)
+    .replace(/script-src 'self' https:\/\/esm\.sh[^;]*;/, `script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-${hash(importMap, "base64")}';`)
     .replace(/<script type="module" src="[^"]*"><\/script>/, `<script type="module" src="${versioned["/src/main.js"]}"></script>`);
 }
 

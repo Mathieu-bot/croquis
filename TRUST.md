@@ -16,6 +16,7 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Never kept:** IP address, user agent, name, login, drawing, file name.
 - **Accounts** are counted through a keyed hash of the account number, different for each day and each month. The "since the beginning" count uses one stable hash per account: a pseudonym, which only the key's holder could test against an account number.
 - **Turn it off:** Do Not Track and Global Privacy Control are obeyed: nothing is sent or kept. The report of a visit leaves 15 seconds after it opens.
+- **Page views are also counted by Cloudflare Web Analytics**, with no cookie and no identifier, from a script loaded only when your browser does not ask not to be tracked (the same Do Not Track and Global Privacy Control rule). Cloudflare is where Skizz is hosted.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
 ## Your own AI key
