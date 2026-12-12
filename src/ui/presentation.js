@@ -76,6 +76,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     const slides = editor.slides();
     $("slideEmpty").hidden = slides.length > 0;
     $("slideActions").hidden = slides.length === 0;
+    $("slideMore").hidden = slides.length === 0;
     const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version, s.notes]));
     if (signature === shown) return;
     shown = signature;
@@ -151,6 +152,24 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   $("presentExit").addEventListener("click", stop);
   $("presentStart").addEventListener("click", () => start(0));
 
+  $("slideCreate").addEventListener("click", () => {
+    $("slideError").textContent = "";
+    try {
+      editor.addSlide(t("slides.default", { number: editor.slides().length + 1 }));
+      renderList();
+    } catch (err) {
+      console.error(err);
+      $("slideError").textContent = describeError(err);
+    }
+  });
+  $("slideMore").addEventListener("click", () => {
+    const menu = $("slideMenu");
+    menu.showPopover();
+    const rect = $("slideMore").getBoundingClientRect();
+    menu.style.top = `${Math.min(rect.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+    menu.style.left = `${Math.max(8, rect.right - menu.offsetWidth)}px`;
+  });
+
   // A file of the slides, made in the page and saved by the browser.
   const download = (button, make, extension, type) => button.addEventListener("click", () => runBusy(button, t("slides.fileBusy"), async () => {
     $("slideError").textContent = "";
@@ -163,6 +182,8 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     } catch (err) {
       console.error(err);
       $("slideError").textContent = describeError(err);
+    } finally {
+      $("slideMenu").hidePopover();
     }
   }));
   download($("presentPdf"), () => editor.slidesPdf(), "pdf", "application/pdf");
@@ -193,6 +214,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
         $("remoteQr").replaceChildren(await phone.qr(address));
         $("remoteBox").hidden = false;
         $("remoteOpen").hidden = true;
+        $("slideMenu").hidePopover();
       } catch (err) {
         console.error(err);
         closeRemote();

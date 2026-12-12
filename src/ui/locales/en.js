@@ -187,6 +187,8 @@ export default {
   "slides.notes": "Speaker notes",
   "slides.notesHint": "What to say on this slide",
   "slides.default": "Slide {number}",
+  "slides.create": "Create slide",
+  "slides.more": "More actions",
   "slides.previous": "Previous slide",
   "slides.next": "Next slide",
   "slides.exit": "End the presentation",

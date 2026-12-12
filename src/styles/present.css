@@ -34,3 +34,9 @@
 #remoteNotes { margin: 0; max-width: 40ch; font-size: 20px; line-height: 1.5; text-align: left; white-space: pre-wrap; }
 .remote-buttons { display: flex; gap: 12px; width: 100%; max-width: 480px; }
 .remote-buttons button { flex: 1; height: 96px; font-size: 22px; }
+
+/* The panel's own header: title in the accent colour, the main action, then the menu. */
+.panel-head { display: flex; align-items: center; gap: 8px; }
+.panel-head h3 { flex: 1; margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
+.panel-head .small { height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.panel-head .glyph { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
