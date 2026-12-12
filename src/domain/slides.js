@@ -40,8 +40,16 @@ export function moveSlide(elements, id, by) {
   if (from < 0 || to < 0 || to >= slides.length) return elements;
   const [a, b] = [from, to].map((i) => elements.find((e) => e.id === slides[i].id));
   const shifts = new Map([[a.id, { dx: b.x - a.x, dy: b.y - a.y }], [b.id, { dx: a.x - b.x, dy: a.y - b.y }]]);
+  // What was drawn on a frame before it existed, or put there by the AI, belongs to no frame: it goes by where it lies.
+  const under = (e) => {
+    if (e.frameId || isFrame(e)) return undefined;
+    const x = e.x + (e.width ?? 0) / 2;
+    const y = e.y + (e.height ?? 0) / 2;
+    const frame = [a, b].find((f) => x >= f.x && x <= f.x + f.width && y >= f.y && y <= f.y + f.height);
+    return frame && shifts.get(frame.id);
+  };
   return elements.map((e) => {
-    const shift = shifts.get(e.id) ?? shifts.get(e.frameId);
+    const shift = shifts.get(e.id) ?? shifts.get(e.frameId) ?? under(e);
     return shift ? { ...e, x: e.x + shift.dx, y: e.y + shift.dy, version: (e.version ?? 0) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() } : e;
   });
 }

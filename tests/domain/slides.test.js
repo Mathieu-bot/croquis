@@ -35,14 +35,15 @@ test("speaker notes come from the frame, and a change of them is a change of the
 test("moving a slide trades two frames' places, with what is inside them", async () => {
   const { moveSlide } = await import("../../src/domain/slides.js");
   const elements = [
-    { id: "a", type: "frame", x: 0, y: 0, height: 100, version: 1 },
+    { id: "a", type: "frame", x: 0, y: 0, width: 200, height: 100, version: 1 },
     { id: "ta", type: "text", frameId: "a", x: 10, y: 10, version: 1 },
-    { id: "b", type: "frame", x: 500, y: 0, height: 100, version: 1 },
-    { id: "free", type: "text", x: 7, y: 7, version: 1 },
+    { id: "b", type: "frame", x: 500, y: 0, width: 200, height: 100, version: 1 },
+    { id: "loose", type: "rectangle", x: 520, y: 20, width: 40, height: 40, version: 1 },
+    { id: "free", type: "text", x: 900, y: 7, version: 1 },
   ];
   const moved = moveSlide(elements, "a", 1);
   assert.deepEqual(slidesOf(moved).map((s) => s.id), ["b", "a"]);
-  assert.deepEqual(moved.map((e) => e.x), [500, 510, 0, 7]);
+  assert.deepEqual(moved.map((e) => e.x), [500, 510, 0, 20, 900]);
   assert.equal(moveSlide(elements, "a", -1), elements);
   assert.equal(moveSlide(elements, "b", 1), elements);
 });
