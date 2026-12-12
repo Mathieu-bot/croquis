@@ -187,6 +187,8 @@ export default {
   "slides.notes": "Notes de l’orateur",
   "slides.notesHint": "Ce qu’il faut dire sur cette diapo",
   "slides.default": "Diapo {number}",
+  "slides.create": "Créer une diapo",
+  "slides.more": "Autres actions",
   "slides.previous": "Diapo précédente",
   "slides.next": "Diapo suivante",
   "slides.exit": "Terminer la présentation",

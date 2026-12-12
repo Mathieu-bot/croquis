@@ -218,6 +218,22 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api.setViewport({ target: placed, fit: "scale-down", animation: { duration: 300 } });
     },
 
+    /** A new empty slide: a 16:9 frame after the last one, or in the middle of the view when there is none. */
+    addSlide(name) {
+      const elements = api.getSceneElementsIncludingDeleted();
+      const last = slidesOf(elements).at(-1);
+      const frames = last && elements.find((e) => e.id === last.id);
+      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
+      const size = frames ? { width: frames.width, height: frames.height } : { width: 960, height: 540 };
+      const at = frames
+        ? { x: frames.x + frames.width + 80, y: frames.y }
+        : { x: width / 2 / zoom.value - scrollX - size.width / 2, y: height / 2 / zoom.value - scrollY - size.height / 2 };
+      const [frame] = loaded.convertToExcalidrawElements([{ type: "frame", name, children: [], ...at, ...size }]);
+      api.updateScene({ elements: [...elements, frame], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.setViewport({ target: frame, fit: "contain", animation: { duration: 300 } });
+      return frame.id;
+    },
+
     /** Speaker notes: kept in the frame itself, so they save and travel with the drawing. */
     setSlideNotes(id, notes) {
       api?.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id
