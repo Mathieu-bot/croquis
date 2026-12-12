@@ -322,6 +322,14 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api.updateScene({ elements, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
     },
 
+    /** Where a slide is on the page now, or null. */
+    slideBox(id) {
+      const frame = api?.getSceneElements().find((e) => e.id === id);
+      if (!frame) return null;
+      const { zoom, scrollX, scrollY, offsetLeft, offsetTop } = api.getAppState();
+      return { x: (frame.x + scrollX) * zoom.value + offsetLeft, y: (frame.y + scrollY) * zoom.value + offsetTop, width: frame.width * zoom.value, height: frame.height * zoom.value };
+    },
+
     /** Brings a slide to fill the screen. */
     showSlide(id, { animate = true } = {}) {
       const frame = api?.getSceneElements().find((e) => e.id === id);

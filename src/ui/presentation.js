@@ -168,6 +168,18 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     sleep = setTimeout(() => $("presenter").classList.remove("awake"), AWAKE);
   }
 
+  // The mask follows the slide, through the move from one to the next and a change of window.
+  function frameSlide() {
+    if (!presentation.active) return;
+    const box = editor.slideBox?.(presentation.current().id);
+    if (box) {
+      const page = $("presenter").getBoundingClientRect();
+      Object.assign($("presentMask").style, { left: `${box.x - page.left}px`, top: `${box.y - page.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    }
+    globalThis.requestAnimationFrame?.(frameSlide);
+  }
+  globalThis.addEventListener?.("resize", () => presentation.active && editor.showSlide(presentation.current().id, { animate: false }));
+
   function start(from = 0) {
     if (!presentation.start(from)) return false;
     editor.closeSidebar();
@@ -175,6 +187,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     $("presenter").hidden = false;
     showCount();
     wake();
+    frameSlide();
     $("editorView").requestFullscreen?.()?.catch(() => {}); // refused: it still presents, in the window
     return true;
   }
