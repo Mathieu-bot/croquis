@@ -1,0 +1,100 @@
+// The call bar, shown while drawing together: join with the voice, mute, share the screen, leave.
+// What others say plays from small video tiles (a shared screen is the picture; a voice alone is hidden but still heard).
+import { $, runBusy, svgIcon } from "./dom.js";
+import { describeError } from "./shell.js";
+import { t } from "./i18n.js";
+
+const ICON = { fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" };
+const MIC = "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
+const MIC_OFF = "M3 3l18 18M9 9v3a3 3 0 0 0 5 2M15 10V6a3 3 0 0 0-5.6-1.5M5 11a7 7 0 0 0 11 5.6M12 18v3";
+const SCREEN = "M3 5h18v11H3zM8 20h8M12 16v4";
+const HANG = "M3 15c5-5 13-5 18 0l-3 3-3-2v-3a9 9 0 0 0-6 0v3l-3 2z";
+
+/**
+ * @param {object} deps
+ * @param {ReturnType<import("../app/call.js").createCall>} deps.call
+ * @param {{ active: boolean, room: object | null }} deps.session   the live session the call rides on
+ */
+export function createCallBar({ call, session }) {
+  const join = $("callJoin");
+  const bar = $("callBar");
+  let view = { active: false, peers: [] };
+
+  const icon = (button, path) => button.replaceChildren(svgIcon(path, ICON));
+  const label = (button, key) => {
+    button.title = t(key);
+    button.setAttribute("aria-label", t(key));
+  };
+
+  function render() {
+    const { active, muted, sharing, listening, peers } = view;
+    join.hidden = active;
+    for (const id of ["callMute", "callShare", "callLeave"]) $(id).hidden = !active;
+    $("callMute").setAttribute("aria-pressed", String(muted));
+    $("callMute").disabled = listening;
+    icon($("callMute"), muted ? MIC_OFF : MIC);
+    label($("callMute"), muted ? "call.unmute" : "call.mute");
+    $("callShare").setAttribute("aria-pressed", String(sharing));
+    label($("callShare"), sharing ? "call.stopShare" : "call.share");
+    $("callNote").textContent = active && listening ? t("call.listening") : "";
+    const tiles = peers.filter((p) => p.stream).map((p) => {
+      const old = $("callStage").querySelector(`[data-peer="${p.id}"]`);
+      const video = old ?? Object.assign(document.createElement("video"), { autoplay: true, playsInline: true });
+      video.dataset.peer = p.id;
+      if (video.srcObject !== p.stream) video.srcObject = p.stream;
+      video.hidden = !p.stream.getVideoTracks().some((track) => track.readyState !== "ended");
+      return video;
+    });
+    $("callStage").replaceChildren(...tiles);
+    $("callStage").hidden = !tiles.some((video) => !video.hidden);
+  }
+
+  function setView(next) {
+    view = next;
+    if (next.error) $("callNote").textContent = describeError(next.error);
+    else render();
+    if (next.error) {
+      view = { ...next, error: undefined };
+      for (const id of ["callMute", "callShare", "callLeave"]) $(id).hidden = true;
+      join.hidden = false;
+    }
+  }
+
+  icon(join, MIC);
+  label(join, "call.join");
+  icon($("callShare"), SCREEN);
+  icon($("callLeave"), HANG);
+  label($("callLeave"), "call.leave");
+
+  render();
+
+  const fail = (err) => {
+    console.error(err);
+    $("callNote").textContent = describeError(err);
+  };
+
+  join.addEventListener("click", () => runBusy(join, "", async () => {
+    $("callNote").textContent = "";
+    const room = session.room;
+    if (room) await call.join(room).catch(fail);
+  }));
+  $("callMute").addEventListener("click", () => call.mute(!view.muted));
+  $("callShare").addEventListener("click", () => runBusy($("callShare"), "", async () => {
+    try {
+      await (view.sharing ? call.stopScreen() : call.shareScreen());
+    } catch (err) {
+      if (err?.name !== "NotAllowedError") fail(err); // closing the browser's picker is not an error
+    }
+  }));
+  $("callLeave").addEventListener("click", () => call.leave());
+
+  return {
+    setView,
+    /** Shown only while the drawing is shared live; ending the session ends the call. */
+    sync() {
+      const live = Boolean(session.active);
+      bar.hidden = !live;
+      if (!live && call.active) call.leave();
+    },
+  };
+}

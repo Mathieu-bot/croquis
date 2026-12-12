@@ -250,6 +250,11 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       return current !== null;
     },
 
+    /** What a call needs to ride the same room. */
+    get room() {
+      return current && { room: current.room, token: current.token, key: current.key };
+    },
+
     /** Resolves once what has been sent or received so far is done. */
     idle: () => Promise.all([current?.outgoing, current?.incoming]),
 
@@ -259,7 +264,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
 
     start({ room, token, key, pub, priv, name, host = false }) {
       stop();
-      const s = { room, key, pub, priv, write: !pub || Boolean(priv), name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
+      const s = { room, token, key, pub, priv, write: !pub || Boolean(priv), name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
       current = s;
       s.connection = live.join(room, token, (event) => {
         s.incoming = s.incoming.then(() => current === s && events[event.type]?.(s, event)).catch((err) => console.error(err));
