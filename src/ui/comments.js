@@ -275,12 +275,15 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     const row = element("div", "reactions");
     const mine = (authors) => Boolean(me()) && authors.some((author) => normalized(author) === normalized(me()));
     const toggle = (emoji, on) => runBusy(row, "", async () => {
+      row.setAttribute("aria-busy", "true"); // the row dims and ignores clicks until the server has answered
       try {
         await comments.react(comment.space, comment.parentId ?? comment.id, comment.id, emoji, on, signedIn() ? undefined : guestName());
         await refresh();
       } catch (err) {
         console.error(err);
         $("commentHint").textContent = describeError(err);
+      } finally {
+        row.removeAttribute("aria-busy");
       }
     });
     for (const { emoji, authors } of comment.reactions) {
@@ -301,10 +304,17 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     for (const emoji of REACTIONS) {
       const choice = element("button", "chip", emoji);
       choice.type = "button";
-      choice.addEventListener("click", () => toggle(emoji, !mine(comment.reactions.find((r) => r.emoji === emoji)?.authors ?? [])));
+      choice.addEventListener("click", () => {
+        picker.hidden = true;
+        toggle(emoji, !mine(comment.reactions.find((r) => r.emoji === emoji)?.authors ?? []));
+      });
       picker.append(choice);
     }
-    more.addEventListener("click", () => (picker.hidden = !picker.hidden));
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () => {
+      picker.hidden = !picker.hidden;
+      more.setAttribute("aria-expanded", String(!picker.hidden));
+    });
     row.append(more, picker);
     return row;
   }
@@ -375,6 +385,13 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     $("commentPopover").querySelector(".messages").replaceChildren(...[thread, ...thread.replies].map(entry));
   }
 
+  // "👍 2 ❤️ 1" over a whole thread, for the side list where a card cannot hold buttons.
+  function reactionSummary(messages) {
+    const counts = new Map();
+    for (const { reactions } of messages) for (const { emoji, authors } of reactions) counts.set(emoji, (counts.get(emoji) ?? 0) + authors.length);
+    return [...counts].map(([emoji, n]) => `${emoji} ${n}`).join("  ");
+  }
+
   function card(thread) {
     const item = element("li");
     const button = element("button", "card");
@@ -387,6 +404,8 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
       button.querySelector(".comment-head").append(lock);
     }
     if ([thread, ...thread.replies].some((c) => mentions(c.text, me()))) button.append(element("small", "mentioned-note", t("comments.mentionsYou")));
+    const summary = reactionSummary([thread, ...thread.replies]);
+    if (summary) button.append(element("small", "reaction-summary", summary));
     if (thread.replies.length) button.append(element("small", "replies", plural("comments.replies", thread.replies.length)));
     button.addEventListener("click", () => {
       if (thread.at) editor.focusOn(thread.at);

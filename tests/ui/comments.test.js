@@ -217,3 +217,12 @@ test("a reader reacts with an emoji from the picker, and takes it back by pressi
   chip.click();
   await until(() => !popover.querySelector(".reactions").querySelectorAll(".chip").some((c) => /^👍 \d/.test(c.textContent)));
 });
+
+test("the side list shows a thread's reactions, since a card cannot hold buttons", async () => {
+  const { $, mine, space, refresh } = await sharedDrawing({ signedIn: () => true, me: () => "alice" });
+  await mine.add(space, { text: "Bonjour", at: { x: 1, y: 2 } });
+  const [first] = await mine.list(space);
+  await mine.react(space, first.id, first.id, "👍", true, "alice");
+  refresh();
+  await until(() => $("commentList").querySelectorAll(".reaction-summary").some((s) => /👍 1/.test(s.textContent)));
+});
