@@ -2,6 +2,7 @@
 
 import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
+import { themeOf } from "../domain/slide-themes.js";
 import { layoutSlide, paginate, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
@@ -137,9 +138,11 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     return svg;
   }
 
+  const FAMILIES = { hand: "Excalifont", normal: "Nunito", code: "Comic Shanns" };
+
   // Widths in the font the editor writes with, so that a text wraps where it will really be drawn.
-  async function measurer(text) {
-    const font = "100px Excalifont";
+  async function measurer(family, text) {
+    const font = `100px "${family}"`;
     await document.fonts.load(font, text).catch(() => {}); // unavailable: the fallback is what would be drawn too
     const context = document.createElement("canvas").getContext("2d");
     context.font = `${font}, Xiaolai, sans-serif, Segoe UI Emoji`;
@@ -268,8 +271,14 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     /** An outline as slides: one frame each with its title and bullets, after the last slide. One undo step. */
     async insertSlides(outline) {
-      const measure = await measurer(JSON.stringify(outline));
-      const pages = outline.flatMap((slide) => paginate(slide, measure));
+      const written = JSON.stringify(outline);
+      const measures = new Map();
+      for (const slide of outline) {
+        const { font } = themeOf(slide.theme);
+        if (!measures.has(font)) measures.set(font, await measurer(FAMILIES[font], written));
+      }
+      const measureOf = (slide) => measures.get(themeOf(slide.theme).font);
+      const pages = outline.flatMap((slide) => paginate(slide, measureOf(slide)));
       const elements = api.getSceneElementsIncludingDeleted();
       const last = slidesOf(elements).at(-1);
       const frame = last && elements.find((e) => e.id === last.id);
@@ -280,7 +289,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const skeleton = [];
       pages.forEach((slide, i) => {
         const key = `slide${Date.now().toString(36)}-${i}`; // ids are kept, so a second deck must not repeat the first
-        const inside = layoutSlide(slide, { x, y, key, measure });
+        const inside = layoutSlide(slide, { x, y, key, measure: measureOf(slide) });
         skeleton.push(...inside, { type: "frame", name: slide.name, children: inside.map((e) => e.id), x, y, ...size });
         x += size.width + 80;
       });

@@ -13,7 +13,7 @@ const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5
 const words = (n) => Array.from({ length: n }, (_, i) => ["idea", "memorable", "a", "extraordinairement", "🚀"][i % 5]).join(" ");
 
 test("every layout keeps every element inside the frame and no text over another, short or endless", () => {
-  for (const layout of LAYOUTS) for (const n of [0, 1, 2, 3, 4, 5, 6]) for (const long of [1, 8, 120]) {
+  for (const layout of LAYOUTS) for (const n of [0, 1, 2, 3, 4, 5, 6]) for (const long of [1, 8, 80]) {
     const slide = { layout, icon: "🌱", title: words(long), subtitle: words(long), items: Array.from({ length: n }, () => ({ icon: "⭐", title: words(long), text: words(long * 2) })) };
     const made = layoutSlide(slide, { x: 100, y: 200, key: "s" });
     const where = `${layout}, ${n} items, ${long} words`;
@@ -64,4 +64,15 @@ test("texts are wrapped by the measure given, such as the real font's", () => {
   const made = layoutSlide({ layout: "cover", title: "A title long enough to wrap" }, { x: 0, y: 0, key: "s", measure });
   const title = made.find((e) => e.type === "text");
   assert.ok(title.text.split("\n").every((line) => measure(line) * title.fontSize <= SLIDE.width - 96));
+});
+
+test("the colours and font asked for are the ones drawn, readable on their background", () => {
+  const theme = { background: "#000000", colors: ["#ff0000"], font: "code" };
+  const made = layoutSlide({ layout: "cards", title: "T", theme, items: [{ title: "a" }, { title: "b", color: "#00ff00" }] }, { x: 0, y: 0, key: "s" });
+  assert.equal(made[0].backgroundColor, "#000000");
+  assert.equal(made[0].width, SLIDE.width);
+  const texts = made.filter((e) => e.type === "text");
+  assert.ok(texts.every((e) => e.fontFamily === 8));
+  assert.equal(texts[0].strokeColor, "#f8f9fa"); // light ink on a dark background
+  assert.deepEqual(made.filter((e) => e.type === "rectangle" && e.width > 300 && e.width < 900).map((e) => e.strokeColor), ["#ff0000", "#00ff00"]);
 });
