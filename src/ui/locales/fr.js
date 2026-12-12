@@ -157,6 +157,8 @@ export default {
   "call.share": "Partager ton écran",
   "call.stopShare": "Arrêter le partage d’écran",
   "call.listening": "Écoute seulement : le micro n’est pas autorisé.",
+  "call.people.one": "{n} dans l’appel",
+  "call.people.other": "{n} dans l’appel",
   "error.call.full": "L’appel est complet : quatre personnes au plus peuvent parler en même temps.",
   "ai.menu": "Schéma à partir d’une phrase (IA)",
   "ai.title": "Schéma à partir d’une phrase",

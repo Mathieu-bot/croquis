@@ -8,12 +8,12 @@ installFakeDom();
 const { createCallBar } = await import("../../src/ui/call.js");
 initLanguage({ getItem: () => null }, ["en"]);
 
-function setup(live = true) {
+function setup(live = true, chime = () => {}) {
   const { $ } = installFakeDom();
   const log = [];
   const call = { active: false, join: async (room) => log.push(["join", room.room]), leave: () => log.push("leave"), mute: (on) => log.push(["mute", on]), shareScreen: async () => log.push("share"), stopScreen: async () => log.push("stopShare") };
   const session = { active: live, room: { room: "r", token: "t", key: "k" } };
-  const bar = createCallBar({ call, session });
+  const bar = createCallBar({ call, session, chime });
   bar.sync();
   return { $, bar, call, log, session };
 }
@@ -51,4 +51,17 @@ test("a session that ends takes the call with it, and a listener cannot mute", (
   assert.equal($("callBar").hidden, true);
   bar.setView({ active: true, muted: false, sharing: false, listening: true, peers: [] });
   assert.equal($("callMute").disabled, true);
+});
+
+test("each event of the call has its own tone, and the bar counts the people in it", () => {
+  const tones = [];
+  const { $, bar } = setup(true, (kind) => tones.push(kind));
+  const view = (peers, muted = false) => ({ active: true, muted, sharing: false, listening: false, peers: Array.from({ length: peers }, (_, i) => ({ id: `p${i}`, stream: null })) });
+  bar.setView(view(0)); // we join
+  bar.setView(view(1)); // someone joins
+  assert.equal($("callCount").textContent, "2 in the call");
+  bar.setView(view(1, true)); // we mute
+  bar.setView(view(0, true)); // they leave
+  bar.setView({ active: false, peers: [] }); // we leave
+  assert.deepEqual(tones, ["join", "join", "mute", "leave", "leave"]);
 });
