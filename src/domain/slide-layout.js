@@ -116,6 +116,20 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
     shape("ellipse", { x: cx - d / 2, y: cy - d / 2, width: d, height: d }, [fill, stroke]);
     write(icon, { x: cx - d / 2, y: cy - d / 2, width: d, height: d }, { size: Math.round(d * 0.5), color: readable(stroke, fill, ink), center: true, middle: true });
   };
+  // Its picture in a circle on the left of a card, its words beside: a pale emoji does not show among letters.
+  const beside = (box, icon, name, text, colors, sizes) => {
+    const d = icon ? 52 : 0;
+    const gutter = d ? d + 20 : 12;
+    const body = block(name, text, box.width - gutter - 12, box.height - 16, { ...sizes, color: colors[2], center: true });
+    return {
+      height: Math.max(d, body.height),
+      draw: (at = box) => {
+        card(at, colors);
+        if (icon) badge(icon, at.x + 10 + d / 2, at.y + at.height / 2, d, colors);
+        body.draw(at.x + gutter, at.y + (at.height - body.height) / 2);
+      },
+    };
+  };
   const card = (box, colors) => shape("rectangle", box, colors, round ? { roundness: { type: 3 } } : {});
   // Ruled, not sketched: a hand-drawn connector looks doubled.
   const link = (type, from, to) => push({ type, x: x + from[0], y: y + from[1], width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1]), points: [[0, 0], [to[0] - from[0], to[1] - from[1]]], strokeColor: muted, strokeWidth: 2, roughness: 0 });
@@ -150,16 +164,16 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
     const boxes = items.map((item, i) => {
       const side = i < perSide[0] ? 0 : 1;
       const count = perSide[side];
-      const h = Math.min(count === 1 ? 280 : 150, (SLIDE.height - 2 * MARGIN - (count - 1) * 16) / count);
+      const h = Math.min(count === 1 ? 300 : 150, (SLIDE.height - 2 * MARGIN - (count - 1) * 16) / count);
       const row = side ? i - perSide[0] : i;
-      return { item, side, box: { x: side ? MARGIN : SLIDE.width - MARGIN - 260, y: (SLIDE.height - count * h - (count - 1) * 16) / 2 + row * (h + 16), width: 260, height: h } };
+      return { item, side, alone: count === 1, box: { x: side ? MARGIN : SLIDE.width - MARGIN - 260, y: (SLIDE.height - count * h - (count - 1) * 16) / 2 + row * (h + 16), width: 260, height: h } };
     });
     for (const { side, box } of boxes) link("line", [SLIDE.width / 2 + (side ? -112 : 112), SLIDE.height / 2], [side ? box.x + box.width : box.x, box.y + box.height / 2]);
-    boxes.forEach(({ item, box }, i) => {
-      const colors = colorsOf(i, item.color);
-      card(box, colors);
-      const body = block([item.icon, item.title].filter(Boolean).join(" "), item.text, box.width - 24, box.height - 16, { title: 24, body: 20, color: colors[2], center: true });
-      body.draw(box.x + 12, box.y + (box.height - body.height) / 2);
+    boxes.forEach(({ item, box, alone }, i) => {
+      const one = beside(box, item.icon, item.title, item.text, colorsOf(i, item.color), { title: 24, body: 20 });
+      // Alone on its side it has all the height: enough for its words, without a mostly empty card.
+      const height = alone ? Math.min(box.height, Math.max(160, one.height + 40)) : box.height;
+      one.draw({ ...box, y: box.y + (box.height - height) / 2, height });
     });
     shape("ellipse", { x: SLIDE.width / 2 - 112, y: SLIDE.height / 2 - 104, width: 224, height: 208 }, palette[0], { strokeWidth: 4 });
     write([slide.icon, slide.title].filter(Boolean).join("\n"), { x: SLIDE.width / 2 - 80, y: SLIDE.height / 2 - 72, width: 160, height: 144 }, { size: 30, min: 14, color: colorsOf(0)[2], center: true, middle: true });
@@ -221,7 +235,7 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
     const columns = Math.ceil(items.length / 2);
     const between = 56;
     const w = Math.min(360, (wide - (columns - 1) * between) / columns);
-    const h = Math.min(150, (room - between) / 2);
+    const h = Math.min(170, (room - between) / 2);
     const rowTop = top + (room - 2 * h - between) / 2;
     const leftOf = (count, position) => MARGIN + (wide - count * w - (count - 1) * between) / 2 + position * (w + between);
     const boxes = items.map((item, i) => {
@@ -231,10 +245,9 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
     items.forEach((item, i) => {
       const colors = colorsOf(i, item.color);
       const at = boxes[i];
-      card({ ...at, width: w, height: h }, colors);
-      badge(String(i + 1), at.x + 30, at.y + h / 2, 36, colors);
-      const body = block([item.icon, item.title].filter(Boolean).join(" "), item.text, w - 68, h - 16, { title: 22, body: 18, color: colors[2], center: true });
-      body.draw(at.x + 56, at.y + (h - body.height) / 2);
+      const number = (slide.from ?? 0) + i + 1;
+      const name = item.icon ? [`${number}.`, item.title].filter(Boolean).join(" ") : item.title;
+      beside({ ...at, width: w, height: h }, item.icon || String(number), name, item.text, colors, { title: 28, body: 22 }).draw();
       const next = boxes[(i + 1) % items.length];
       if (next.y === at.y) {
         const right = next.x > at.x;
