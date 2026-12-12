@@ -16,6 +16,22 @@ const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)
 const mix = (hex, into, part) => `#${channels(hex).map((c, i) => Math.round(c * part + channels(into)[i] * (1 - part)).toString(16).padStart(2, "0")).join("")}`;
 const dark = (hex) => { const [r, g, b] = channels(hex); return r * 0.299 + g * 0.587 + b * 0.114 < 128; };
 
+const luminance = (hex) => channels(hex).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+/** How well two colours stand out from each other: 1 (not at all) to 21. */
+export const contrast = (a, b) => { const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
+
+/** `color` as it is when a text in it reads on `on`, else moved toward `ink` until it does. */
+export function readable(color, on, ink) {
+  for (let part = 10; part > 0; part--) {
+    const tried = mix(color, ink, part / 10);
+    if (contrast(tried, on) >= 4.5) return tried;
+  }
+  return ink;
+}
+
+/** A fuller fill than a card's, so that a pale picture (☁️) still shows on it. */
+export const shade = (color, background) => mix(color, background, 0.4);
+
 /** A colour and its pale fill on `background`. */
 export const tint = (color, background) => [mix(color, background, 0.14), color];
 

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fit, layoutSlide, paginate, LAYOUTS, SLIDE } from "../../src/domain/slide-layout.js";
+import { contrast, THEMES } from "../../src/domain/slide-themes.js";
 
 const box = (e) => {
   if (e.type !== "text") return { x: e.x, y: e.y, width: e.width, height: e.height };
@@ -75,4 +76,46 @@ test("the colours and font asked for are the ones drawn, readable on their backg
   assert.ok(texts.every((e) => e.fontFamily === 8));
   assert.equal(texts[0].strokeColor, "#f8f9fa"); // light ink on a dark background
   assert.deepEqual(made.filter((e) => e.type === "rectangle" && e.width > 300 && e.width < 900).map((e) => e.strokeColor), ["#ff0000", "#00ff00"]);
+});
+
+const items = (n, text = "A short explanation") => Array.from({ length: n }, (_, i) => ({ title: `Stage ${i + 1}`, text }));
+const holds = (outer, inner) => inner.x >= outer.x - 0.5 && inner.y >= outer.y - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5;
+const cardsOf = (made) => made.filter((e) => e.type === "rectangle" && e.height > 40 && e.width < SLIDE.width);
+
+test("in every theme, each coloured text reads on what it sits on", () => {
+  for (const name of Object.keys(THEMES)) for (const layout of LAYOUTS) {
+    const made = layoutSlide({ layout, theme: { name }, title: "T", subtitle: "S", items: items(4) }, { x: 0, y: 0, key: "s" });
+    made.forEach((e) => {
+      if (e.type !== "text") return;
+      const b = box(e);
+      // The last filled shape drawn under the middle of the text, else the slide's background.
+      const under = made.slice(0, made.indexOf(e)).findLast((s) => s.backgroundColor && holds(s, { x: b.x + b.width / 2, y: b.y + b.height / 2, width: 0, height: 0 }));
+      assert.ok(contrast(e.strokeColor, under?.backgroundColor ?? THEMES[name].background) >= 4.5, `${name} ${layout}: "${e.text}" in ${e.strokeColor} on ${under?.backgroundColor}`);
+    });
+  }
+});
+
+test("cards and steps do not overlap, hold their texts, and sit in the middle of their room", () => {
+  for (const layout of ["cards", "steps", "stats", "cycle"]) for (const n of [2, 3, 4, 6]) for (const long of [1, 12]) {
+    const made = layoutSlide({ layout, title: "T", items: items(n, words(long)) }, { x: 0, y: 0, key: "s" });
+    const cards = cardsOf(made);
+    const where = `${layout}, ${n} items, ${long} words`;
+    cards.forEach((a, i) => cards.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${where}: cards overlap`)));
+    for (const e of made.filter((e) => e.type === "text" && box(e).y > 160)) assert.ok(cards.some((c) => holds(c, box(e))), `${where}: "${e.text}" leaves its card`);
+    const above = Math.min(...cards.map((c) => c.y)) - 172;
+    const below = SLIDE.height - 36 - Math.max(...cards.map((c) => c.y + c.height));
+    assert.ok(Math.abs(above - below) <= 1, `${where}: ${above} above, ${below} below`);
+  }
+});
+
+test("a cycle leads from each stage to the next and back to the first", () => {
+  for (const n of [3, 4, 5, 6]) {
+    const made = layoutSlide({ layout: "cycle", title: "T", items: items(n) }, { x: 0, y: 0, key: "s" });
+    const cards = cardsOf(made);
+    const arrows = made.filter((e) => e.type === "arrow");
+    assert.equal(arrows.length, n);
+    const nearest = (x, y) => cards.map((c, i) => [Math.hypot(Math.max(c.x - x, 0, x - c.x - c.width), Math.max(c.y - y, 0, y - c.y - c.height)), i]).sort((a, b) => a[0] - b[0])[0][1];
+    arrows.forEach((a, i) => assert.deepEqual([nearest(a.x, a.y), nearest(a.x + a.points[1][0], a.y + a.points[1][1])], [i, (i + 1) % n], `${n} stages, arrow ${i}`));
+  }
+  assert.equal(layoutSlide({ layout: "cycle", title: "T", items: items(2) }, { x: 0, y: 0, key: "s" }).filter((e) => e.type === "arrow").length, 1);
 });
