@@ -123,6 +123,8 @@ export default {
   "share.commentsAnyone": "Tous ceux qui ont le lien",
   "share.commentsSigned": "Connectés seulement",
   "comments.open": "Ouverts",
+  "comments.mine": "Pour toi",
+  "comments.noneMine": "Rien pour toi : les mentions et les réponses arrivent ici.",
   "comments.resolved": "Résolus",
   "comments.new": "Nouveau commentaire",
   "comments.thread": "Discussion",

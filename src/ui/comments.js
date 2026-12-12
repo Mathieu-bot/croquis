@@ -10,6 +10,8 @@ import { t, plural, uiLanguage } from "./i18n.js";
 import { relativeTime } from "../domain/time.js";
 
 const POLL = 10_000;
+const SEEN = "skizz-comments-seen"; // { thread id: time of the latest message read }
+const EMPTY = { open: "comments.none", mine: "comments.noneMine", resolved: "comments.noneResolved" };
 const ICON = { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" };
 const SEND = "M12 19V5M6 11l6-6 6 6";
 const CHECK = "M5 12l5 5 9-10";
@@ -38,11 +40,12 @@ function iconButton(label, path, onClick) {
 }
 
 const authorOf = (comment) => comment.author || t("comments.anonymous");
+const face = (comment) => paintAvatar(document.createElement("span"), authorOf(comment), comment.verified ? comment.author : "");
 
 function byline(comment) {
   const head = element("div", "comment-head");
   const author = element("strong", "", authorOf(comment));
-  head.append(paintAvatar(element("span"), authorOf(comment)), author);
+  head.append(face(comment), author);
   if (comment.verified) {
     const mark = element("span", "verified", "✓");
     mark.title = t("comments.verified");
@@ -82,7 +85,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
   let startNotes = null; // the owner's way to open the private notes of this drawing, made on the first comment
   let threads = [];
   let timer = null;
-  let showResolved = false;
+  let view = "open"; // "open" | "resolved" | "mine"
   let open = null; // what the popover shows: { id, at } for a thread, { at } for a new comment
 
   const mayPost = (space) => space.comments === "anyone" || signedIn();
@@ -113,9 +116,9 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     stopPlacing();
     writeAt(editor.toScene(e.clientX, e.clientY));
   });
-  for (const tab of [$("commentsOpen"), $("commentsResolved")]) {
-    tab.addEventListener("click", () => {
-      showResolved = tab === $("commentsResolved");
+  for (const [id, shows] of [["commentsOpen", "open"], ["commentsMine", "mine"], ["commentsResolved", "resolved"]]) {
+    $(id).addEventListener("click", () => {
+      view = shows;
       renderList();
     });
   }
@@ -347,7 +350,32 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     }
   }
 
+  // The reader's inbox: threads that name them, or that they wrote in and someone else answered or reacted to.
+  const writtenByMe = (c) => Boolean(me()) && normalized(c.author) === normalized(me());
+  const concernsMe = (thread) => {
+    const messages = [thread, ...thread.replies];
+    if (messages.some((c) => !writtenByMe(c) && mentions(c.text, me()))) return true;
+    return messages.some(writtenByMe) && messages.some((c) => !writtenByMe(c) || c.reactions.some((r) => r.authors.some((a) => normalized(a) !== normalized(me()))));
+  };
+  // What this device has read: the time of the latest message of each thread when it was last opened.
+  const latest = (thread) => Math.max(...[thread, ...thread.replies].filter((c) => !writtenByMe(c)).map((c) => c.created), 0);
+  const seen = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN)) ?? {};
+    } catch {
+      return {};
+    }
+  };
+  const unread = (thread) => concernsMe(thread) && latest(thread) > (seen()[thread.id] ?? 0);
+  function markRead(thread) {
+    if (!unread(thread)) return;
+    const kept = Object.entries({ ...seen(), [thread.id]: latest(thread) }).slice(-500); // bounded on a shared device
+    localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(kept)));
+    renderList();
+  }
+
   function openThread(thread) {
+    markRead(thread);
     const head = element("header");
     const actions = element("div");
     if (mayPost(thread.space)) {
@@ -394,7 +422,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
 
   function card(thread) {
     const item = element("li");
-    const button = element("button", "card");
+    const button = element("button", unread(thread) ? "card unread" : "card");
     button.type = "button";
     button.append(byline(thread), body(thread.text, me()));
     if (isPrivate(thread.space)) {
@@ -416,11 +444,14 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
   }
 
   function renderList() {
-    $("commentsOpen").setAttribute("aria-pressed", String(!showResolved));
-    $("commentsResolved").setAttribute("aria-pressed", String(showResolved));
-    const shown = threads.filter((th) => th.resolved === showResolved);
+    $("commentsOpen").setAttribute("aria-pressed", String(view === "open"));
+    $("commentsMine").setAttribute("aria-pressed", String(view === "mine"));
+    $("commentsResolved").setAttribute("aria-pressed", String(view === "resolved"));
+    const waiting = threads.filter(unread).length;
+    $("commentsMine").textContent = waiting ? `${t("comments.mine")} (${waiting})` : t("comments.mine");
+    const shown = view === "mine" ? threads.filter(concernsMe) : threads.filter((th) => th.resolved === (view === "resolved"));
     $("commentList").replaceChildren(...shown.map(card));
-    if (!shown.length) $("commentList").replaceChildren(element("li", "none", t(showResolved ? "comments.noneResolved" : "comments.none")));
+    if (!shown.length) $("commentList").replaceChildren(element("li", "none", t(EMPTY[view])));
   }
 
   function render() {
@@ -436,7 +467,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
       const pin = element("button", "pin");
       pin.type = "button";
       pin.setAttribute("aria-label", t("comments.pin", { name: authorOf(thread) }));
-      pin.append(paintAvatar(element("span"), authorOf(thread)));
+      pin.append(face(thread));
       pin.at = thread.at;
       pin.addEventListener("click", () => openThread(thread));
       return pin;
@@ -483,7 +514,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
     links = [];
     startNotes = null;
     threads = [];
-    showResolved = false;
+    view = "open";
     clearInterval(timer);
     closePanel();
     $("commentsButton").hidden = true;

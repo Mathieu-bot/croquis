@@ -19,6 +19,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   let shown = ""; // what the list on screen is made from
   let sleep = 0;
   let remote = null; // the phone remote, while one is open
+  let dragged = null; // the slide being dragged to another place: { id, index }
 
   const nameOf = (slide) => slide.name ?? t("slides.default", { number: slide.number });
   const inTab = () => $("presentBody").parentElement?.id !== "shelf"; // parked in the shelf when its tab is not on screen
@@ -69,6 +70,29 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     number.textContent = String(slide.number);
     open.append(thumb, number);
     open.addEventListener("click", () => editor.showSlide(slide.id));
+    open.draggable = true; // by its picture, so that the text fields below can still be selected
+    open.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text/plain", String(index));
+      e.dataTransfer.effectAllowed = "move";
+      dragged = { id: slide.id, index };
+    });
+    open.addEventListener("dragend", () => (dragged = null));
+    item.addEventListener("dragover", (e) => {
+      if (!dragged || dragged.id === slide.id) return;
+      e.preventDefault();
+      item.dataset.drop = dragged.index < index ? "after" : "before";
+    });
+    item.addEventListener("dragleave", () => delete item.dataset.drop);
+    item.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // the editor would try to open what is dropped
+      delete item.dataset.drop;
+      if (!dragged) return;
+      const { id, index: from } = dragged;
+      dragged = null;
+      editor.moveSlide(id, index - from);
+      renderList();
+    });
     const name = document.createElement("input");
     name.className = "slide-name";
     name.value = slide.name ?? "";

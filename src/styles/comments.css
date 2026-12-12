@@ -1,5 +1,6 @@
 /* Comments: a pin per thread over the canvas, the thread beside it, and a panel listing them all. */
 .avatar-badge { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+.avatar-badge img { width: 100%; height: 100%; border-radius: 50%; }
 
 #pins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .pin { position: fixed; left: -2px; top: -34px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% 50% 50% 2px; background: var(--island); box-shadow: var(--shadow), 0 0 0 1px var(--hover); pointer-events: auto; }
@@ -34,6 +35,7 @@
 #commentList .none { color: var(--muted); text-align: center; padding: 32px 8px; }
 #commentList .card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 10px 8px; text-align: left; }
 #commentList .card:hover { background: var(--hover); }
+#commentList .card.unread { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
 #commentList .card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 #commentList .card .replies { color: var(--accent); font-weight: 600; }
 
