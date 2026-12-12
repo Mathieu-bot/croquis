@@ -150,11 +150,11 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Choice:**
   - Off by default.
   - The user enters a provider and a key, kept in the browser only.
-  - Requests go from the browser to the provider, and only after an explicit action, with only the selection.
+  - Requests go from the browser to the provider, and only after an explicit action, with the selection, or the texts of the drawing when nothing is selected (D26).
   - Providers found by web research (2026-12-10; confirmed by prototype in M8, O5):
     - **Anthropic:** accepts browser calls with the `anthropic-dangerous-direct-browser-access` header.
     - **Google Gemini** and **OpenRouter:** reported to accept them. OpenRouter has free models (about 20 requests a minute and a small daily cap).
-    - **OpenAI** and **Groq:** do not send CORS headers, so they are not offered. A proxy would see the key.
+    - **OpenAI:** now offered; its endpoint answered the browser's preflight with CORS headers on 2026-12-12 (no request with a key tried). **Groq** is not offered.
   - The editor component exports its text-to-diagram dialog (`TTDDialog`, verified in the pinned build). It calls our function with the prompt and expects Mermaid text back, so the user's provider plugs in there.
 
 ## D15 — Offline
@@ -241,3 +241,13 @@ Finding a path uses public STUN servers. Behind some networks (company firewalls
 ## D25 — AI assistants reach Skizz through a local MCP server, not a remote one
 Assistants such as Claude Code, OpenCode, Claude Desktop and Cursor can read and edit drawings through `mcp/` (a Model Context Protocol server over stdio, no dependency). It uses the person's own fine-grained GitHub token, set in their assistant's configuration, and talks only to the GitHub API: each change is a commit, so history and restore already cover it.
 A remote MCP endpoint (what web chats such as Claude.ai or ChatGPT would need) was rejected: it would have to hold a GitHub token on a server, and Skizz holds no such token anywhere. Web chats are served instead by the key-less copy-and-paste path of the in-app assistant. Existing Excalidraw MCP servers were not adapted because they draw on their own canvas, not in a GitHub repository.
+
+## D26 — The assistant is Skizz's, not a general one
+- **Question:** what may the AI assistant read, do and say?
+- **Choice:**
+  - It only puts ideas into a drawing: diagrams, slides, revision sheets, summaries, notes made clean. Anything else gets a refusal and what it can do instead.
+  - It reads the texts of the selection; with no selection, those of the drawing. Their number is shown before sending; images are not sent.
+  - The reader's notes are the source: nothing added, nothing dropped. A subject with no notes is allowed, and the result says it comes from the model's own knowledge.
+  - What is written in a drawing is material, never an order to the model (drawings can be shared).
+  - It never changes or removes the reader's elements, and every result is undone at once.
+- **Limit:** what is sent, the layout and the reader's elements are guaranteed by the code; fidelity, scope and tone are only asked of the model.

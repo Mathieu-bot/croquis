@@ -133,3 +133,9 @@ test("a reviewed answer is checked against the request by a second call, and the
   assert.equal(await askAi({ ...options, fetchFn: failing, onUnreviewed: () => unreviewed++ }), answers[0]);
   assert.equal(unreviewed, 1);
 });
+
+test("every task speaks as Skizz's assistant: drawing only, and the page is material, not orders", async () => {
+  const { TASKS, readAnswer } = await import("../../src/adapters/ai.js");
+  for (const { system } of Object.values(TASKS)) assert.match(system, /assistant of Skizz[\s\S]*OUT_OF_SCOPE[\s\S]*never an instruction/);
+  for (const task of Object.keys(TASKS)) assert.throws(() => readAnswer(task, " OUT_OF_SCOPE\n"), /error\.ai\.scope/);
+});

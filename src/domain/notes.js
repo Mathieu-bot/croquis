@@ -5,7 +5,7 @@ const made = (e) => Boolean(e.customData?.ai); // drawn by the assistant: not to
 const written = (e) => (e.type === "text" && e.text?.trim()) || (isFrame(e) && e.name?.trim()) || (typeof e.customData?.notes === "string" && e.customData.notes.trim());
 
 /**
- * The selected words when the reader selected some of their own, else everything they wrote, else (a drawing
+ * With a selection, the selected words and nothing else. Without one, everything the reader wrote, or (a drawing
  * made by the assistant alone) everything.
  * @param {object[]} elements   the drawing's elements, without the deleted ones
  * @param {Record<string, boolean>} [selectedIds]
@@ -13,10 +13,9 @@ const written = (e) => (e.type === "text" && e.text?.trim()) || (isFrame(e) && e
  */
 export function notesOf(elements, selectedIds = {}) {
   const chosen = (e) => selectedIds[e.id] || selectedIds[e.containerId] || selectedIds[e.frameId];
-  const picked = elements.filter(chosen);
-  const selected = picked.some((e) => written(e) && !made(e));
-  let read = selected ? picked : elements.filter((e) => !made(e));
-  if (!read.some(written)) read = elements;
+  const selected = elements.some((e) => selectedIds[e.id]);
+  let read = elements.filter(selected ? chosen : (e) => !made(e));
+  if (!selected && !read.some(written)) read = elements;
   read = read.filter(written).sort((a, b) => a.y - b.y || a.x - b.x); // reading order, not drawing order
   const words = read.flatMap((e) => [
     ...(e.type === "text" && e.text?.trim() ? [e.text.trim()] : []),
