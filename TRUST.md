@@ -18,6 +18,9 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Turn it off:** Do Not Track and Global Privacy Control are obeyed: nothing is sent or kept. The report of a visit leaves 15 seconds after it opens.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
+## Your own AI key
+"Diagram from a sentence" uses a key you paste, from Anthropic, OpenAI, Google Gemini or OpenRouter. The key goes from your browser straight to the provider you picked, in a request header, and to nobody else: the page's security policy lists these four hosts and no other AI host, so the browser would refuse anything else. It is never sent to our server, never written into a drawing or a link, and stays in memory until you close the page unless you tick "Keep the key on this device" (then it sits in this browser's storage, and signing out erases it). What you type to describe the diagram goes to that provider, under its own terms.
+
 ## Private notes
 Comments on your own drawing, without a link, go to a space of ours that only your account can open. The text is sealed with a key that stays in your repository; the server sees an account name, how many notes, their sizes and times.
 
