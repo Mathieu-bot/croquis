@@ -157,6 +157,8 @@ export default {
   "call.share": "Share your screen",
   "call.stopShare": "Stop sharing your screen",
   "call.listening": "Listening only: the microphone is not allowed.",
+  "call.people.one": "{n} in the call",
+  "call.people.other": "{n} in the call",
   "error.call.full": "The call is full: four people at most can talk at once.",
   "ai.menu": "Diagram from a sentence (AI)",
   "ai.title": "Diagram from a sentence",

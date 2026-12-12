@@ -2,7 +2,7 @@
 // What others say plays from small video tiles (a shared screen is the picture; a voice alone is hidden but still heard).
 import { $, runBusy, svgIcon } from "./dom.js";
 import { describeError } from "./shell.js";
-import { t } from "./i18n.js";
+import { t, plural } from "./i18n.js";
 
 const ICON = { fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" };
 const MIC = "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
@@ -14,8 +14,9 @@ const HANG = "M3 15c5-5 13-5 18 0l-3 3-3-2v-3a9 9 0 0 0-6 0v3l-3 2z";
  * @param {object} deps
  * @param {ReturnType<import("../app/call.js").createCall>} deps.call
  * @param {{ active: boolean, room: object | null }} deps.session   the live session the call rides on
+ * @param {(kind: "join" | "leave" | "mute" | "unmute") => void} [deps.chime]   a short tone for each event
  */
-export function createCallBar({ call, session }) {
+export function createCallBar({ call, session, chime = () => {} }) {
   const join = $("callJoin");
   const bar = $("callBar");
   let view = { active: false, peers: [] };
@@ -37,6 +38,7 @@ export function createCallBar({ call, session }) {
     $("callShare").setAttribute("aria-pressed", String(sharing));
     label($("callShare"), sharing ? "call.stopShare" : "call.share");
     $("callNote").textContent = active && listening ? t("call.listening") : "";
+    $("callCount").textContent = active ? plural("call.people", peers.length + 1) : "";
     const tiles = peers.filter((p) => p.stream).map((p) => {
       const old = $("callStage").querySelector(`[data-peer="${p.id}"]`);
       const video = old ?? Object.assign(document.createElement("video"), { autoplay: true, playsInline: true });
@@ -49,7 +51,17 @@ export function createCallBar({ call, session }) {
     $("callStage").hidden = !tiles.some((video) => !video.hidden);
   }
 
+  // A tone for what happens in the call, so it is heard even when the window is not looked at.
+  function sound(before, now) {
+    if (!before.active && now.active) chime("join");
+    else if (before.active && !now.active) chime("leave");
+    else if (now.active && now.peers.length > before.peers.length) chime("join");
+    else if (now.active && now.peers.length < before.peers.length) chime("leave");
+    else if (now.active && now.muted !== before.muted) chime(now.muted ? "mute" : "unmute");
+  }
+
   function setView(next) {
+    sound(view, next);
     view = next;
     if (next.error) $("callNote").textContent = describeError(next.error);
     else render();
