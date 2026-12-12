@@ -1,4 +1,4 @@
-// The AI assistant: a diagram or a slide outline from a sentence, or a summary of the drawing.
+// The AI assistant: a diagram or slides from a sentence; visual sheets or a summary from the drawing's own words.
 // Two ways in: the user's own key (kept in memory unless they ask to keep it on this device), or any web chat
 // through copy and paste, with no key at all.
 import { $, runBusy } from "./dom.js";
@@ -8,10 +8,11 @@ import { t } from "./i18n.js";
 
 export const AI_STORE = "skizz-ai"; // { provider, model, key? }: the key is stored only when asked
 
-const TASKS = ["diagram", "slides", "summary"];
+const TASKS = ["diagram", "slides", "board", "summary"];
+const FROM_DRAWING = ["board", "summary"]; // what is typed only says how
 // Whole keys, so the dictionaries can be checked against the code.
-const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", summary: "ai.task.summary" };
-const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", summary: "ai.go.summary" };
+const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", board: "ai.task.board", summary: "ai.task.summary" };
+const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.board", summary: "ai.go.summary" };
 
 /**
  * @param {object} deps
@@ -40,8 +41,13 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   $("aiProvider").addEventListener("change", () => ($("aiModel").value = defaultModel()));
 
   const task = () => $("aiTask").value;
-  /** What the model is given: the sentence, or for a summary the drawing's own words. */
-  const subject = () => (task() === "summary" ? editor.drawingText() : $("aiPrompt").value);
+  /** What the model is given: the sentence, or the drawing's own words with the sentence as a wish about them. */
+  const subject = () => {
+    const typed = $("aiPrompt").value.trim();
+    if (!FROM_DRAWING.includes(task())) return typed;
+    const words = editor.drawingText();
+    return words && typed ? `Request: ${typed}\n\nNotes:\n${words}` : words;
+  };
 
   function layout() {
     $("aiModeKey").setAttribute("aria-pressed", String(!web));
@@ -49,7 +55,6 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiKeyBlock").hidden = web;
     $("aiWebBlock").hidden = !web;
     $("aiForget").hidden = web;
-    $("aiPromptField").hidden = task() === "summary";
     $("aiGo").textContent = t(web ? "ai.useAnswer" : GOES[task()]);
     $("aiError").textContent = "";
   }
@@ -72,7 +77,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   $("aiCopyPrompt").addEventListener("click", async () => {
     $("aiError").textContent = "";
     try {
-      if (task() !== "summary" && !$("aiPrompt").value.trim()) throw Object.assign(new Error("no prompt"), { key: "error.ai.noPrompt" });
+      if (!subject()) throw Object.assign(new Error("no prompt"), { key: "error.ai.noPrompt" });
       await navigator.clipboard.writeText(webPrompt(task(), subject()));
       $("aiCopyPrompt").textContent = t("ai.copied");
       setTimeout(() => ($("aiCopyPrompt").textContent = t("ai.copy")), 2000);
@@ -83,7 +88,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   async function apply(result) {
     if (task() === "diagram") await editor.insertMermaid(result);
-    else if (task() === "slides") await editor.insertSlides(result);
+    else if (task() === "slides" || task() === "board") await editor.insertSlides(result);
     else editor.insertNote(result);
   }
 

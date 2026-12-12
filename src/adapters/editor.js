@@ -254,12 +254,12 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     /** The words of the drawing (shape labels, texts, frame names and speaker notes), for a summary. */
     drawingText() {
       const words = [];
-      for (const e of api.getSceneElements()) {
+      for (const e of [...api.getSceneElements()].sort((a, b) => a.y - b.y || a.x - b.x)) { // reading order, not drawing order
         if (e.type === "text" && e.text?.trim()) words.push(e.text.trim());
         else if ((e.type === "frame" || e.type === "magicframe") && e.name?.trim()) words.push(`[${e.name.trim()}]`);
         if (typeof e.customData?.notes === "string" && e.customData.notes.trim()) words.push(`(notes) ${e.customData.notes.trim()}`);
       }
-      return words.join("\n").slice(0, 12_000);
+      return words.join("\n").slice(0, 60_000);
     },
 
     /** Text in the middle of the view, selected, as one undo step. */
