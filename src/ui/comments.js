@@ -38,11 +38,12 @@ function iconButton(label, path, onClick) {
 }
 
 const authorOf = (comment) => comment.author || t("comments.anonymous");
+const face = (comment) => paintAvatar(document.createElement("span"), authorOf(comment), comment.verified ? comment.author : "");
 
 function byline(comment) {
   const head = element("div", "comment-head");
   const author = element("strong", "", authorOf(comment));
-  head.append(paintAvatar(element("span"), authorOf(comment)), author);
+  head.append(face(comment), author);
   if (comment.verified) {
     const mark = element("span", "verified", "✓");
     mark.title = t("comments.verified");
@@ -436,7 +437,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
       const pin = element("button", "pin");
       pin.type = "button";
       pin.setAttribute("aria-label", t("comments.pin", { name: authorOf(thread) }));
-      pin.append(paintAvatar(element("span"), authorOf(thread)));
+      pin.append(face(thread));
       pin.at = thread.at;
       pin.addEventListener("click", () => openThread(thread));
       return pin;

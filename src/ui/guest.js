@@ -13,11 +13,20 @@ export function suggestName(random = Math.random) {
   return t("pseudonym.pattern", { adjective: pick(t("pseudonym.adjectives")), animal: pick(t("pseudonym.animals")) });
 }
 
-/** A round badge with the initial of `name`, in a color that name keeps. */
-export function paintAvatar(node, name) {
+/**
+ * A round badge with the initial of `name`, in a color that name keeps. A `login` the server vouched for
+ * gets its GitHub picture once loaded; a name anyone typed never does, or it could pass for someone else.
+ */
+export function paintAvatar(node, name, login = "") {
   node.className = "avatar-badge";
   node.textContent = [...name.trim()][0]?.toUpperCase() ?? "?";
   node.style.background = folderColor(name);
+  if (login) {
+    const picture = document.createElement("img");
+    picture.alt = "";
+    picture.addEventListener("load", () => node.replaceChildren(picture));
+    picture.src = `https://avatars.githubusercontent.com/${encodeURIComponent(login)}?s=64`;
+  }
   return node;
 }
 
