@@ -57,7 +57,7 @@ test("the diagram is taken from a fenced block, or from the text when it is bare
 test("an outline is read from a fenced answer and cut to what a slide holds", async () => {
   const { slidesIn } = await import("../../src/adapters/ai.js");
   const answer = '```json\n{"slides":[{"title":"  Intro ","bullets":["a","",5,"b"]},{"title":""},{"nope":1}]}\n```';
-  assert.deepEqual(slidesIn(answer), [{ layout: "list", title: "Intro", items: [{ text: "a" }, { text: "b" }] }]);
+  assert.deepEqual(slidesIn(answer), [{ layout: "list", title: "Intro", items: [{ text: "a" }, { text: "5" }, { text: "b" }] }]);
   assert.equal(slidesIn("no json here"), null);
   assert.equal(slidesIn('{"slides":[]}'), null);
   assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, bullets: [] })) })).length, 30);
@@ -143,4 +143,17 @@ test("every task speaks as Skizz's assistant: drawing only, and the page is mate
 test("short notes are not stretched into a deck, nor filled with made-up figures", async () => {
   const { TASKS } = await import("../../src/adapters/ai.js");
   assert.match(TASKS.board.system, /a few lines make ONE sheet[\s\S]*Never fill space/);
+});
+
+test("an answer of another shape keeps its words, figures and flags", async () => {
+  const { slidesIn } = await import("../../src/adapters/ai.js");
+  const [slide] = slidesIn(JSON.stringify({ slides: [{ title: 1789, icon: "🇫🇷", items: ["Debt", { title: 1788, text: "Famine" }] }] }));
+  assert.deepEqual(slide, { layout: "list", icon: "🇫🇷", title: "1789", items: [{ text: "Debt" }, { title: "1788", text: "Famine" }] });
+});
+
+test("a refusal dressed in bold or in a code block is still a refusal", async () => {
+  const { readAnswer } = await import("../../src/adapters/ai.js");
+  for (const said of ["**OUT_OF_SCOPE**", "```\nOUT_OF_SCOPE\n```", "__OUT_OF_SCOPE__"]) {
+    assert.throws(() => readAnswer("summary", said), { key: "error.ai.scope" }, said);
+  }
 });

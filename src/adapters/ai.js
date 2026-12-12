@@ -71,11 +71,12 @@ const TIMEOUT = 180_000; // long notes through a free model take minutes
 const MAX_SLIDES = 40; // bounds against a runaway answer; what a slide cannot hold goes on to the next
 const MAX_GIVEN = 30;
 const fenced = (text) => text.match(/```(?:json|mermaid)?\s*\n([\s\S]*?)```/)?.[1] ?? text;
-const words = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+// A year or a figure is a word too, even when the model gives it as a number.
+const words = (value, max) => (typeof value === "string" || Number.isFinite(value) ? String(value).trim().slice(0, max) : "");
 // One emoji, or nothing: a model sometimes puts a word there.
 const emoji = (value) => {
   const [first] = new Intl.Segmenter().segment(words(value, 16));
-  if (!first || !/\p{Extended_Pictographic}/u.test(first.segment)) return "";
+  if (!first || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(first.segment)) return "";
   // Some (🕸, 🍽, 🛡) are drawn as small black signs unless asked for in colour.
   return /\p{Emoji_Presentation}|\uFE0F/u.test(first.segment) ? first.segment : `${first.segment}\uFE0F`;
 };
@@ -105,7 +106,7 @@ export function slidesIn(text) {
   if (!Array.isArray(list)) return null;
   const theme = look(outline?.theme);
   const slides = list.slice(0, MAX_SLIDES).filter((s) => words(s?.title, 1)).map((s) => {
-    const given = Array.isArray(s.items) ? s.items : Array.isArray(s.bullets) ? s.bullets.map((b) => ({ text: b })) : [];
+    const given = (Array.isArray(s.items) ? s.items : Array.isArray(s.bullets) ? s.bullets : []).map((i) => (typeof i === "object" ? i : { text: i }));
     const items = given.slice(0, MAX_GIVEN).map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 80), text: words(i?.text, 400), color: hex(i?.color) })).filter((i) => i.title || i.text);
     const layout = LAYOUTS.includes(s.layout) ? s.layout : "list";
     const slide = without({ layout, icon: emoji(s.icon), title: words(s.title, 120), subtitle: words(s.subtitle, 240), items, notes: words(s.notes, 1000) });
@@ -133,7 +134,8 @@ export const webPrompt = (task, prompt) => `${TASKS[task].system}\n\n${prompt.tr
 
 /** An answer pasted back from a chat, read like an answer from a provider. */
 export function readAnswer(task, text) {
-  if (/^\s*OUT_OF_SCOPE\b/.test(text ?? "")) throw new UserError("error.ai.scope");
+  // Models like to dress the word in bold or in a code block.
+  if (/^(?:```\w*|[\s*_`"'>#])*OUT_OF_SCOPE(?![A-Z0-9])/.test(text ?? "")) throw new UserError("error.ai.scope");
   const result = TASKS[task].parse(text);
   if (!result) throw new UserError("error.ai.empty");
   return result;
