@@ -23,6 +23,7 @@ import { recoverDrafts } from "./app/recover-drafts.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createLibrary } from "./app/library.js";
+import { createPrefs } from "./app/prefs.js";
 import { createOfflineStorage } from "./app/offline-storage.js";
 import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
 import { installOffline } from "./ui/install-offline.js";
@@ -37,7 +38,7 @@ import { createHistory } from "./ui/history.js";
 import { createTrash } from "./ui/trash.js";
 import { createHome } from "./ui/home.js";
 import { setupEditorChrome, showDrawingTitle, resetTitle, showSaveTime } from "./ui/editor-chrome.js";
-import { hashPath, replaceAddress, restoreAddress, clearAddress, takeLibraryLink } from "./ui/address.js";
+import { hashPath, navigateToDrawing, replaceAddress, restoreAddress, clearAddress, takeLibraryLink } from "./ui/address.js";
 import { downloadLibrary } from "./adapters/library-catalog.js";
 import { createCipher } from "./adapters/crypto.js";
 import { createServerClient } from "./adapters/server-client.js";
@@ -205,6 +206,8 @@ const engine = createSyncEngine({
 });
 
 const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
+const prefs = createPrefs({ storage, engine, onError: showErrorOrLogin });
+let presentOnOpen = null; // a drawing opened from its card to be presented at once
 
 const cipher = createCipher();
 // Voice and screen on top of the live room; the bar shows only while a session runs.
@@ -348,6 +351,10 @@ const navigation = createNavigation({
       showStatus("saved");
       usage.note("open_drawing");
       showComments(path);
+      if (presentOnOpen === path) {
+        presentOnOpen = null;
+        slidesPanel.start(0);
+      }
     },
     showEditorAgain: showEditorReady,
   },
@@ -388,11 +395,13 @@ function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
   github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store: createCacheStore(openRepo) });
   library.forget();
+  prefs.forget();
   folders.forget();
   showAccount(repo.owner);
   showSync("saved");
   recover(); // queued before any drawing opens, so it opens with its recovered edits
   addLinkedLibrary();
+  prefs.load().then(() => !engine.current && home.render());
   refreshShares(true).then(() => { // the shared folders' marks, and the open comments of shared links
     if (engine.current) return;
     home.render();
@@ -485,6 +494,12 @@ const home = createHome({
   openThreads: (path) => commentThreads.openThreads(sharing.commentSpaces(path)),
   workspace,
   dialog,
+  prefs,
+  onError: (err) => showErrorOrLogin(err),
+  startPresentation(path) {
+    presentOnOpen = path;
+    navigateToDrawing(path);
+  },
   showHistory: history.open,
   showShare: share.open,
   showMembers: members.open,

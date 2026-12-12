@@ -9,7 +9,7 @@ installFakeDom();
 const { createHome } = await import("../../src/ui/home.js");
 initLanguage({ getItem: () => null }, ["en"]);
 
-function homeOf(paths, { openThreads, folders = [] } = {}) {
+function homeOf(paths, { openThreads, folders = [], prefs, startPresentation } = {}) {
   const { $ } = installFakeDom();
   const drawings = paths.map((path) => ({ path, name: drawingName(path), folder: folderOf(path), sha: path, modified: new Date() }));
   const home = createHome({
@@ -17,6 +17,8 @@ function homeOf(paths, { openThreads, folders = [] } = {}) {
     dialog: {},
     renderPreview: async () => null,
     openThreads,
+    prefs,
+    startPresentation,
   });
   home.render();
   return { $, home };
@@ -54,4 +56,15 @@ test("a sub-folder's chip names its parents, a top folder's does not", () => {
   const folder = (path, depth) => ({ path, name: path.split("/").at(-1), depth, count: 0 });
   const { $ } = homeOf([], { folders: [folder("plans", 0), folder("plans/2026", 1), folder("plans/2026/roof", 2)] });
   assert.deepEqual($("folders").querySelectorAll(".label").map((label) => label.dataset.parent), [undefined, "plans", "plans / 2026"]);
+});
+
+test("pinned drawings come first in their own group, once, and the menu pins and presents", () => {
+  const pins = new Set(["old.excalidraw"]);
+  const prefs = { isPinned: (p) => pins.has(p), setPinned: (p, on) => (on ? pins.add(p) : pins.delete(p)) };
+  const started = [];
+  const { $ } = homeOf(["new.excalidraw", "old.excalidraw"], { prefs, startPresentation: (p) => started.push(p) });
+  const names = () => $("drawings").querySelectorAll(".card-name").map((n) => n.textContent);
+  assert.deepEqual(names(), ["old", "new"]); // the pinned one leads and is not repeated under "Today"
+  assert.equal($("drawings").querySelectorAll("h2")[0].textContent, "Pinned");
+  assert.equal($("drawings").querySelectorAll(".card").filter((c) => c.className === "card pinned").length, 1);
 });

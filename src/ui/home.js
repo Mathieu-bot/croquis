@@ -1,6 +1,6 @@
 // The home screen: folder sidebar, drawings grid with previews, search, and the item menu.
 import { $, svgIcon } from "./dom.js";
-import { isInside, baseName, folderOf } from "../domain/paths.js";
+import { isInside, baseName, folderOf, drawingName } from "../domain/paths.js";
 import { folderColor, matchesSearch } from "../domain/listing.js";
 import { relativeTime, groupByRecency } from "../domain/time.js";
 import { t, plural, uiLanguage } from "./i18n.js";
@@ -10,7 +10,8 @@ const FOLDER_ICON = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
 const PEOPLE_ICON = "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.500 3 5";
 const COMMENT_ICON = "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z";
-const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "home.earlier" };
+const PIN_ICON = "M9 4h6l-1 6 3 3H7l3-3zM12 13v7";
+const GROUP_LABELS = { pinned: "home.pinned", today: "home.today", week: "home.thisWeek", earlier: "home.earlier" };
 
 /**
  * @param {object} deps
@@ -21,7 +22,7 @@ const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "hom
  * @param {(path: string) => Promise<number>} [deps.openThreads]   open comment threads of a drawing; 0 without a request when it takes no comments
  * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0 }) {
+export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {} }, startPresentation = () => {}, onError = console.error }) {
   const { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -42,6 +43,17 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     $("itemMenu").hidePopover();
     askDuplicate(menuItem);
   });
+  $("itemPin").addEventListener("click", () => {
+    $("itemMenu").hidePopover();
+    prefs.setPinned(menuItem.path, !prefs.isPinned(menuItem.path));
+    render();
+  });
+  $("itemPresent").addEventListener("click", () => {
+    $("itemMenu").hidePopover();
+    startPresentation(menuItem.path);
+  });
+  $("itemExportPng").addEventListener("click", () => exportPicture(menuItem.path, "png"));
+  $("itemExportSvg").addEventListener("click", () => exportPicture(menuItem.path, "svg"));
   $("itemShare").addEventListener("click", () => {
     $("itemMenu").hidePopover();
     if (menuItem.kind === "folder") showMembers(menuItem.path);
@@ -124,7 +136,9 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : t("home.all");
     $("drawingCount").textContent = plural("count.drawings", shown.length);
     const now = new Date();
-    const groups = groupByRecency(shown, now).map(({ key, drawings: list }) => {
+    const pinned = shown.filter((d) => prefs.isPinned(d.path));
+    const rest = shown.filter((d) => !prefs.isPinned(d.path)); // a pinned drawing shows once, at the top
+    const groups = [...(pinned.length ? [{ key: "pinned", drawings: pinned }] : []), ...groupByRecency(rest, now)].map(({ key, drawings: list }) => {
       const heading = document.createElement("h2");
       heading.textContent = t(GROUP_LABELS[key]);
       const grid = document.createElement("div");
@@ -175,10 +189,12 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     badge.setAttribute("role", "img");
     badges.set(drawing.path, badge);
     showBadge(badge, openCounts.get(drawing.path) ?? 0);
-    open.append(thumb, name, meta, badge);
+    const pin = prefs.isPinned(drawing.path) ? [Object.assign(svgIcon(PIN_ICON, { class: "pin-mark", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linejoin": "round" }), { title: t("home.pinned") })] : [];
+    open.append(thumb, ...pin, name, meta, badge);
     open.addEventListener("click", () => navigateToDrawing(drawing.path));
     const card = document.createElement("article");
     card.className = "card";
+    if (prefs.isPinned(drawing.path)) card.className = "card pinned";
     card.append(open, moreButton(t("home.drawingActions", { name: drawing.name }), { kind: "drawing", path: drawing.path }));
     return card;
   }
@@ -231,11 +247,46 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     }
   }, { rootMargin: "200px" });
 
+  // ---------- quick export ----------
+
+  // A picture of the drawing as stored, without opening it: the card's own preview, at full size.
+  async function exportPicture(path, kind) {
+    $("itemMenu").hidePopover();
+    try {
+      const svg = (await renderPreview(workspace.drawingEntry(path).sha)).cloneNode(true);
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const text = new XMLSerializer().serializeToString(svg);
+      const name = drawingName(path);
+      if (kind === "svg") return save(new Blob([text], { type: "image/svg+xml" }), `${name}.svg`);
+      const image = new Image();
+      const url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+      await new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: reject, src: url }));
+      const scale = 2; // sharper than the screen
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.naturalWidth * scale, height: image.naturalHeight * scale });
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => save(blob, `${name}.png`));
+    } catch (err) {
+      onError(err);
+    }
+  }
+
+  function save(blob, filename) {
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  }
+
   // ---------- item menu ----------
 
   function openItemMenu(button, item) {
     menuItem = item;
     $("itemHistory").hidden = item.kind !== "drawing";
+    for (const id of ["itemPin", "itemPresent", "itemExportPng", "itemExportSvg"]) $(id).hidden = item.kind !== "drawing";
+    $("itemPin").querySelector("span").textContent = t(prefs.isPinned(item.path) ? "menu.unpin" : "menu.pin");
     $("itemDuplicate").hidden = item.kind !== "drawing";
     $("itemShare").querySelector("span").textContent = t(item.kind === "folder" ? "menu.shareFolder" : "menu.share");
     const menu = $("itemMenu");
