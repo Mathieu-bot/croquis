@@ -148,3 +148,11 @@ test("a listing kept from an earlier visit only shows: operations list again bef
   await engine.exclusive(() => again.moveItem("a.excalidraw", "c.excalidraw"));
   assert.deepEqual(fake.paths(), ["b.excalidraw", "c.excalidraw"], "the move built on the fresh listing kept b");
 });
+
+test("duplicating copies the stored content under a new name, and refuses a name in use", async () => {
+  const { fake, workspace, run } = await home({ "a.excalidraw": "content", "b.excalidraw": "other" });
+  await run(() => workspace.duplicateDrawing("a.excalidraw", "a (copy).excalidraw"));
+  assert.deepEqual(fake.paths(), ["a (copy).excalidraw", "a.excalidraw", "b.excalidraw"]);
+  assert.equal(fake.textAt("a (copy).excalidraw"), "content");
+  await assert.rejects(run(() => workspace.duplicateDrawing("a.excalidraw", "b.excalidraw")), /error\.existsInFolder/);
+});

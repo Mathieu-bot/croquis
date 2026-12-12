@@ -22,7 +22,7 @@ const GROUP_LABELS = { today: "home.today", week: "home.thisWeek", earlier: "hom
  * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
 export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0 }) {
-  const { askNewDrawing, askNewFolder, askRename, askDelete } = dialog;
+  const { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
 
@@ -37,6 +37,10 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
   $("itemRename").addEventListener("click", () => {
     $("itemMenu").hidePopover();
     askRename(menuItem);
+  });
+  $("itemDuplicate").addEventListener("click", () => {
+    $("itemMenu").hidePopover();
+    askDuplicate(menuItem);
   });
   $("itemShare").addEventListener("click", () => {
     $("itemMenu").hidePopover();
@@ -232,6 +236,7 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
   function openItemMenu(button, item) {
     menuItem = item;
     $("itemHistory").hidden = item.kind !== "drawing";
+    $("itemDuplicate").hidden = item.kind !== "drawing";
     $("itemShare").querySelector("span").textContent = t(item.kind === "folder" ? "menu.shareFolder" : "menu.share");
     const menu = $("itemMenu");
     menu.showPopover();

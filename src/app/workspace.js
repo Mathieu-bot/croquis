@@ -91,6 +91,17 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     await fetchListing();
   }
 
+  /** A copy of a drawing under a new path: its content as last stored, with a history of its own. */
+  async function duplicateDrawing(from, to) {
+    await saveThenFetchListing();
+    const entry = drawingEntry(from);
+    if (!entry) throw new UserError("error.notFound", { name: drawingName(from) });
+    if (pathExists(to)) throw new UserError("error.existsInFolder", { name: drawingName(to) });
+    const sha = await storage.write(to, await storage.read(entry.sha), undefined, `copy ${from} to ${to}`);
+    recordModified(to, sha, new Date());
+    await fetchListing();
+  }
+
   async function createFolder(path) {
     await saveThenFetchListing();
     if (pathExists(path)) throw new UserError("error.exists", { name: path });
@@ -173,6 +184,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     drawingEntry,
     recordModified,
     createDrawing,
+    duplicateDrawing,
     createFolder,
     moveItem,
     deleteItem,
