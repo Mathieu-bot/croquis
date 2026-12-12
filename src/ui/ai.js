@@ -19,7 +19,7 @@ const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", summary: "ai.go
  * @param {(request: { task: string, provider: string, key: string, model: string, prompt: string }) => Promise<unknown>} deps.ask
  * @param {(task: string, prompt: string) => string} deps.webPrompt   the request as one message to paste into a chat
  * @param {(task: string, text: string) => unknown} deps.readAnswer   what a chat answered, read; throws when there is nothing
- * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => void, insertNote: (text: string) => void, drawingText: () => string }} deps.editor
+ * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => Promise<void>, insertNote: (text: string) => void, drawingText: () => string }} deps.editor
  */
 export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }) {
   let memoryKey = ""; // lives until the page closes
@@ -83,7 +83,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   async function apply(result) {
     if (task() === "diagram") await editor.insertMermaid(result);
-    else if (task() === "slides") editor.insertSlides(result);
+    else if (task() === "slides") await editor.insertSlides(result);
     else editor.insertNote(result);
   }
 

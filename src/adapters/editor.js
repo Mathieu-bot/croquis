@@ -2,7 +2,7 @@
 
 import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
-import { layoutSlide, SLIDE } from "../domain/slide-layout.js";
+import { layoutSlide, paginate, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
 
@@ -137,6 +137,15 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     return svg;
   }
 
+  // Widths in the font the editor writes with, so that a text wraps where it will really be drawn.
+  async function measurer(text) {
+    const font = "100px Excalifont";
+    await document.fonts.load(font, text).catch(() => {}); // unavailable: the fallback is what would be drawn too
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = `${font}, Xiaolai, sans-serif, Segoe UI Emoji`;
+    return (words) => context.measureText(words).width / 100;
+  }
+
   /** One slide as a picture: an SVG element, or the bytes of a JPEG with its size. */
   async function renderSlide(id, { type = "svg", width = 1600 } = {}) {
     const elements = api.getSceneElements();
@@ -258,7 +267,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     },
 
     /** An outline as slides: one frame each with its title and bullets, after the last slide. One undo step. */
-    insertSlides(outline) {
+    async insertSlides(outline) {
+      const measure = await measurer(JSON.stringify(outline));
+      const pages = outline.flatMap((slide) => paginate(slide, measure));
       const elements = api.getSceneElementsIncludingDeleted();
       const last = slidesOf(elements).at(-1);
       const frame = last && elements.find((e) => e.id === last.id);
@@ -267,18 +278,18 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       let { x } = spot;
       const { y } = spot;
       const skeleton = [];
-      outline.forEach((slide, i) => {
+      pages.forEach((slide, i) => {
         const key = `slide${Date.now().toString(36)}-${i}`; // ids are kept, so a second deck must not repeat the first
-        const inside = layoutSlide(slide, { x, y, key });
-        skeleton.push(...inside, { type: "frame", name: slide.title, children: inside.map((e) => e.id), x, y, ...size });
+        const inside = layoutSlide(slide, { x, y, key, measure });
+        skeleton.push(...inside, { type: "frame", name: slide.name, children: inside.map((e) => e.id), x, y, ...size });
         x += size.width + 80;
       });
       const made = loaded.convertToExcalidrawElements(skeleton, { regenerateIds: false });
-      let at = 0; // the frames come out in the outline's order
+      let at = 0; // the frames come out in the pages' order
       for (const e of made) if (e.type === "frame") {
         // Excalidraw sizes a frame round its children as given, before a centred text moves left: set it back.
         Object.assign(e, { x: spot.x + at * (size.width + 80), y, ...size });
-        const { notes } = outline[at++];
+        const { notes } = pages[at++];
         if (notes) e.customData = { ...e.customData, notes };
       }
       api.updateScene({ elements: [...elements, ...made], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });

@@ -60,7 +60,8 @@ test("an outline is read from a fenced answer and cut to what a slide holds", as
   assert.deepEqual(slidesIn(answer), [{ layout: "list", title: "Intro", items: [{ text: "a" }, { text: "b" }] }]);
   assert.equal(slidesIn("no json here"), null);
   assert.equal(slidesIn('{"slides":[]}'), null);
-  assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, bullets: [] })) })).length, 12);
+  assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, bullets: [] })) })).length, 30);
+  assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 99 }, (_, i) => ({ title: `S${i}` })) })).length, 40);
 });
 
 test("a key-less chat answer is read the same way, and an empty one is refused", async () => {
@@ -96,6 +97,6 @@ test("a designed slide keeps its layout and one emoji per idea, within what the 
   const { slidesIn } = await import("../../src/adapters/ai.js");
   const [slide] = slidesIn(JSON.stringify({ slides: [{ layout: "steps", icon: "🚀🚀", title: "T", items: Array.from({ length: 9 }, () => ({ icon: "tree", title: "a".repeat(90) })) }] }));
   assert.equal(slide.icon, "🚀");
-  assert.equal(slide.items.length, 5);
-  assert.deepEqual(slide.items[0], { title: "a".repeat(40) });
+  assert.equal(slide.items.length, 9); // none is dropped: the layout spreads them over slides
+  assert.deepEqual(slide.items[0], { title: "a".repeat(80) });
 });
