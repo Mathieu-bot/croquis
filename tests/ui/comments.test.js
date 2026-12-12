@@ -226,3 +226,18 @@ test("the side list shows a thread's reactions, since a card cannot hold buttons
   refresh();
   await until(() => $("commentList").querySelectorAll(".reaction-summary").some((s) => /👍 1/.test(s.textContent)));
 });
+
+test("the reader's inbox holds what names them, marked unread until opened", async () => {
+  const { $, mine, space, refresh } = await sharedDrawing({ signedIn: () => true, me: () => "Renard Calme" });
+  await mine.add(space, { text: "Pas pour toi", at: { x: 1, y: 1 } });
+  await mine.add(space, { text: "Ton avis @renard_calme ?", at: { x: 3, y: 4 } });
+  refresh();
+  await until(() => $("commentList").querySelectorAll(".card").length === 3); // one is there from the start
+  assert.match($("commentsMine").textContent, /\(1\)/);
+  $("commentsMine").click();
+  const cards = $("commentList").querySelectorAll(".card");
+  assert.equal(cards.length, 1);
+  assert.match(cards[0].textContent, /Ton avis/);
+  cards[0].click();
+  assert.doesNotMatch($("commentsMine").textContent, /\(/);
+});
