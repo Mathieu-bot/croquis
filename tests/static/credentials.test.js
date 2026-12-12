@@ -6,9 +6,9 @@ import { sourceFiles, read, rel, withoutComments, ROOT } from "./source.js";
 
 const code = sourceFiles().map((path) => ({ file: rel(path), text: withoutComments(read(path)) }));
 
-test("only the GitHub request module builds an Authorization header", () => {
+test("only the GitHub request module and the AI module build an Authorization header", () => {
   const building = code.filter(({ text }) => /Authorization/.test(text)).map(({ file }) => file);
-  assert.deepEqual(building, ["src/adapters/github-api.js"]);
+  assert.deepEqual(building, ["src/adapters/ai.js", "src/adapters/github-api.js"]); // ai.js: the user's own key, to the provider alone
 });
 
 test("only the GitHub modules touch the session tokens", () => {

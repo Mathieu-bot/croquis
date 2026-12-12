@@ -42,6 +42,8 @@ import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
 import { createShare, copyButton } from "./ui/share.js";
+import { createAiDialog, AI_STORE } from "./ui/ai.js";
+import { askForDiagram, PROVIDERS } from "./adapters/ai.js";
 import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
@@ -143,6 +145,7 @@ const sideTabs = (panel, slides) => [
 ];
 
 let slidesPanel = null;
+let aiDialog = null; // made once the editor exists
 const editor = createEditor({
   tabs: sideTabs(() => comments, () => slidesPanel),
   live: liveButton(() => engine.current && share.open(engine.current.path)),
@@ -157,6 +160,7 @@ const editor = createEditor({
   },
   library: { load: () => library.load(), changed: (items) => library.changed(items) },
   share: { label: () => t("share.button"), open: () => engine.current && share.open(engine.current.path) },
+  ai: { label: () => t("ai.menu"), open: () => aiDialog.open() },
   welcome: { heading: () => t("welcome.heading") },
   language: {
     label: () => t("menu.language"),
@@ -284,6 +288,7 @@ let visitorPanel = null; // the comments of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 const remoteInvite = relaySocket.available ? remoteLink() : null; // opened as a presentation remote: a phone's screen, no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
+aiDialog = createAiDialog({ providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, model: p.model })), ask: askForDiagram, editor });
 const phoneRemote = createRemote({ live: relaySocket, cipher });
 slidesPanel = createPresentationPanel({
   presentation: createPresentation({ editor }),
@@ -422,6 +427,7 @@ const shell = setupShell({
     session.signOut();
     // Drawing names and previews stay on this computer only while signed in.
     localStorage.removeItem(LISTING_STORE);
+    localStorage.removeItem(AI_STORE); // a key kept on this device goes with the session
     localStorage.removeItem(DATES_STORE);
     for (const key of Object.keys(localStorage)) if (key.startsWith(BASE_STORE)) localStorage.removeItem(key);
     await Promise.all([previews.clear(), clearCacheStores()]).catch((err) => console.error(err)); // before the reload

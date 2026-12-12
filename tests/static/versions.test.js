@@ -41,12 +41,12 @@ test("one version per package across the page", () => {
   for (const [name, seen] of versions) assert.equal(new Set([...seen].map((v) => v.split(" ")[0])).size, 1, `${name}: ${[...seen].join(", ")}`);
 });
 
-test("the Content-Security-Policy allows only this site, esm.sh, the GitHub API, GitHub profile pictures and the library catalog", () => {
+test("the Content-Security-Policy allows only this site, esm.sh, the GitHub API, GitHub profile pictures, the library catalog and the four AI providers", () => {
   const csp = read(join(ROOT, "index.html")).match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const hosts = new Set(csp.split(/[\s;]+/).filter((s) => /^https?:/.test(s)));
-  assert.deepEqual([...hosts].sort(), ["https://api.github.com", "https://avatars.githubusercontent.com", "https://esm.sh", "https://libraries.excalidraw.com"]);
+  assert.deepEqual([...hosts].sort(), ["https://api.anthropic.com", "https://api.github.com", "https://api.openai.com", "https://avatars.githubusercontent.com", "https://esm.sh", "https://generativelanguage.googleapis.com", "https://libraries.excalidraw.com", "https://openrouter.ai"]);
   assert.match(csp, /img-src 'self' data: blob: https:\/\/avatars\.githubusercontent\.com;/, "profile pictures are images only");
-  assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh https:\/\/libraries\.excalidraw\.com wss:\/\/skizz-live\.hei-tafita-2\.workers\.dev;/, "the page talks only to its own server, GitHub, esm.sh, the library catalog and the live relay");
+  assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/esm\.sh https:\/\/libraries\.excalidraw\.com https:\/\/api\.anthropic\.com https:\/\/api\.openai\.com https:\/\/generativelanguage\.googleapis\.com https:\/\/openrouter\.ai wss:\/\/skizz-live\.hei-tafita-2\.workers\.dev;/, "the page talks only to its own server, GitHub, esm.sh, the library catalog, the AI providers and the live relay");
   assert.ok(!/'unsafe-eval'|\*/.test(csp), "no eval, no wildcard");
   assert.match(csp, /script-src 'self' https:\/\/esm\.sh 'sha256-[A-Za-z0-9+/]+=*';/, "scripts: this site, esm.sh and the import map's hash only");
 });

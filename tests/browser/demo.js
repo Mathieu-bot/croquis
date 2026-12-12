@@ -176,4 +176,4 @@ window.openDemo = async (name) => {
   comments.show(sharing.commentSpaces(`${name}.excalidraw`), { startNotes: () => sharing.startNotes(`${name}.excalidraw`) });
 };
 window.theme = saveAndApplyTheme;
-window.demo = { home, engine, sharing, folders, members, storage, workspace, share };
+window.demo = { home, engine, sharing, folders, members, storage, workspace, share, editor };
