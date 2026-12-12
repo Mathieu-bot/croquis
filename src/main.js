@@ -7,6 +7,7 @@ import { createGitHubStorage } from "./adapters/github-storage.js";
 import { createGitHubApi } from "./adapters/github-api.js";
 import { createGitHubSession } from "./adapters/github-session.js";
 import { createUsageStats } from "./adapters/usage-stats.js";
+import { startWebAnalytics } from "./adapters/web-analytics.js";
 import { createSocketLive } from "./adapters/live-socket.js";
 import { createLiveSession } from "./app/live.js";
 import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
@@ -101,6 +102,9 @@ editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
 let github = null;
 const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt"].map((op) => [op, (...args) => github[op](...args)]));
+
+// Page views counted by Cloudflare, without a cookie, unless the browser asks not to be tracked (TRUST.md).
+startWebAnalytics({ doNotTrack: navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true });
 
 // Anonymous statistics (TRUST.md): counted for the creator, off with Do Not Track or the editor's menu.
 const usage = createUsageStats({

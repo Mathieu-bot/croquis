@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-AGNuJvLLOBJNiYL2nDPPsA5NHJDCiabol0HTCPOS8U8='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-hp9WVCZM+/W4+VqsJnEVJGY7oOph1jvMajaoky03tQc='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -18,7 +18,7 @@
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=2b739d79fcc9",
+    "/src/main.js": "/src/main.js?v=1c6d229c57fb",
     "/src/adapters/ai.js": "/src/adapters/ai.js?v=f8134b16ca62",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=e4f10a50bf85",
@@ -36,6 +36,7 @@
     "/src/adapters/qr.js": "/src/adapters/qr.js?v=4cd06fe08e1e",
     "/src/adapters/server-client.js": "/src/adapters/server-client.js?v=9cb0d5fa2e39",
     "/src/adapters/usage-stats.js": "/src/adapters/usage-stats.js?v=03db8d537df2",
+    "/src/adapters/web-analytics.js": "/src/adapters/web-analytics.js?v=773e745bcdc1",
     "/src/adapters/zip.js": "/src/adapters/zip.js?v=e48d5d67b5de",
     "/src/app/comments.js": "/src/app/comments.js?v=aefe92b34bae",
     "/src/app/library.js": "/src/app/library.js?v=bebaed0e2ce1",
@@ -98,7 +99,7 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=2b739d79fcc9">
+  <link rel="modulepreload" href="/src/main.js?v=1c6d229c57fb">
   <link rel="modulepreload" href="/src/adapters/ai.js?v=f8134b16ca62">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=e4f10a50bf85">
@@ -116,6 +117,7 @@
   <link rel="modulepreload" href="/src/adapters/qr.js?v=4cd06fe08e1e">
   <link rel="modulepreload" href="/src/adapters/server-client.js?v=9cb0d5fa2e39">
   <link rel="modulepreload" href="/src/adapters/usage-stats.js?v=03db8d537df2">
+  <link rel="modulepreload" href="/src/adapters/web-analytics.js?v=773e745bcdc1">
   <link rel="modulepreload" href="/src/adapters/zip.js?v=e48d5d67b5de">
   <link rel="modulepreload" href="/src/app/comments.js?v=aefe92b34bae">
   <link rel="modulepreload" href="/src/app/library.js?v=bebaed0e2ce1">
@@ -524,6 +526,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=2b739d79fcc9"></script>
+  <script type="module" src="/src/main.js?v=1c6d229c57fb"></script>
 </body>
 </html>
