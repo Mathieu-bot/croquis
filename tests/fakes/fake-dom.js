@@ -4,9 +4,10 @@
 function element(tag = "div") {
   const attributes = new Map();
   const listeners = {};
+  const classes = new Set();
   const node = {
     tagName: tag, className: "", children: [], hidden: false, disabled: false, value: "", style: { setProperty: () => {} }, dataset: {}, offsetWidth: 0, offsetHeight: 0,
-    classList: { toggle: () => {} },
+    classList: { toggle: (name, on) => ((on ?? !classes.has(name)) ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) },
     get childNodes() { return node.children; },
     set textContent(text) { node.children = [String(text)]; },
     get textContent() { return node.children.map((c) => (typeof c === "string" ? c : c.textContent)).join(""); },

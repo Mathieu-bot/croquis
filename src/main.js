@@ -301,7 +301,7 @@ slidesPanel = createPresentationPanel({
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
 counted(commentThreads, "add", "comment");
-const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true });
+const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true, me: () => openRepo?.split("/")[0] ?? "" });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
 function showHome() {

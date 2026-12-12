@@ -178,3 +178,30 @@ test("an owner with no link comments in private notes, opened on the first comme
   panel.hide();
   assert.equal(panel.available(), false);
 });
+
+test("typing @ offers the names on the drawing, a pick writes it, and a mention of the reader is flagged", async () => {
+  const { $ } = await sharedDrawing({ signedIn: () => true, me: () => "alice" });
+  const popover = $("commentPopover");
+  const field = popover.querySelector("textarea");
+  field.value = "salut @sp";
+  field.fire("input");
+  const list = popover.querySelector(".mention-list");
+  assert.equal(list.hidden, false);
+  assert.equal(list.children[0].textContent, "Spam"); // the guest who wrote on the thread
+  field.fire("keydown", { key: "Enter" }); // picks, does not send
+  assert.equal(field.value, "salut @Spam ");
+  assert.equal(list.hidden, true);
+  assert.equal(popover.querySelectorAll(".mention").length, 0); // nothing sent: only the field changed
+
+  field.value = "merci @spam et @ann";
+  field.fire("input");
+  assert.equal(list.hidden, true); // no one called ann here
+});
+
+test("a card shows that someone wrote to the reader", async () => {
+  const { $, mine, space, refresh } = await sharedDrawing({ signedIn: () => true, me: () => "Renard Calme" });
+  await mine.add(space, { text: "Qu'en dis-tu @renard_calme ?", at: { x: 3, y: 4 } });
+  refresh();
+  await until(() => $("commentList").querySelectorAll(".mentioned-note").length === 1);
+  assert.equal($("commentCount").classList.contains("mentioned"), true);
+});

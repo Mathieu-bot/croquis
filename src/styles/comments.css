@@ -77,3 +77,12 @@
   /* Above the editor's own bottom bar. */
   #commentPopover, #commentPopover.anchored { z-index: 101; top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; transform: none !important; }
 }
+
+.mention { color: var(--accent); font-weight: 600; }
+.mention.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 4px; padding: 0 2px; }
+.mentioned-note { color: var(--accent); font-weight: 600; }
+#commentCount.mentioned { background: #ff8787; }
+.composer { position: relative; }
+.mention-list { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0 0 4px; padding: 4px; list-style: none; border-radius: var(--radius); background: var(--island); box-shadow: var(--shadow); z-index: 5; }
+.mention-list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.mention-list li.on, .mention-list li:hover { background: var(--hover); }

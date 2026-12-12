@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-odiRhPvx3gJk1OEYwy7NHKeYOr7aXK47IIyWYAAvO2A='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh 'sha256-iX33Bhu1jwRWnYAckGrmh6jNoI9zJ6MYQ2pEFQmikYY='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,12 +13,12 @@
   <link rel="stylesheet" href="/src/styles/home.css?v=a0a4d096ec7c">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=2709e43392c5">
   <link rel="stylesheet" href="/src/styles/editor.css?v=125b1b41f2a4">
-  <link rel="stylesheet" href="/src/styles/comments.css?v=356a106e58b8">
+  <link rel="stylesheet" href="/src/styles/comments.css?v=27bc23feaf18">
   <link rel="stylesheet" href="/src/styles/present.css?v=b40c0646a47e">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=71ba643c6e44",
+    "/src/main.js": "/src/main.js?v=8458507c2980",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=66cc4ca370eb",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=197f5ba384db",
@@ -55,6 +55,7 @@
     "/src/domain/errors.js": "/src/domain/errors.js?v=eccc537c9a79",
     "/src/domain/features.js": "/src/domain/features.js?v=d1aadb2ced6a",
     "/src/domain/listing.js": "/src/domain/listing.js?v=06d402132e1a",
+    "/src/domain/mentions.js": "/src/domain/mentions.js?v=e7c4c447caeb",
     "/src/domain/paths.js": "/src/domain/paths.js?v=f0874399e492",
     "/src/domain/plan-sync.js": "/src/domain/plan-sync.js?v=43deeebc1600",
     "/src/domain/slides.js": "/src/domain/slides.js?v=8a24e3c8fe01",
@@ -69,7 +70,7 @@
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=eaf1c4f77964",
-    "/src/ui/comments.js": "/src/ui/comments.js?v=d05fcf94bc2e",
+    "/src/ui/comments.js": "/src/ui/comments.js?v=74001c629bd5",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=ba6963f42732",
     "/src/ui/dom.js": "/src/ui/dom.js?v=696394b58503",
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
@@ -80,8 +81,8 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=6597e164157f",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=253be602e07b",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=3d232ac82eca",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=279f11ba8bb8",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=e948b506d040",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/presentation.js": "/src/ui/presentation.js?v=5e38f3a17827",
     "/src/ui/remote.js": "/src/ui/remote.js?v=d4577c93b44a",
@@ -95,7 +96,7 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=71ba643c6e44">
+  <link rel="modulepreload" href="/src/main.js?v=8458507c2980">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=66cc4ca370eb">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=197f5ba384db">
@@ -132,6 +133,7 @@
   <link rel="modulepreload" href="/src/domain/errors.js?v=eccc537c9a79">
   <link rel="modulepreload" href="/src/domain/features.js?v=d1aadb2ced6a">
   <link rel="modulepreload" href="/src/domain/listing.js?v=06d402132e1a">
+  <link rel="modulepreload" href="/src/domain/mentions.js?v=e7c4c447caeb">
   <link rel="modulepreload" href="/src/domain/paths.js?v=f0874399e492">
   <link rel="modulepreload" href="/src/domain/plan-sync.js?v=43deeebc1600">
   <link rel="modulepreload" href="/src/domain/slides.js?v=8a24e3c8fe01">
@@ -146,7 +148,7 @@
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=eaf1c4f77964">
-  <link rel="modulepreload" href="/src/ui/comments.js?v=d05fcf94bc2e">
+  <link rel="modulepreload" href="/src/ui/comments.js?v=74001c629bd5">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=ba6963f42732">
   <link rel="modulepreload" href="/src/ui/dom.js?v=696394b58503">
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
@@ -157,8 +159,8 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=6597e164157f">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=253be602e07b">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=3d232ac82eca">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=279f11ba8bb8">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=e948b506d040">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/presentation.js?v=5e38f3a17827">
   <link rel="modulepreload" href="/src/ui/remote.js?v=d4577c93b44a">
@@ -495,6 +497,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=71ba643c6e44"></script>
+  <script type="module" src="/src/main.js?v=8458507c2980"></script>
 </body>
 </html>

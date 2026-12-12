@@ -3,6 +3,7 @@
 import { $, runBusy, svgIcon } from "./dom.js";
 import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
+import { asMention, candidates, mentions, pieces } from "../domain/mentions.js";
 import { guestName, paintAvatar } from "./guest.js";
 import { t, plural, uiLanguage } from "./i18n.js";
 import { relativeTime } from "../domain/time.js";
@@ -50,9 +51,19 @@ function byline(comment) {
   return head;
 }
 
-const message = (comment) => {
+// The text with each @name set apart; the one that names the reader stands out more.
+function body(text, me) {
+  const paragraph = element("p");
+  for (const piece of pieces(text)) {
+    if (!piece.mention) paragraph.append(piece.text);
+    else paragraph.append(element("span", mentions(piece.text, me) ? "mention me" : "mention", piece.text));
+  }
+  return paragraph;
+}
+
+const message = (comment, me) => {
   const box = element("div", "comment-message");
-  box.append(byline(comment), element("p", "", comment.text));
+  box.append(byline(comment), body(comment.text, me));
   return box;
 };
 
@@ -61,9 +72,10 @@ const message = (comment) => {
  * @param {ReturnType<import("../app/comments.js").createComments>} deps.comments
  * @param {{ openSidebar: (tab: string) => void, closeSidebar: () => void, sidebarTab: () => string | null, redraw: () => void, toScreen: (at: object) => object | null, toScene: (x: number, y: number) => object | null, focusOn: (at: object) => void, watchView: (run: () => void) => void }} deps.editor
  * @param {() => boolean} deps.signedIn
+ * @param {() => string} [deps.me]   the name others write after "@" to mention the reader
  * @param {boolean} [deps.owns]   the spaces shown are this account's own (never so for a visitor): signed in, it may delete their comments
  */
-export function createCommentsPanel({ comments, editor, signedIn, owns = false }) {
+export function createCommentsPanel({ comments, editor, signedIn, owns = false, me = () => guestName() }) {
   let links = []; // the spaces of the open drawing that take comments
   let generation = 0; // changes with each drawing, so a slow answer about the previous one is not taken for this one
   let startNotes = null; // the owner's way to open the private notes of this drawing, made on the first comment
@@ -151,8 +163,58 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     send.append(svgIcon(SEND, ICON));
     const error = element("p", "error");
     error.setAttribute("role", "alert");
-    node.append(text, send, error);
+    const list = element("ul", "mention-list");
+    list.hidden = true;
+    list.setAttribute("role", "listbox");
+    node.append(text, send, list, error);
+    // Typing "@" offers the names on this drawing; arrows and Enter (or a tap) pick one.
+    let offered = [];
+    let chosen = 0;
+    const caret = () => text.selectionStart ?? text.value.length;
+    const typed = () => /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}_.-]*)$/u.exec(text.value.slice(0, caret()));
+    const closeList = () => (list.hidden = true, (offered = []));
+    function pick(name) {
+      const found = typed();
+      if (!found) return closeList();
+      const start = found.index + found[1].length;
+      const after = text.value.slice(caret());
+      text.value = `${text.value.slice(0, start)}@${asMention(name)} ${after}`;
+      text.selectionStart = text.selectionEnd = start + asMention(name).length + 2;
+      closeList();
+      text.focus();
+    }
+    function offer() {
+      const found = typed();
+      offered = found ? candidates(threads, found[2]).slice(0, 5) : [];
+      list.hidden = !offered.length;
+      chosen = 0;
+      list.replaceChildren(...offered.map((name, i) => {
+        const item = element("li", i === chosen ? "on" : "", name);
+        item.setAttribute("role", "option");
+        item.addEventListener("pointerdown", (e) => (e.preventDefault(), pick(name))); // before the field loses its focus
+        return item;
+      }));
+    }
+    text.addEventListener("input", offer);
+    text.addEventListener("blur", closeList);
     text.addEventListener("keydown", (e) => {
+      if (offered.length) { // the names offered take the keys first
+        const move = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (move) {
+          e.preventDefault();
+          chosen = (chosen + move + offered.length) % offered.length;
+          [...list.children].forEach((item, i) => item.classList.toggle("on", i === chosen));
+          return;
+        }
+        if (e.key === "Enter" || e.key === "Tab") {
+          e.preventDefault();
+          return pick(offered[chosen]); // a pick, not a send
+        }
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          return closeList();
+        }
+      }
       if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
       e.preventDefault();
       node.requestSubmit();
@@ -208,7 +270,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
 
   // A message of the open thread. The owner deletes it after a second click: gone for everyone, a thread with its replies.
   function entry(comment) {
-    const box = message(comment);
+    const box = message(comment, me());
     if (!owns || !signedIn()) return box;
     const question = comment.replies.length ? plural("comments.deleteThread", comment.replies.length) : t("comments.confirmDelete");
     const button = iconButton(t("comments.delete"), TRASH, (target) => {
@@ -276,14 +338,14 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
     const item = element("li");
     const button = element("button", "card");
     button.type = "button";
-    const text = element("p", "", thread.text);
-    button.append(byline(thread), text);
+    button.append(byline(thread), body(thread.text, me()));
     if (isPrivate(thread.space)) {
       const lock = element("span", "lock");
       lock.title = t("comments.private");
       lock.append(svgIcon(LOCK, ICON));
       button.querySelector(".comment-head").append(lock);
     }
+    if ([thread, ...thread.replies].some((c) => mentions(c.text, me()))) button.append(element("small", "mentioned-note", t("comments.mentionsYou")));
     if (thread.replies.length) button.append(element("small", "replies", plural("comments.replies", thread.replies.length)));
     button.addEventListener("click", () => {
       if (thread.at) editor.focusOn(thread.at);
@@ -304,6 +366,7 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false }
   function render() {
     const pending = threads.filter((th) => !th.resolved);
     $("commentCount").textContent = pending.length || "";
+    $("commentCount").classList.toggle("mentioned", pending.some((th) => [th, ...th.replies].some((c) => mentions(c.text, me())))); // someone wrote to the reader
     renderList();
     updatePopover();
     $("commentAdd").hidden = !target();
