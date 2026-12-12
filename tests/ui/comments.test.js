@@ -241,3 +241,24 @@ test("the reader's inbox holds what names them, marked unread until opened", asy
   cards[0].click();
   assert.doesNotMatch($("commentsMine").textContent, /\(/);
 });
+
+test("a reply read as it arrives in the open thread is not left unread", async () => {
+  const { $, mine, guest, space, refresh } = await sharedDrawing({ signedIn: () => true, me: () => "alice" });
+  const [first] = await mine.list(space);
+  await guest.add(space, { text: "Ton avis @alice ?", name: "Spam", parentId: first.id });
+  refresh();
+  await until(() => $("commentPopover").textContent.includes("Ton avis"));
+  await until(() => !$("commentsMine").textContent.includes("("));
+});
+
+test("a reaction to the reader's message is unread until the thread is opened", async () => {
+  const { $, mine, guest, space, refresh } = await sharedDrawing({ signedIn: () => true, me: () => "alice" });
+  await mine.add(space, { text: "Bonjour", at: { x: 3, y: 4 } });
+  const own = (await mine.list(space)).find((thread) => thread.text === "Bonjour");
+  await guest.react(space, own.id, own.id, "👍", true, "Spam");
+  refresh();
+  await until(() => $("commentsMine").textContent.includes("(1)"));
+  $("commentsMine").click();
+  $("commentList").querySelector(".card").click();
+  assert.doesNotMatch($("commentsMine").textContent, /\(/);
+});
