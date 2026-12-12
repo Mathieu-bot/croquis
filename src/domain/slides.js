@@ -7,7 +7,7 @@ const isFrame = (element) => !element.isDeleted && (element.type === "frame" || 
  * row of the one above when its top is within half the height of that row's first frame.
  * `version` changes whenever the frame or something inside it does, so a picture of it can be reused until then.
  * @param {object[]} elements
- * @returns {{ id: string, name: string | null, number: number, version: number }[]}
+ * @returns {{ id: string, name: string | null, number: number, version: number, notes: string }[]}
  */
 export function slidesOf(elements) {
   const frames = elements.filter(isFrame).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -23,6 +23,7 @@ export function slidesOf(elements) {
     id: frame.id,
     name: frame.name?.trim() || null,
     number: i + 1,
+    notes: typeof frame.customData?.notes === "string" ? frame.customData.notes : "", // the speaker's notes travel in the frame
     version: (frame.versionNonce ?? 0) + (sums.get(frame.id) ?? 0),
   }));
 }

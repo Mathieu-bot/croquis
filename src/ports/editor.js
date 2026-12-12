@@ -15,4 +15,6 @@
  * @property {(on: boolean) => void} setPresenting   Read-only and bare while presenting.
  * @property {(id: string, options?: { type?: "svg" | "jpeg", width?: number }) => Promise<SVGSVGElement | { jpeg: Uint8Array, width: number, height: number }>} renderSlide
  * @property {() => Promise<Uint8Array>} slidesPdf   The slides as a PDF file.
+ * @property {() => Promise<Uint8Array>} slidesPptx   The slides, with their notes, as a PowerPoint file.
+ * @property {(id: string, notes: string) => void} setSlideNotes
  */

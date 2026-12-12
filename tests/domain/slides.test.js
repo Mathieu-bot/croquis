@@ -23,3 +23,11 @@ test("a slide's version follows what is inside it, and nothing else", () => {
 });
 
 test("no frame, no slide", () => assert.deepEqual(slidesOf([{ id: "r", type: "rectangle", x: 0, y: 0 }]), []));
+
+test("speaker notes come from the frame, and a change of them is a change of the slide", () => {
+  const plain = slidesOf([frame("a", 0, 0)])[0];
+  const noted = slidesOf([frame("a", 0, 0, { customData: { notes: "Say hello" }, versionNonce: 2 })])[0];
+  assert.equal(plain.notes, "");
+  assert.equal(noted.notes, "Say hello");
+  assert.notEqual(plain.version, noted.version);
+});
