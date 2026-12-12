@@ -35,6 +35,7 @@ async function through(bytes, transform, limit = Infinity) {
 const aesKey = (key) => crypto.subtle.importKey("raw", fromBase64Url(key), "AES-GCM", false, ["encrypt", "decrypt"]);
 const gcm = (iv, context) => ({ name: "AES-GCM", iv, additionalData: utf8(context) });
 const ECDH = { name: "ECDH", namedCurve: "P-256" };
+const SIGNING = { name: "ECDSA", namedCurve: "P-256" };
 
 // The AES key shared by one side's private key and the other side's public key.
 async function agreedKey(privateKey, publicBytes) {
@@ -77,6 +78,30 @@ export function createCipher() {
     async mac(key, purpose, text) {
       const secret = await crypto.subtle.importKey("raw", fromBase64Url(await tokenFor(key, purpose)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
       return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", secret, utf8(text))));
+    },
+
+    // Signatures keep a live room's drawing in the hands of those who hold the private key: viewers hold only the public one.
+    async newSigner() {
+      const pair = await crypto.subtle.generateKey(SIGNING, true, ["sign", "verify"]);
+      return {
+        publicKey: toBase64Url(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))),
+        privateKey: toBase64Url(new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey))),
+      };
+    },
+
+    async sign(privateKey, context, bytes) {
+      const key = await crypto.subtle.importKey("pkcs8", fromBase64Url(privateKey), SIGNING, false, ["sign"]);
+      return toBase64Url(new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, concat(utf8(`${context}\0`), bytes))));
+    },
+
+    /** False for anything that is not a valid signature of these bytes here: a message from a stranger is not an error. */
+    async verify(publicKey, context, bytes, signature) {
+      try {
+        const key = await crypto.subtle.importKey("raw", fromBase64Url(publicKey), SIGNING, false, ["verify"]);
+        return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromBase64Url(signature), concat(utf8(`${context}\0`), bytes));
+      } catch {
+        return false;
+      }
     },
 
     fingerprint: async (text) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(text)))),

@@ -12,6 +12,8 @@ initLanguage({ getItem: () => null }, ["en"]);
 const ROOM = "r".repeat(22);
 const TOKEN = `9999999999999.${"s".repeat(43)}`;
 const KEY = "k".repeat(43);
+const PUB = "p".repeat(87);
+const PRIV = "q".repeat(184);
 
 test("a live link is read from the address, a broken one is not", () => {
   const read = (hash) => ((globalThis.location = { hash }), liveLink());
@@ -26,7 +28,7 @@ test("the owner starts a session on the open drawing only, in a new room every t
   let rooms = 0;
   const session = { active: false, start: () => (session.active = true), stop: () => (session.active = false), rename() {} };
   let open = "a.excalidraw";
-  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, openPath: () => open, available: true, onChange() {} });
+  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, newSigner: async () => ({ publicKey: PUB, privateKey: PRIV }), openPath: () => open, available: true, onChange() {} });
   const settle = () => new Promise(setImmediate);
 
   panel.show("b.excalidraw");
@@ -34,7 +36,8 @@ test("the owner starts a session on the open drawing only, in a new room every t
   panel.show("a.excalidraw");
   $("liveStart").click();
   await settle();
-  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY}`);
+  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB},${PRIV}`); // may edit
+  assert.equal($("liveViewLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB}`); // may only look: no private key
   panel.leave();
   assert.equal(session.active, false);
   $("liveStart").click();
@@ -42,5 +45,17 @@ test("the owner starts a session on the open drawing only, in a new room every t
   assert.equal(rooms, 2);
   $("liveStop").click();
   assert.equal(session.active, false);
+  delete globalThis.location;
+});
+
+test("a live link names its room, and the signing keys when there are any", async () => {
+  const { liveLink } = await import("../../src/ui/address.js");
+  const at = (hash) => { globalThis.location = { hash }; return liveLink(); };
+  const base = `${ROOM},${TOKEN},${KEY}`;
+  assert.deepEqual(at(`#live=${base}`), { room: ROOM, token: TOKEN, key: KEY });
+  assert.deepEqual(at(`#live=${base},${PUB}`), { room: ROOM, token: TOKEN, key: KEY, pub: PUB });
+  assert.deepEqual(at(`#live=${base},${PUB},${PRIV}`), { room: ROOM, token: TOKEN, key: KEY, pub: PUB, priv: PRIV });
+  assert.equal(at(`#live=${base},short`), null);
+  assert.equal(at(`#live=${base},${PUB},x`), null);
   delete globalThis.location;
 });

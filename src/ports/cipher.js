@@ -14,5 +14,8 @@
  * @property {() => Promise<{ publicKey: string, privateKey: object }>} newIdentity   an account's key pair
  * @property {(publicKey: string, key: string) => Promise<string>} wrapKey   a space key only that account can read
  * @property {(privateKey: object, wrapped: string) => Promise<string>} unwrapKey
+ * @property {() => Promise<{ publicKey: string, privateKey: string }>} newSigner   a pair for signing: the public half checks, the private half makes
+ * @property {(privateKey: string, context: string, bytes: Uint8Array) => Promise<string>} sign
+ * @property {(publicKey: string, context: string, bytes: Uint8Array, signature: string) => Promise<boolean>} verify   false, never an error, for a bad signature
  */
 export {};
