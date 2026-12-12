@@ -125,13 +125,25 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     return pages;
   }
 
+  // Every export names its clip paths alike: in one page they would all resolve to the first picture's.
+  function ownIds(svg, suffix) {
+    for (const node of [svg, ...svg.querySelectorAll("*")]) {
+      if (node.id) node.id = `${node.id}-${suffix}`;
+      for (const { name, value } of [...node.attributes]) {
+        const scoped = value.replace(/url\(#([^)]+)\)/g, `url(#$1-${suffix})`).replace(/^#(.+)$/, name.endsWith("href") ? `#$1-${suffix}` : "#$1");
+        if (scoped !== value) node.setAttribute(name, scoped);
+      }
+    }
+    return svg;
+  }
+
   /** One slide as a picture: an SVG element, or the bytes of a JPEG with its size. */
   async function renderSlide(id, { type = "svg", width = 1600 } = {}) {
     const elements = api.getSceneElements();
     const frame = elements.find((e) => e.id === id);
     const appState = api.getAppState();
     const data = { elements, appState, files: api.getFiles() };
-    if (type === "svg") return loaded.exportScene({ type: "svg", data, config: { exportingFrame: frame, padding: 0, skipInliningFonts: true, maxWidthOrHeight: width } });
+    if (type === "svg") return ownIds(await loaded.exportScene({ type: "svg", data, config: { exportingFrame: frame, padding: 0, skipInliningFonts: true, maxWidthOrHeight: width } }), id);
     const blob = await loaded.exportScene({ type: "jpeg", data, config: { exportingFrame: frame, padding: 0, maxWidthOrHeight: width, canvasBackgroundColor: appState.viewBackgroundColor, quality: 0.9 } });
     const picture = await createImageBitmap(blob);
     return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height };
