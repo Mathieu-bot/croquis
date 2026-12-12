@@ -1,10 +1,12 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
 
+import { UserError } from "../domain/errors.js";
 import { slidesOf } from "../domain/slides.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
 
 const XV = "0.18.0-02fbf77";
+const SPARKLE_ICON = "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
 // GitHub's mark, as in the welcome screen's sign-in button.
 const GITHUB_ICON = "M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z";
@@ -33,12 +35,12 @@ export async function loadEditorLibraries() {
   document.head.append(style);
   // At once, not one after the other: each wait is a round trip on a slow network.
   // "bundle": the editor in a few large files instead of some 170 small ones.
-  const [{ default: React }, { createRoot }, { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction }] = await Promise.all([
+  const [{ default: React }, { createRoot }, { Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction, convertToExcalidrawElements }] = await Promise.all([
     import("https://esm.sh/react@19.3.1"),
     import("https://esm.sh/react-dom@19.3.1/client"),
     import(`https://esm.sh/@excalidraw/excalidraw@${XV}?deps=react@19.3.1,react-dom@19.3.1&bundle`),
   ]);
-  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction };
+  return { React, createRoot, Excalidraw, MainMenu, WelcomeScreen, CommandPalette, serializeAsJSON, loadFromBlob, loadLibraryFromBlob, exportScene, languages, LiveCollaborationTrigger, DefaultSidebar, Sidebar, reconcileElements, restoreElements, CaptureUpdateAction, convertToExcalidrawElements };
 }
 
 // Cheap fingerprint: every edit bumps an element's version, so scroll/zoom/selection never look like a change.
@@ -53,7 +55,7 @@ function sceneFingerprint(elements, appState, files) {
 }
 
 // The editor's own main menu, laid out as on excalidraw.com, with Skizz's sharing and link in place of theirs.
-function mainMenu({ React, MainMenu, languages }, share, language) {
+function mainMenu({ React, MainMenu, languages }, share, language, ai) {
   const item = (type, props, ...children) => React.createElement(type, props, ...children);
   const { LoadScene, SaveToActiveFile, Export, SaveAsImage, CommandPalette, SearchMenu, Help, ClearCanvas, Preferences, ToggleTheme, ChangeCanvasBackground } = MainMenu.DefaultItems;
   const github = item("svg", { viewBox: "0 0 24 24", fill: "currentColor" }, item("path", { d: GITHUB_ICON }));
@@ -64,6 +66,7 @@ function mainMenu({ React, MainMenu, languages }, share, language) {
     null,
     ...items(LoadScene, SaveToActiveFile, Export, SaveAsImage),
     share && item(MainMenu.Item, { key: "share", icon: link, onSelect: share.open }, share.label()),
+    ai && item(MainMenu.Item, { key: "ai", icon: item("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinejoin: "round" }, item("path", { d: SPARKLE_ICON })), onSelect: ai.open }, ai.label()),
     ...items(CommandPalette, SearchMenu, Help, ClearCanvas).map((entry, i) => React.cloneElement(entry, { key: `after-${i}` })),
     item(MainMenu.Separator),
     item(MainMenu.ItemLink, { href: REPOSITORY, icon: github }, "GitHub"),
@@ -86,13 +89,14 @@ function mainMenu({ React, MainMenu, languages }, share, language) {
  * @param {(fingerprint: string) => void} deps.onSceneChange   called on every editor change
  * @param {{ load: () => Promise<object[]>, changed: (items: object[]) => void }} [deps.library]   the shape library
  * @param {{ label: () => string, open: () => void }} [deps.share]   the owner's sharing, top right and in the menu
+ * @param {{ label: () => string, open: () => void }} [deps.ai]   the menu entry that asks for a diagram from a sentence
  * @param {{ heading: () => string }} [deps.welcome]   the empty canvas's greeting
  * @param {{ label: () => string, current: (codes: string[]) => string, select: (code: string) => void, mount: (box: HTMLElement, languages: { code: string, label: string }[]) => void }} [deps.language]
  * @param {{ active: () => boolean, open: () => void, pointer: (payload: object) => void, follow: (payload: object) => void }} [deps.live]   drawing together, once a relay is deployed
  * @param {{ id: string, label: () => string, icon: string, node: HTMLElement, shown: () => boolean, opened?: () => void }[]} [deps.tabs]   tabs added to the side panel, each
  *   showing a page element that stays in the document (parked where it was) while its tab is closed
  */
-export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live, tabs = [] }) {
+export function createEditor({ libraries, container, getLanguage, getTheme, onThemeChange, onSceneChange, library, share, welcome, language, live, tabs = [], ai }) {
   const parked = tabs.map((tab) => ({ ...tab, home: tab.node.parentElement })); // where each element waits while its tab is closed
   let loaded = null; // the libraries, once there: mount and serialize only run after parse awaited them
   let root = null;
@@ -182,7 +186,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
             if (first) render(); // a panel that opened its tabs while the editor was starting was not drawn (redraw needs the api)
           },
           onChange,
-        }, mainMenu(loaded, share, language), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette), sidebar()),
+        }, mainMenu(loaded, share, language, ai), welcome && !readOnly && welcomeScreen(loaded, welcome), React.createElement(CommandPalette), sidebar()),
       );
       render();
       return mounted;
@@ -190,6 +194,29 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     // Slides: the drawing's frames in reading order (domain/slides.js).
     slides: () => (api ? slidesOf(api.getSceneElementsIncludingDeleted()) : []),
+
+    /** Draws a Mermaid diagram as editable shapes in the middle of the view; one undo takes it back. */
+    async insertMermaid(definition) {
+      const { parseMermaidToExcalidraw } = await import("https://esm.sh/@excalidraw/mermaid-to-excalidraw@3.6.0"); // loaded only when asked for
+      const { elements, files } = await parseMermaidToExcalidraw(definition);
+      const shapes = loaded.convertToExcalidrawElements(elements, { regenerateIds: true });
+      if (!shapes.length) throw new UserError("error.ai.empty");
+      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
+      const left = Math.min(...shapes.map((e) => e.x));
+      const top = Math.min(...shapes.map((e) => e.y));
+      const right = Math.max(...shapes.map((e) => e.x + (e.width ?? 0)));
+      const bottom = Math.max(...shapes.map((e) => e.y + (e.height ?? 0)));
+      const dx = width / 2 / zoom.value - scrollX - (left + right) / 2;
+      const dy = height / 2 / zoom.value - scrollY - (top + bottom) / 2;
+      const placed = shapes.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }));
+      if (files && Object.keys(files).length) api.addFiles(Object.values(files));
+      api.updateScene({
+        elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
+        appState: { selectedElementIds: Object.fromEntries(placed.map((e) => [e.id, true])) },
+        captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY,
+      });
+      api.setViewport({ target: placed, fit: "scale-down", animation: { duration: 300 } });
+    },
 
     /** Speaker notes: kept in the frame itself, so they save and travel with the drawing. */
     setSlideNotes(id, notes) {

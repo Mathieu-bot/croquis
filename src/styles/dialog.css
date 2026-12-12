@@ -97,3 +97,7 @@ dialog[open] { animation: pop .14s ease-out; }
 .live-link { display: flex; gap: 8px; }
 .live-link input { flex: 1; min-width: 0; font-weight: 400; }
 .live-link .restore { height: var(--control); }
+
+#aiDialog textarea, #aiDialog input:not([type=checkbox]) { width: 100%; box-sizing: border-box; font: inherit; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ai-safety { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
