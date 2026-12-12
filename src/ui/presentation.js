@@ -104,13 +104,14 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   }
 
   function start(from = 0) {
-    if (!presentation.start(from)) return;
+    if (!presentation.start(from)) return false;
     editor.closeSidebar();
     $("editorView").dataset.presenting = "";
     $("presenter").hidden = false;
     showCount();
     wake();
     $("editorView").requestFullscreen?.()?.catch(() => {}); // refused: it still presents, in the window
+    return true;
   }
 
   function stop() {
