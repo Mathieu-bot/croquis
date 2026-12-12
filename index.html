@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-sv3s2L95KqSz/6k1lKfibsMffMSkL/MoEkSiulDYapg='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-wWXk7+2z/wkHLknWlF6BnDUbqvuoM/VQ1I47ZK4NBXM='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,19 +11,19 @@
   <link rel="stylesheet" href="/src/styles/base.css?v=07c58aa33ca7">
   <link rel="stylesheet" href="/src/styles/login.css?v=8e0042cd1378">
   <link rel="stylesheet" href="/src/styles/home.css?v=f6bd1d5804a4">
-  <link rel="stylesheet" href="/src/styles/dialog.css?v=593b5a060089">
+  <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
   <link rel="stylesheet" href="/src/styles/comments.css?v=308948301a9c">
   <link rel="stylesheet" href="/src/styles/present.css?v=80d5a309fc25">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=b38f367034ee",
-    "/src/adapters/ai.js": "/src/adapters/ai.js?v=f8134b16ca62",
+    "/src/main.js": "/src/main.js?v=f56388f137e2",
+    "/src/adapters/ai.js": "/src/adapters/ai.js?v=d241a22fa89d",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/chime.js": "/src/adapters/chime.js?v=c3a607af4dc6",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=e4f10a50bf85",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=3d2c5ebcd3b6",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=82623fc8e035",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -76,7 +76,7 @@
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
     "/src/ui/address.js": "/src/ui/address.js?v=f1d4518d90ae",
-    "/src/ui/ai.js": "/src/ui/ai.js?v=012effbca16c",
+    "/src/ui/ai.js": "/src/ui/ai.js?v=f08a48be65ca",
     "/src/ui/call.js": "/src/ui/call.js?v=e2bd89fc5eff",
     "/src/ui/comments.js": "/src/ui/comments.js?v=c38ef50ea843",
     "/src/ui/dialog.js": "/src/ui/dialog.js?v=f494597f1e46",
@@ -89,8 +89,8 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=d5de0f1e9783",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=52a0a6e90a3e",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=c8692d4bd207",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=9b8eccf0bfee",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=d2c5ac57a3df",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/presentation.js": "/src/ui/presentation.js?v=5560f700306e",
     "/src/ui/quick-open.js": "/src/ui/quick-open.js?v=97428e91a7d0",
@@ -105,12 +105,12 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=b38f367034ee">
-  <link rel="modulepreload" href="/src/adapters/ai.js?v=f8134b16ca62">
+  <link rel="modulepreload" href="/src/main.js?v=f56388f137e2">
+  <link rel="modulepreload" href="/src/adapters/ai.js?v=d241a22fa89d">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/chime.js?v=c3a607af4dc6">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=e4f10a50bf85">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=3d2c5ebcd3b6">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=82623fc8e035">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -163,7 +163,7 @@
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">
   <link rel="modulepreload" href="/src/ui/address.js?v=f1d4518d90ae">
-  <link rel="modulepreload" href="/src/ui/ai.js?v=012effbca16c">
+  <link rel="modulepreload" href="/src/ui/ai.js?v=f08a48be65ca">
   <link rel="modulepreload" href="/src/ui/call.js?v=e2bd89fc5eff">
   <link rel="modulepreload" href="/src/ui/comments.js?v=c38ef50ea843">
   <link rel="modulepreload" href="/src/ui/dialog.js?v=f494597f1e46">
@@ -176,8 +176,8 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=d5de0f1e9783">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=52a0a6e90a3e">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=c8692d4bd207">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=9b8eccf0bfee">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=d2c5ac57a3df">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/presentation.js?v=5560f700306e">
   <link rel="modulepreload" href="/src/ui/quick-open.js?v=97428e91a7d0">
@@ -338,14 +338,28 @@
       <div><h2 id="aiTitle" data-t="ai.title"></h2><p data-t="ai.hint"></p></div>
       <button class="icon-button" type="button" data-close data-t-label="history.close"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </header>
-    <label class="field"><span data-t="ai.prompt"></span><textarea id="aiPrompt" rows="3" maxlength="1500" data-t-placeholder="ai.promptHint"></textarea></label>
-    <div class="field"><span data-t="ai.provider"></span><select id="aiProvider"></select></div>
-    <label class="field"><span data-t="ai.model"></span><input id="aiModel" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span data-t="ai.key"></span><input id="aiKey" type="password" autocomplete="off" spellcheck="false" data-t-placeholder="ai.keyHint"></label>
-    <label class="check"><input type="checkbox" id="aiRemember"><span data-t="ai.remember"></span></label>
-    <ul class="ai-safety">
-      <li data-t="ai.safe1"></li><li data-t="ai.safe2"></li><li data-t="ai.safe3"></li>
-    </ul>
+    <div class="field"><span data-t="ai.task"></span><select id="aiTask"></select></div>
+    <label class="field" id="aiPromptField"><span data-t="ai.prompt"></span><textarea id="aiPrompt" rows="3" maxlength="1500" data-t-placeholder="ai.promptHint"></textarea></label>
+    <div class="comment-tabs" role="group">
+      <button type="button" id="aiModeKey" data-t="ai.modeKey" aria-pressed="true"></button>
+      <button type="button" id="aiModeWeb" data-t="ai.modeWeb" aria-pressed="false"></button>
+    </div>
+    <div id="aiKeyBlock" class="ai-block">
+      <div class="field"><span data-t="ai.provider"></span><select id="aiProvider"></select></div>
+      <label class="field"><span data-t="ai.model"></span><input id="aiModel" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span data-t="ai.key"></span><input id="aiKey" type="password" autocomplete="off" spellcheck="false" data-t-placeholder="ai.keyHint"></label>
+      <label class="check"><input type="checkbox" id="aiRemember"><span data-t="ai.remember"></span></label>
+      <ul class="ai-safety">
+        <li data-t="ai.safe1"></li><li data-t="ai.safe2"></li><li data-t="ai.safe3"></li>
+      </ul>
+    </div>
+    <div id="aiWebBlock" class="ai-block" hidden>
+      <p class="ai-step" data-t="ai.webStep1"></p>
+      <button class="secondary" type="button" id="aiCopyPrompt"></button>
+      <p class="ai-step" data-t="ai.webStep2"></p>
+      <textarea id="aiAnswer" rows="4" spellcheck="false" data-t-placeholder="ai.answerHint" data-t-label="ai.answerHint"></textarea>
+      <p class="ai-safety-line" data-t="ai.webSafe"></p>
+    </div>
     <p class="error" id="aiError" role="alert"></p>
     <div class="dialog-actions">
       <button class="secondary" type="button" id="aiForget" data-t="ai.forget"></button>
@@ -567,6 +581,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=b38f367034ee"></script>
+  <script type="module" src="/src/main.js?v=f56388f137e2"></script>
 </body>
 </html>

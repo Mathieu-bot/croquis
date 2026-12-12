@@ -50,7 +50,7 @@ import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
 import { createShare, copyButton } from "./ui/share.js";
 import { createAiDialog, AI_STORE } from "./ui/ai.js";
-import { askForDiagram, PROVIDERS } from "./adapters/ai.js";
+import { askAi, webPrompt, readAnswer, PROVIDERS } from "./adapters/ai.js";
 import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
 import { createCommentsPanel } from "./ui/comments.js";
@@ -305,7 +305,7 @@ let visitorPanel = null; // the comments of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 const remoteInvite = relaySocket.available ? remoteLink() : null; // opened as a presentation remote: a phone's screen, no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
-aiDialog = createAiDialog({ providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, model: p.model })), ask: askForDiagram, editor });
+aiDialog = createAiDialog({ providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, model: p.model })), ask: askAi, webPrompt, readAnswer, editor });
 const phoneRemote = createRemote({ live: relaySocket, cipher });
 slidesPanel = createPresentationPanel({
   presentation: createPresentation({ editor }),

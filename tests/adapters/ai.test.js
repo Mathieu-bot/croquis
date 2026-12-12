@@ -53,3 +53,31 @@ test("the diagram is taken from a fenced block, or from the text when it is bare
   assert.equal(mermaidIn("no diagram here"), null);
   assert.equal(mermaidIn("```\njust code\n```"), null);
 });
+
+test("an outline is read from a fenced answer and cut to what a slide holds", async () => {
+  const { slidesIn } = await import("../../src/adapters/ai.js");
+  const answer = '```json\n{"slides":[{"title":"  Intro ","bullets":["a","",5,"b"]},{"title":""},{"nope":1}]}\n```';
+  assert.deepEqual(slidesIn(answer), [{ title: "Intro", bullets: ["a", "b"] }]);
+  assert.equal(slidesIn("no json here"), null);
+  assert.equal(slidesIn('{"slides":[]}'), null);
+  assert.equal(slidesIn(JSON.stringify({ slides: Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, bullets: [] })) })).length, 12);
+});
+
+test("a key-less chat answer is read the same way, and an empty one is refused", async () => {
+  const { readAnswer, webPrompt, TASKS } = await import("../../src/adapters/ai.js");
+  assert.match(webPrompt("diagram", " a login flow "), /Mermaid[\s\S]*a login flow$/);
+  assert.equal(readAnswer("diagram", "```mermaid\nflowchart TD\n A-->B\n```"), "flowchart TD\n A-->B");
+  assert.equal(readAnswer("summary", "- one\n- two"), "- one\n- two");
+  assert.throws(() => readAnswer("diagram", "sorry, I cannot"), /error\.ai\.empty/);
+  assert.deepEqual(Object.keys(TASKS), ["diagram", "slides", "summary"]);
+});
+
+test("the summary and slides requests carry their own instructions, and the key still goes only in a header", async () => {
+  const { askAi } = await import("../../src/adapters/ai.js");
+  const calls = [];
+  const fetchFn = async (url, init) => (calls.push({ url, init }), { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: '{"slides":[{"title":"T","bullets":[]}]}' }] }) });
+  const out = await askAi({ task: "slides", provider: "anthropic", key: "sk-secret", model: "", prompt: "the sea", fetchFn });
+  assert.deepEqual(out, [{ title: "T", bullets: [] }]);
+  assert.match(JSON.parse(calls[0].init.body).system, /slide outline/);
+  assert.equal(calls[0].url.includes("sk-secret") || calls[0].init.body.includes("sk-secret"), false);
+});
