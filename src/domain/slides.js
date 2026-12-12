@@ -27,3 +27,21 @@ export function slidesOf(elements) {
     version: (frame.versionNonce ?? 0) + (sums.get(frame.id) ?? 0),
   }));
 }
+
+/**
+ * A slide one place earlier or later: the two frames trade places, each taking what is inside it along.
+ * Returns the elements unchanged when there is no slide that way.
+ * shortcut: frames of very different sizes may overlap after the trade; lay the row out again if people hit it.
+ */
+export function moveSlide(elements, id, by) {
+  const slides = slidesOf(elements);
+  const from = slides.findIndex((s) => s.id === id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= slides.length) return elements;
+  const [a, b] = [from, to].map((i) => elements.find((e) => e.id === slides[i].id));
+  const shifts = new Map([[a.id, { dx: b.x - a.x, dy: b.y - a.y }], [b.id, { dx: a.x - b.x, dy: a.y - b.y }]]);
+  return elements.map((e) => {
+    const shift = shifts.get(e.id) ?? shifts.get(e.frameId);
+    return shift ? { ...e, x: e.x + shift.dx, y: e.y + shift.dy, version: (e.version ?? 0) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() } : e;
+  });
+}

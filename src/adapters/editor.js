@@ -1,7 +1,7 @@
 // The embedded drawing editor (implements src/ports/editor.js), loaded from esm.sh at pinned versions.
 
 import { UserError } from "../domain/errors.js";
-import { slidesOf } from "../domain/slides.js";
+import { slidesOf, moveSlide } from "../domain/slides.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
 
@@ -279,6 +279,17 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api?.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id
         ? { ...e, customData: { ...e.customData, notes }, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
         : e)) });
+    },
+
+    renameSlide(id, name) {
+      api?.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id
+        ? { ...e, name: name || null, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
+        : e)), captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+    },
+
+    /** Moves a slide one place earlier (-1) or later (1); one undo step. */
+    moveSlide(id, by) {
+      api?.updateScene({ elements: moveSlide(api.getSceneElementsIncludingDeleted(), id, by), captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
     },
 
     /** Brings a slide to fill the screen. */
