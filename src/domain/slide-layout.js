@@ -75,10 +75,10 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
   };
 
   // A text wrapped for a box, with the height it takes; null when there is none.
-  const measured = (words, { width, height, size, min }) => {
+  const measured = (words, { width, height, size, min, header = false }) => {
     if (!words) return null;
     const fitted = fit(words, { width, height, size, min, measure });
-    if (fitted.cut) onCut?.();
+    if (fitted.cut && !header) onCut?.(); // fewer items would not make a heading shorter
     return { ...fitted, height: fitted.lines * fitted.size * LINE };
   };
   // Draws it from its top left corner (from the frame's), in a column `width` wide.
@@ -90,8 +90,8 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
     });
     return fitted.height;
   };
-  const write = (words, box, { size, min, color, center, middle = false }) => {
-    const fitted = measured(words, { ...box, size, min });
+  const write = (words, box, { size, min, color, center, middle = false, header }) => {
+    const fitted = measured(words, { ...box, size, min, header });
     return fitted ? put(fitted, box.x, box.y + (middle ? (box.height - fitted.height) / 2 : 0), box.width, { color, center }) : 0;
   };
   // A name over its explanation, measured first so that the pair can be centred wherever it goes.
@@ -182,10 +182,10 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
 
   const head = slide.icon ? 92 : 0;
   if (slide.icon) badge(slide.icon, MARGIN + 36, 80, 72, palette[0]);
-  write(slide.title, { x: MARGIN + head, y: 36, width: wide - head, height: 90 }, { size: 40, min: 24, middle: true });
+  write(slide.title, { x: MARGIN + head, y: 36, width: wide - head, height: 90 }, { size: 40, min: 24, middle: true, header: true });
   rule({ x: MARGIN, y: 138, width: 96, height: 8 });
-  const under = write(slide.subtitle, { x: MARGIN, y: 158, width: wide, height: 44 }, { size: 22, min: 16, color: muted });
-  const top = under ? 214 : 172;
+  const under = write(slide.subtitle, { x: MARGIN, y: 158, width: wide, height: 64 }, { size: 22, min: 16, color: muted, header: true });
+  const top = under ? 170 + Math.max(under, 44) : 172;
   const room = SLIDE.height - MARGIN + 12 - top;
   if (!items.length) return out;
 

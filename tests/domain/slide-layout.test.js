@@ -119,3 +119,13 @@ test("a cycle leads from each stage to the next and back to the first", () => {
   }
   assert.equal(layoutSlide({ layout: "cycle", title: "T", items: items(2) }, { x: 0, y: 0, key: "s" }).filter((e) => e.type === "arrow").length, 1);
 });
+
+test("a long subtitle does not break the points apart", () => {
+  const items = Array.from({ length: 5 }, (_, i) => ({ title: `P${i}` }));
+  const pages = paginate({ layout: "list", title: "T", subtitle: "mot ".repeat(60), items });
+  assert.equal(pages.length, 1);
+  const shown = layoutSlide(pages[0], { x: 0, y: 0, key: "p" }).map((e) => e.text ?? "").join(" ").replace(/\s+/g, " ");
+  assert.equal(shown.match(/mot/g).length, 60); // and none of the subtitle is lost
+  // A heading too long even so is cut: fewer points a slide would not shorten it.
+  assert.equal(paginate({ layout: "list", title: "mot ".repeat(400), subtitle: "mot ".repeat(400), items }).length, 1);
+});
