@@ -15,7 +15,7 @@ Each threat points to what covers it, or is declared **not covered**.
 | Author of a drawing file the user opens | the content of one file | — | run a script in Skizz: text goes through `textContent`, and the content security policy forbids inline and foreign scripts |
 | Another site in the same browser | its own origin | nothing of Skizz | read Skizz's storage, **unless** it shares the origin (limit 1) |
 | A compromised CDN build | the editor bundle | everything the page sees | — : **not covered** (limit 2) |
-| AI provider | its endpoint | what the user explicitly sent | anything else (R12) |
+| AI provider | its endpoint | the prompt and the texts announced before sending | anything else (R12) |
 
 ## Threats
 
@@ -31,7 +31,7 @@ Each threat points to what covers it, or is declared **not covered**.
 | Disclosure | a token leaked in a URL, a log or a file | F8 |
 | Disclosure | our server's data leaks | F6: only ciphertext and metadata |
 | Disclosure | a share link is forwarded | anyone with the link has access, by design; the owner revokes it |
-| Disclosure | drawing content sent to an AI provider by accident | R12: off by default, explicit action, selection only |
+| Disclosure | drawing content sent to an AI provider by accident | R12: off by default, explicit action, selection only when there is one, else the drawing's texts, announced with their count |
 | Denial of service | a free quota is exhausted | the feature stops with a message; personal saving never depends on our server (R14) |
 | Elevation | a guest in a room writes to the owner's storage | guests hold no storage access; members with access save (D12) |
 

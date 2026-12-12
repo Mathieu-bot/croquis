@@ -18,8 +18,12 @@ test("a selection narrows it, a shape bringing the text it holds", () => {
   assert.deepEqual(notesOf(drawing, { box: true }), { text: "in a box", count: 1, selected: true });
 });
 
-test("a selection of the assistant's own drawing is ignored, unless nothing else is written", () => {
-  assert.equal(notesOf(drawing, { ai: true }).text, "first\nsecond\nin a box"); // just inserted, still selected
-  assert.equal(notesOf(drawing.slice(4), { ai: true }).text, "invented");
+test("a selection is all that is read, whoever wrote it, even when it holds no text", () => {
+  assert.deepEqual(notesOf(drawing, { ai: true }), { text: "invented", count: 1, selected: true });
+  assert.deepEqual(notesOf([...drawing, { id: "dot", type: "ellipse", x: 0, y: 40 }], { dot: true }), { text: "", count: 0, selected: true });
+});
+
+test("without a selection, a drawing made by the assistant alone is still read", () => {
+  assert.equal(notesOf(drawing.slice(4)).text, "invented");
   assert.deepEqual(notesOf([]), { text: "", count: 0, selected: false });
 });

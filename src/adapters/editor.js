@@ -246,11 +246,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       if (files && Object.keys(files).length) api.addFiles(Object.values(files));
       api.updateScene({
         elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
-        appState: { selectedElementIds: Object.fromEntries(placed.map((e) => [e.id, true])) },
         captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY,
       });
       api.setViewport({ target: placed, fit: "scale-down", animation: { duration: 300 } });
     },
+
+    /** A short word over the drawing, gone by itself. */
+    notify: (message) => api?.setToast({ message, duration: 12_000, closable: true }),
 
     /** What the assistant reads of the drawing: see domain/notes.js. */
     readNotes: () => notesOf(api.getSceneElements(), api.getAppState().selectedElementIds),
@@ -258,7 +260,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     /** Text in the middle of the view, selected, as one undo step. */
     insertNote(text) {
       const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, ...freeSpot(400, 200) }]);
-      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), { ...note, customData: { ai: true } }], appState: { selectedElementIds: { [note.id]: true } }, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), { ...note, customData: { ai: true } }], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
       api.setViewport({ target: note, fit: "scale-down", animation: { duration: 300 } });
     },
 

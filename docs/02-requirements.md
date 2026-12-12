@@ -113,7 +113,7 @@ The answers give the check:
 
 ## R12 — AI with your own key (M8)
 - AI is off until the user enters a provider and a key, kept on that device only.
-- Nothing leaves the device for the AI provider except after an explicit action, and only the current selection or prompt (D14, A-AI-1).
+- Nothing leaves the device for the AI provider except after an explicit action: the prompt, with the texts of the selection or, with no selection, of the open drawing, announced before sending (D14, D26, A-AI-1).
 - **Checks:** Static (only the AI module talks to the AI endpoint), Tests, Review (checklist 18).
 
 ## R13 — Works on every device, in two languages (done; not yet checked on a real phone or tablet)
