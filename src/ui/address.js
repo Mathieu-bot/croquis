@@ -31,6 +31,12 @@ export function liveLink() {
   return /^[\w-]{22}$/.test(room) && /^\d+\.[\w-]{43}$/.test(token ?? "") && /^[\w-]{20,128}$/.test(key ?? "") ? { room, token, key } : null;
 }
 
+/** The remote this page was opened with ("#remote=<room>,<pass>,<key>"), or null. */
+export function remoteLink() {
+  const [room, token, key] = (new URLSearchParams(location.hash.slice(1)).get("remote") ?? "").split(",");
+  return /^[\w-]{22}$/.test(room) && /^\d+\.[\w-]{43}$/.test(token ?? "") && /^[\w-]{20,128}$/.test(key ?? "") ? { room, token, key } : null;
+}
+
 /**
  * An invitation to a shared folder ("#join=<space>.<key>.<invite>.<name>"): returns it and puts the address
  * back home. Null for any other address.

@@ -24,3 +24,13 @@
 .slide-notes { margin-top: 4px; font-size: 13px; color: var(--muted); }
 .slide-notes summary { cursor: pointer; padding: 4px 2px; }
 .slide-notes textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 8px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--island); color: inherit; }
+
+#remoteBox { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--island); }
+#remoteQr svg { width: 168px; height: 168px; border-radius: 8px; }
+#remoteLink { width: 100%; box-sizing: border-box; }
+#remoteView:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px; text-align: center; box-sizing: border-box; min-height: 100dvh; }
+#remoteView h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+#remoteCount { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+#remoteNotes { margin: 0; max-width: 40ch; font-size: 20px; line-height: 1.5; text-align: left; white-space: pre-wrap; }
+.remote-buttons { display: flex; gap: 12px; width: 100%; max-width: 480px; }
+.remote-buttons button { flex: 1; height: 96px; font-size: 22px; }

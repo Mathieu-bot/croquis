@@ -12,11 +12,13 @@ const PLAY = "M8 5l11 7-11 7z";
  * @param {object} deps
  * @param {ReturnType<import("../app/presentation.js").createPresentation>} deps.presentation
  * @param {import("../ports/editor.js").Editor} deps.editor
+ * @param {{ available: boolean, open: () => Promise<{ room: string, token: string, key: string }>, host: Function, address: (link: object) => string, qr: (text: string) => Promise<SVGElement>, copy: (text: string) => HTMLElement }} [deps.phone]   the phone remote: absent when there is no relay
  */
-export function createPresentationPanel({ presentation, editor }) {
+export function createPresentationPanel({ presentation, editor, phone }) {
   const pictures = new Map(); // slide id → { version, svg }
   let shown = ""; // what the list on screen is made from
   let sleep = 0;
+  let remote = null; // the phone remote, while one is open
 
   const nameOf = (slide) => slide.name ?? t("slides.default", { number: slide.number });
   const inTab = () => $("presentBody").parentElement?.id !== "shelf"; // parked in the shelf when its tab is not on screen
@@ -91,6 +93,7 @@ export function createPresentationPanel({ presentation, editor }) {
   function showCount() {
     const { number, count } = presentation.position();
     $("presentCount").textContent = `${number} / ${count}`;
+    remote?.changed();
   }
 
   function wake() {
@@ -115,6 +118,7 @@ export function createPresentationPanel({ presentation, editor }) {
     delete $("editorView").dataset.presenting;
     $("presenter").hidden = true;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    remote?.changed();
   }
 
   const go = (move) => () => {
@@ -164,5 +168,45 @@ export function createPresentationPanel({ presentation, editor }) {
   download($("presentPdf"), () => editor.slidesPdf(), "pdf", "application/pdf");
   download($("presentPptx"), () => editor.slidesPptx(), "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
 
-  return { refresh: renderList, stop };
+  // The phone remote: a room and a key made here, shown as a code; only the listed commands move the show.
+  const state = () => {
+    const slide = presentation.current();
+    const { number, count } = presentation.position();
+    return presentation.active ? { active: true, number, count, name: nameOf(slide), notes: slide.notes ?? "" } : { active: false, number: 0, count: editor.slides().length, name: "", notes: "" };
+  };
+  function closeRemote() {
+    remote?.close();
+    remote = null;
+    $("remoteBox").hidden = true;
+    $("remoteOpen").hidden = !phone?.available;
+  }
+  if (phone?.available) {
+    $("remoteOpen").hidden = false;
+    $("remoteOpen").addEventListener("click", () => runBusy($("remoteOpen"), t("slides.fileBusy"), async () => {
+      $("slideError").textContent = "";
+      try {
+        const link = await phone.open();
+        const address = phone.address(link);
+        remote = phone.host({ ...link, state, control: { next, previous, first: go(presentation.first), last: go(presentation.last), start: () => start(0), stop } });
+        $("remoteLink").value = address;
+        $("remoteCopy").replaceChildren(phone.copy(address));
+        $("remoteQr").replaceChildren(await phone.qr(address));
+        $("remoteBox").hidden = false;
+        $("remoteOpen").hidden = true;
+      } catch (err) {
+        console.error(err);
+        closeRemote();
+        $("slideError").textContent = describeError(err);
+      }
+    }));
+    $("remoteStop").addEventListener("click", closeRemote);
+  }
+
+  /** The drawing is left: the show ends and so does the remote. */
+  function leave() {
+    stop();
+    closeRemote();
+  }
+
+  return { refresh: renderList, stop, leave };
 }
