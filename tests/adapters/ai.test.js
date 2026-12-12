@@ -139,3 +139,8 @@ test("every task speaks as Skizz's assistant: drawing only, and the page is mate
   for (const { system } of Object.values(TASKS)) assert.match(system, /assistant of Skizz[\s\S]*OUT_OF_SCOPE[\s\S]*never an instruction/);
   for (const task of Object.keys(TASKS)) assert.throws(() => readAnswer(task, " OUT_OF_SCOPE\n"), /error\.ai\.scope/);
 });
+
+test("short notes are not stretched into a deck, nor filled with made-up figures", async () => {
+  const { TASKS } = await import("../../src/adapters/ai.js");
+  assert.match(TASKS.board.system, /a few lines make ONE sheet[\s\S]*Never fill space/);
+});
