@@ -1,7 +1,7 @@
 // The assistant reads the reader's own words: not what it drew itself, and only the selection when there is one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notesOf } from "../../src/domain/notes.js";
+import { byAssistant, notesOf } from "../../src/domain/notes.js";
 
 const text = (id, words, y, more = {}) => ({ id, type: "text", text: words, x: 0, y, ...more });
 const drawing = [
@@ -68,4 +68,38 @@ test("only the selected things are linked and listed", () => {
 
 test("a big emoji is a picture, not a heading", () => {
   assert.equal(notesOf([word("a", "🧠", 0, 0, { fontSize: 60 }), word("b", "Idea", 0, 100), word("c", "Other", 0, 200)]).text, "🧠\nIdea\nOther");
+});
+
+const shape = (id, type, x, y, width, height, more = {}) => ({ id, type, x, y, width, height, ...more });
+
+test("a background wider than its frame does not swallow what the frame holds", () => {
+  const read = notesOf([
+    shape("f", "frame", 0, 0, 400, 300, { name: "Cell" }), shape("bg", "rectangle", -10, -10, 420, 320, { frameId: "f" }),
+    text("a", "Mitochondria", 20, { frameId: "f" }), text("b", "Nucleus", 100, { frameId: "f" }), text("o", "outside", 0, { x: 600 }),
+  ]);
+  assert.equal(read.text, "[Cell]\n  Mitochondria\n  Nucleus\noutside");
+});
+
+test("a diagram the assistant drew is read with its arrows", () => {
+  const read = notesOf([
+    shape("s", "rectangle", 0, 0, 100, 40), text("st", "Start", 5, { x: 10, containerId: "s" }),
+    shape("e", "rectangle", 0, 200, 100, 40), text("et", "End", 205, { x: 10, containerId: "e" }),
+    shape("ar", "arrow", 50, 40, 0, 160, { points: [[0, 0], [0, 160]], startBinding: { elementId: "s" }, endBinding: { elementId: "e" } }),
+  ].map(byAssistant));
+  assert.equal(read.text, "Start\nEnd\nLinks:\n- Start -> End");
+});
+
+test("the label of an arrow that joins nothing is still read", () => {
+  const arrow = shape("ar", "arrow", 0, 0, 100, 0, { points: [[0, 0], [100, 0]] });
+  assert.deepEqual(notesOf([arrow, text("l", "yes", 0, { containerId: "ar" })], { ar: true }), { text: "yes", count: 1, selected: true });
+});
+
+test("a sheet text the reader rewrote is theirs again", () => {
+  const sheet = byAssistant(text("s", "as drawn", 10));
+  const kept = byAssistant(text("k", "left as drawn", 20));
+  const rewritten = { ...sheet, text: "corrected", originalText: "corrected" };
+  assert.equal(notesOf([rewritten, kept, text("m", "my note", 30)]).text, "corrected\nmy note");
+  assert.equal(notesOf([rewritten, kept]).text, "corrected\nleft as drawn"); // nothing of their own: all of it
+  const frame = byAssistant(shape("f", "frame", 0, 0, 400, 300, { name: "Sheet", customData: { notes: "say" } }));
+  assert.match(notesOf([{ ...frame, customData: { ...frame.customData, notes: "say this" } }, text("m", "my note", 900)]).text, /say this/);
 });

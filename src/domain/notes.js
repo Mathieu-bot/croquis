@@ -3,8 +3,13 @@
 
 const isFrame = (e) => e.type === "frame" || e.type === "magicframe";
 const SHAPES = ["rectangle", "ellipse", "diamond"];
-const made = (e) => Boolean(e.customData?.ai); // drawn by the assistant: not to be taken for notes
 const spoken = (e) => (typeof e.customData?.notes === "string" ? e.customData.notes.trim() : "");
+const wordsOf = (e) => (isFrame(e) ? `${e.name ?? ""}\n${spoken(e)}` : (e.originalText ?? e.text ?? ""));
+// Drawn by the assistant and left as it was: not to be taken for notes. What the reader rewrote is theirs.
+const made = (e) => Boolean(e.customData?.ai) && (e.customData.said === undefined || e.customData.said === wordsOf(e));
+
+/** An element marked as drawn by the assistant, with the words it was given. */
+export const byAssistant = (e) => ({ ...e, customData: { ...e.customData, ai: true, said: wordsOf(e) } });
 const written = (e) => (e.type === "text" && e.text?.trim()) || (isFrame(e) && e.name?.trim()) || spoken(e);
 
 const NEAR = 24; // an arrow ending this close to something is taken to point at it
@@ -21,7 +26,7 @@ export function notesOf(elements, selectedIds = {}) {
   const chosen = (e) => selectedIds[e.id] || selectedIds[e.containerId] || selectedIds[e.frameId];
   const selected = elements.some((e) => selectedIds[e.id]);
   let read = elements.filter(selected ? chosen : (e) => !made(e));
-  if (!selected && !read.some(written)) read = elements;
+  if (!selected && !elements.some((e) => !e.customData?.ai && written(e))) read = elements;
   const count = read.reduce((n, e) => n + (e.type === "text" && e.text?.trim() ? 1 : 0) + (isFrame(e) && e.name?.trim() ? 1 : 0) + (spoken(e) ? 1 : 0), 0);
   return { text: count ? outline(elements, read).slice(0, 60_000) : "", count, selected };
 }
@@ -59,6 +64,16 @@ function nodesOf(elements, read) {
     node.parent = around.sort((a, b) => area(a) - area(b))[0] ?? framed ?? null;
     node.children = [];
   }
+  // A background wider than its frame belongs to it and surrounds it too: that loop is cut at the frame.
+  const loops = (node) => {
+    const seen = new Set();
+    for (let up = node.parent; up && !seen.has(up); up = up.parent) {
+      if (up === node) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  for (const node of all) if (isFrame(node.element) && loops(node)) node.parent = null;
   for (const node of all) node.parent?.children.push(node);
   // A shape with no words of its own groups two things or more; with fewer it says nothing by itself.
   for (const node of [...all].sort((a, b) => area(a) - area(b))) {
@@ -95,10 +110,11 @@ function inOrder(nodes) {
 const nameOf = (node) => (node.head ? firstLine(node.head.replace(/^# /, "")) : node.children.length ? `(box with ${nameOf(inOrder(node.children)[0])})` : "");
 
 function linksOf(elements, nodes) {
+  const drawn = nodes.some((n) => made(n.element)); // the assistant's drawing is read, so are its arrows
   const anchored = new Map(nodes.flatMap((n) => n.anchors.map((id) => [id, n])));
   const kept = (node) => (node?.dropped ? node.heir : node);
   const near = (x, y) => kept(nodes.filter((n) => !n.dropped && inside(n, x, y, NEAR)).sort((a, b) => area(a) - area(b))[0]);
-  return elements.filter((e) => e.type === "arrow" && !made(e) && e.points?.length).flatMap((arrow) => {
+  return elements.filter((e) => e.type === "arrow" && (drawn || !made(e)) && e.points?.length).flatMap((arrow) => {
     const end = (binding, [dx, dy]) => (binding ? kept(anchored.get(binding.elementId)) : near(arrow.x + dx, arrow.y + dy));
     let from = end(arrow.startBinding, arrow.points[0]);
     let to = end(arrow.endBinding, arrow.points.at(-1));
@@ -107,7 +123,7 @@ function linksOf(elements, nodes) {
     const tail = Boolean(arrow.startArrowhead);
     if (tail && !head) [from, to] = [to, from];
     const label = elements.find((e) => e.containerId === arrow.id && e.type === "text")?.text?.trim();
-    return [`- ${nameOf(from)} ${head === tail ? "—" : "->"} ${nameOf(to)}${label ? ` (${label.replace(/\n/g, " ")})` : ""}`];
+    return [{ arrow: arrow.id, line: `- ${nameOf(from)} ${head === tail ? "—" : "->"} ${nameOf(to)}${label ? ` (${label.replace(/\n/g, " ")})` : ""}` }];
   });
 }
 
@@ -124,5 +140,9 @@ function outline(elements, read) {
   };
   for (const root of inOrder(nodes.filter((n) => !n.parent && !n.dropped))) tell(root, 0);
   const links = linksOf(elements, nodes);
-  return [...lines, ...(links.length ? ["Links:", ...links] : [])].join("\n");
+  // The label of an arrow that makes no link is still one of the reader's words.
+  const linked = new Set(links.map((link) => link.arrow));
+  const arrows = new Set(elements.filter((e) => e.type === "arrow" && !linked.has(e.id)).map((e) => e.id));
+  lines.push(...read.filter((e) => e.type === "text" && e.text?.trim() && arrows.has(e.containerId)).map((e) => e.text.trim()));
+  return [...lines, ...(links.length ? ["Links:", ...links.map((link) => link.line)] : [])].join("\n");
 }
