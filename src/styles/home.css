@@ -135,3 +135,7 @@ button.menu-item:hover, button.menu-item:focus-visible { background: var(--accen
   .menu-item { min-height: 44px; }
 }
 .shared-mark { width: 14px; height: 14px; flex: none; color: var(--accent); }
+
+/* A pinned drawing: a small pin badge on its preview's corner. */
+.card { position: relative; }
+.card .pin-mark { position: absolute; top: 8px; left: 8px; z-index: 1; box-sizing: content-box; width: 16px; height: 16px; padding: 5px; border-radius: 50%; background: var(--island); color: var(--accent); box-shadow: var(--shadow); pointer-events: none; }

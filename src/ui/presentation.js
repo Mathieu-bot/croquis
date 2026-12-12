@@ -208,5 +208,5 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     closeRemote();
   }
 
-  return { refresh: renderList, stop, leave };
+  return { refresh: renderList, stop, leave, start };
 }
