@@ -154,7 +154,7 @@ const dialog = createDialog({ workspace, engine, onChanged: () => home.render() 
 const history = createHistory({ workspace, engine, onChanged: () => home.render(), renderPreview: async (version) => editor.renderPreview(await storage.readAt(version)) });
 createTrash({ workspace, engine, onChanged: () => home.render() });
 const pins = new Set();
-const home = createHome({ prefs: { isPinned: (p) => pins.has(p), setPinned: (p, on) => (on ? pins.add(p) : pins.delete(p)) }, openThreads: (path) => threads.openThreads(sharing.links(path)), workspace, dialog, showHistory: history.open, showShare: share.open, showMembers: members.open, isSharedFolder: (path) => folders.at(path)?.path === path, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
+const home = createHome({ prefs: { isPinned: (p) => pins.has(p), setPinned: (p, on) => (on ? pins.add(p) : pins.delete(p)), sort: () => "recent", setSort() {} }, openThreads: (path) => threads.openThreads(sharing.links(path)), workspace, dialog, showHistory: history.open, showShare: share.open, showMembers: members.open, isSharedFolder: (path) => folders.at(path)?.path === path, renderPreview: async (sha) => editor.renderPreview(await storage.read(sha)) });
 await engine.exclusive(() => workspace.deleteItem("personal/Old moodboard.excalidraw"));
 await engine.exclusive(() => workspace.deleteItem("archive"));
 await workspace.fetchListing();

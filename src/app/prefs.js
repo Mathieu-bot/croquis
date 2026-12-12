@@ -4,7 +4,12 @@ import { AuthError, ConflictError } from "../ports/storage.js";
 
 export const PREFS_PATH = ".skizz/prefs.json";
 
-const clean = (stored) => ({ pins: Array.isArray(stored?.pins) ? [...new Set(stored.pins.filter((p) => typeof p === "string"))] : [] });
+export const SORTS = ["recent", "name"];
+
+const clean = (stored) => ({
+  pins: Array.isArray(stored?.pins) ? [...new Set(stored.pins.filter((p) => typeof p === "string"))] : [],
+  sort: SORTS.includes(stored?.sort) ? stored.sort : "recent",
+});
 
 /**
  * @param {object} deps
@@ -49,6 +54,16 @@ export function createPrefs({ storage, engine, onError }) {
     },
 
     isPinned: (path) => state.pins.includes(path),
+
+    sort: () => state.sort,
+
+    /** How the drawings are ordered; kept like the pins. */
+    setSort(sort) {
+      if (!SORTS.includes(sort)) return;
+      const change = (s) => ({ ...s, sort });
+      state = change(state);
+      return engine.exclusive(() => save(change)).catch(onError);
+    },
 
     /** Pins or unpins now on screen; the file follows. */
     setPinned(path, on) {

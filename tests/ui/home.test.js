@@ -13,6 +13,7 @@ function homeOf(paths, { openThreads, folders = [], prefs, startPresentation } =
   const { $ } = installFakeDom();
   const drawings = paths.map((path) => ({ path, name: drawingName(path), folder: folderOf(path), sha: path, modified: new Date() }));
   const home = createHome({
+    enhance: () => {}, // the drop-down's look needs a real page
     workspace: { selectedFolder: "", visibleDrawings: () => drawings, folders: () => folders, selectFolder() {} },
     dialog: {},
     renderPreview: async () => null,
@@ -60,11 +61,18 @@ test("a sub-folder's chip names its parents, a top folder's does not", () => {
 
 test("pinned drawings come first in their own group, once, and the menu pins and presents", () => {
   const pins = new Set(["old.excalidraw"]);
-  const prefs = { isPinned: (p) => pins.has(p), setPinned: (p, on) => (on ? pins.add(p) : pins.delete(p)) };
+  const prefs = { isPinned: (p) => pins.has(p), setPinned: (p, on) => (on ? pins.add(p) : pins.delete(p)), sort: () => "recent", setSort() {} };
   const started = [];
   const { $ } = homeOf(["new.excalidraw", "old.excalidraw"], { prefs, startPresentation: (p) => started.push(p) });
   const names = () => $("drawings").querySelectorAll(".card-name").map((n) => n.textContent);
   assert.deepEqual(names(), ["old", "new"]); // the pinned one leads and is not repeated under "Today"
   assert.equal($("drawings").querySelectorAll("h2")[0].textContent, "Pinned");
   assert.equal($("drawings").querySelectorAll(".card").filter((c) => c.className === "card pinned").length, 1);
+});
+
+test("sorting by name lists every drawing in one group, without a time heading", () => {
+  const prefs = { isPinned: () => false, setPinned() {}, sort: () => "name", setSort() {} };
+  const { $ } = homeOf(["zeta.excalidraw", "alpha.excalidraw"], { prefs });
+  assert.deepEqual($("drawings").querySelectorAll(".card-name").map((n) => n.textContent), ["alpha", "zeta"]);
+  assert.equal($("drawings").querySelectorAll("h2").every((h) => h.hidden), true);
 });

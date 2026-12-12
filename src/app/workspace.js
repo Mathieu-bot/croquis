@@ -1,6 +1,6 @@
 // The drawings and folders in storage: the listing, its dates, the folder being viewed, and the operations
 // that change them (create, move, delete). Every operation that writes runs inside the sync engine's queue.
-import { isDrawing, isInside, drawingName, movePaths } from "../domain/paths.js";
+import { isDrawing, isInside, drawingName, drawingPath, movePaths } from "../domain/paths.js";
 import { listDrawings, listFolders } from "../domain/listing.js";
 import { UserError } from "../domain/errors.js";
 
@@ -102,6 +102,28 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     await fetchListing();
   }
 
+  const MAX_IMPORT = 5_000_000; // characters: well under what GitHub stores in one file
+
+  /** Stores a drawing file the person picked, under a free name in `folder`; returns its path. */
+  async function importDrawing(filename, text, folder = "") {
+    let scene;
+    try {
+      scene = JSON.parse(text);
+    } catch {
+      scene = null;
+    }
+    if (text.length > MAX_IMPORT) throw new UserError("error.importTooBig", { name: filename });
+    if (scene?.type !== "excalidraw" || !Array.isArray(scene.elements)) throw new UserError("error.importInvalid", { name: filename });
+    await saveThenFetchListing();
+    const base = filename.replace(/\.(excalidraw|json)$/i, "").trim() || "Imported";
+    let path = drawingPath(folder, base);
+    for (let n = 2; pathExists(path); n++) path = drawingPath(folder, `${base} (${n})`);
+    const sha = await storage.write(path, text, undefined, `import ${path}`);
+    recordModified(path, sha, new Date());
+    await fetchListing();
+    return path;
+  }
+
   async function createFolder(path) {
     await saveThenFetchListing();
     if (pathExists(path)) throw new UserError("error.exists", { name: path });
@@ -185,6 +207,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     recordModified,
     createDrawing,
     duplicateDrawing,
+    importDrawing,
     createFolder,
     moveItem,
     deleteItem,
