@@ -2,6 +2,7 @@
 // provider's host (the page's Content-Security-Policy lists only these four), in a header, and nowhere else.
 import { UserError } from "../domain/errors.js";
 import { LAYOUTS } from "../domain/slide-layout.js";
+import { FONTS, THEMES } from "../domain/slide-themes.js";
 
 const DIAGRAM = "You turn a request into one Mermaid diagram (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2 or erDiagram). Reply with only the diagram inside a ```mermaid code block, no explanation. Keep labels short and write them in the language of the request.";
 
@@ -41,9 +42,12 @@ export function mermaidIn(text) {
   return /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline)\b/.test(body) ? body : null;
 }
 
-const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json code block, shaped {"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
-  + 'layout is "cover" (opening slide: icon, title, subtitle, no items), "cards" (2 to 6 ideas side by side), "steps" (a process or a timeline, 2 to 5 items in order) or "list" (up to 5 points). '
-  + 'Never use the same layout on two slides in a row, and open with a cover when there are several slides. Give every slide and every item one fitting emoji, so that each idea is remembered by its picture. '
+const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json code block, shaped {"theme":{"name":"light"},"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
+  + 'THE REQUEST COMES FIRST. Whatever it states (number of slides, order, wording, what each slide holds, layouts, colours, background, font, style, icons or none) you follow exactly; you invent only what it leaves open. '
+  + 'When the request gives the content, keep its wording and every idea, correcting only spelling and grammar, and add nothing it did not ask for. '
+  + 'theme.name is one of ' + Object.keys(THEMES).join(", ") + ', the one that suits the subject. For colours the request names, also give theme.background, theme.text and theme.colors (a list) as #rrggbb; theme.font is "hand", "normal" or "code". An item may have its own "color" as #rrggbb. '
+  + 'layout is "cover" (opening slide, no items), "cards" (2 to 6 ideas side by side), "steps" (a process, 2 to 5 items in order), "timeline" (2 to 5 moments, the title of each a date or a period), "stats" (1 to 3 key figures, each item title a short number), "mindmap" (the slide title in the middle, 2 to 6 ideas around it), "quote" (the title is the quotation, the subtitle its author) or "list" (up to 5 points). '
+  + 'Unless the request says otherwise: choose for each slide the layout that shows its idea best, never the same twice in a row, open with a cover when there are several slides, and give every slide and item one fitting emoji. '
   + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. notes are one or two sentences for the speaker. '
   + 'Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.';
 const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
@@ -60,6 +64,17 @@ const emoji = (value) => {
   // Some (🕸, 🍽, 🛡) are drawn as small black signs unless asked for in colour.
   return /\p{Emoji_Presentation}|\uFE0F/u.test(first.segment) ? first.segment : `${first.segment}\uFE0F`;
 };
+const hex = (value) => (/^#[0-9a-f]{6}$/i.test(value ?? "") ? value.toLowerCase() : "");
+// The look asked for, keeping only what Skizz can draw.
+const look = (asked) => {
+  const colors = (Array.isArray(asked?.colors) ? asked.colors : []).map(hex).filter(Boolean).slice(0, 8);
+  const theme = without({
+    name: Object.hasOwn(THEMES, asked?.name ?? "") ? asked.name : "", background: hex(asked?.background), text: hex(asked?.text),
+    font: Object.hasOwn(FONTS, asked?.font ?? "") ? asked.font : "",
+  });
+  if (colors.length) theme.colors = colors;
+  return Object.keys(theme).length ? theme : null;
+};
 const without = (object) => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== ""));
 
 /** The slides in an answer, cut to what a slide can hold; null when there is none. A plain list of bullets is read too. */
@@ -73,11 +88,13 @@ export function slidesIn(text) {
   }
   const list = Array.isArray(outline) ? outline : outline?.slides;
   if (!Array.isArray(list)) return null;
+  const theme = look(outline?.theme);
   const slides = list.slice(0, MAX_SLIDES).filter((s) => words(s?.title, 1)).map((s) => {
     const given = Array.isArray(s.items) ? s.items : Array.isArray(s.bullets) ? s.bullets.map((b) => ({ text: b })) : [];
-    const items = given.slice(0, MAX_GIVEN).map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 80), text: words(i?.text, 400) })).filter((i) => i.title || i.text);
+    const items = given.slice(0, MAX_GIVEN).map((i) => without({ icon: emoji(i?.icon), title: words(i?.title, 80), text: words(i?.text, 400), color: hex(i?.color) })).filter((i) => i.title || i.text);
     const layout = LAYOUTS.includes(s.layout) ? s.layout : "list";
-    return without({ layout, icon: emoji(s.icon), title: words(s.title, 120), subtitle: words(s.subtitle, 240), items, notes: words(s.notes, 1000) });
+    const slide = without({ layout, icon: emoji(s.icon), title: words(s.title, 120), subtitle: words(s.subtitle, 240), items, notes: words(s.notes, 1000) });
+    return theme ? { ...slide, theme } : slide;
   });
   return slides.length ? slides : null;
 }

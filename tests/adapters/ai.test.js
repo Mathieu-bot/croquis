@@ -100,3 +100,11 @@ test("a designed slide keeps its layout and one emoji per idea, within what the 
   assert.equal(slide.items.length, 9); // none is dropped: the layout spreads them over slides
   assert.deepEqual(slide.items[0], { title: "a".repeat(80) });
 });
+
+test("only a look Skizz can draw is kept from an answer", async () => {
+  const { slidesIn } = await import("../../src/adapters/ai.js");
+  const [slide] = slidesIn(JSON.stringify({ theme: { name: "__proto__", background: "url(x)", text: "#ABCDEF", font: "toString", colors: ["red", "#112233"] }, slides: [{ title: "T", layout: "mindmap", items: [{ title: "a", color: "nope" }] }] }));
+  assert.deepEqual(slide.theme, { text: "#abcdef", colors: ["#112233"] });
+  assert.equal(slide.layout, "mindmap");
+  assert.deepEqual(slide.items, [{ title: "a" }]);
+});
