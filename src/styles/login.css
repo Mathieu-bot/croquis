@@ -15,6 +15,8 @@
 .note svg { display: block; width: 74px; height: 40px; margin: 4px 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fine { font-size: 13.5px; color: var(--muted); }
 .fine a { color: var(--accent); }
+.first-time summary { cursor: pointer; font-weight: 600; color: var(--ink); padding: 4px 0; }
+.first-time ol { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 .fine code { font-size: 12.5px; padding: 1px 5px; border-radius: 6px; background: var(--hover); color: var(--ink); }
 .signin .hint { color: var(--muted); }
 .signin .hint:empty { display: none; }

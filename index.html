@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-2JxPUWtsSG8AImgfSYCj3+U0lm/SNvfTnqP4527hgVw='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-5bK2Od7W4Osy0NSBJ0ck96SMzvdXhYTjxFYjJvKeGV4='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- versioned files: written by npm run stamp -->
   <link rel="stylesheet" href="/src/styles/base.css?v=07c58aa33ca7">
-  <link rel="stylesheet" href="/src/styles/login.css?v=8e0042cd1378">
+  <link rel="stylesheet" href="/src/styles/login.css?v=21ba4c185bdc">
   <link rel="stylesheet" href="/src/styles/home.css?v=f6bd1d5804a4">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
@@ -89,8 +89,8 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=d5de0f1e9783",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=70c15b241106",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=add9c81bcd6a",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=38444d36c6e4",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=522089d29d17",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/presentation.js": "/src/ui/presentation.js?v=69d80a69933c",
     "/src/ui/quick-open.js": "/src/ui/quick-open.js?v=97428e91a7d0",
@@ -99,7 +99,7 @@
     "/src/ui/select.js": "/src/ui/select.js?v=61967b2b167a",
     "/src/ui/share.js": "/src/ui/share.js?v=8da8037a6d45",
     "/src/ui/shell.js": "/src/ui/shell.js?v=c2e2c0565794",
-    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
+    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=8c42dd7b20ad",
     "/src/ui/trash.js": "/src/ui/trash.js?v=edc6c2fd2387",
     "/src/ui/visitor.js": "/src/ui/visitor.js?v=ccb716da4b3a"
   }
@@ -176,8 +176,8 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=d5de0f1e9783">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=70c15b241106">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=add9c81bcd6a">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=38444d36c6e4">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=522089d29d17">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/presentation.js?v=69d80a69933c">
   <link rel="modulepreload" href="/src/ui/quick-open.js?v=97428e91a7d0">
@@ -186,7 +186,7 @@
   <link rel="modulepreload" href="/src/ui/select.js?v=61967b2b167a">
   <link rel="modulepreload" href="/src/ui/share.js?v=8da8037a6d45">
   <link rel="modulepreload" href="/src/ui/shell.js?v=c2e2c0565794">
-  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
+  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=8c42dd7b20ad">
   <link rel="modulepreload" href="/src/ui/trash.js?v=edc6c2fd2387">
   <link rel="modulepreload" href="/src/ui/visitor.js?v=ccb716da4b3a">
   <!-- /modules -->
@@ -227,6 +227,15 @@
           <ul id="repoList"></ul>
         </div>
         <p class="error" id="loginError" role="alert"></p>
+        <details class="fine first-time">
+          <summary data-t="login.firstTime"></summary>
+          <ol>
+            <li><span data-t="login.first1"></span> <a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a></li>
+            <li data-t="login.first2"></li>
+            <li data-t="login.first3"></li>
+            <li><span data-t="login.first4"></span> <a href="https://github.com/settings/installations" target="_blank" rel="noopener" data-t="login.openSettings"></a></li>
+          </ol>
+        </details>
         <p class="fine"><span data-t="login.fineStart"></span> <code>skizz-drawings</code>. <span data-t="login.fineEnd"></span> <a href="https://github.com/Mathieu-bot/croquis/blob/main/TRUST.md" target="_blank" rel="noopener">TRUST.md</a></p>
       </div>
     </div>
