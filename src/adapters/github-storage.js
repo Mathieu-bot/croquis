@@ -11,8 +11,8 @@ export function toBase64(text) {
 }
 
 
-// shortcut: assumes the data repo's branch is "main" (created that way), make it configurable if a repo uses another name.
-const BRANCH = "main";
+// The branch Skizz creates its repository with; a repository the user picked may use another one.
+const USUAL_BRANCH = "main";
 
 const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
@@ -37,6 +37,27 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
   const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   const api = (path, options) => request(base + path, options);
+  let branch = USUAL_BRANCH;
+
+  // The tip of the branch. A repository with no commit yet has no branch at all (the user made it by hand):
+  // it gets a first file. A repository whose branch is named otherwise is read on its own one.
+  async function head() {
+    try {
+      return await api(`/git/ref/heads/${branch}`);
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 409) throw err;
+      if (err.status === 409) {
+        const body = { message: "start the drawings repository", content: toBase64("# Drawings saved by Skizz\n") };
+        await api("/contents/README.md", { method: "PUT", body }).catch((e) => {
+          if (e.status !== 409 && e.status !== 422) throw e; // another tab made it first
+        });
+      }
+      const { default_branch: theirs = USUAL_BRANCH } = await api(""); // 404 when the repository is gone
+      if (err.status === 404 && theirs === branch) throw err;
+      branch = theirs;
+      return api(`/git/ref/heads/${branch}`);
+    }
+  }
 
   async function graphql(query, variables) {
     const data = await request(`${GITHUB_API}/graphql`, { method: "POST", body: { query, variables } });
@@ -46,7 +67,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
 
   // Date of the last commit that touched each path, as a Map path -> Date (absent when unknown).
   async function lastCommitDates(paths) {
-    const variables = { owner, repo, branch: BRANCH };
+    const variables = { owner, repo, branch };
     const fields = paths.map((path, i) => {
       variables[`p${i}`] = path;
       return `f${i}: history(first: 1, path: $p${i}) { nodes { committedDate } }`;
@@ -59,7 +80,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
       variables,
     );
     const commit = data.repository?.object;
-    if (!commit) throw new Error(`GitHub: repository or branch "${BRANCH}" not found for the dates.`);
+    if (!commit) throw new Error(`GitHub: repository or branch "${branch}" not found for the dates.`);
     return new Map(paths.flatMap((path, i) => {
       const date = commit[`f${i}`].nodes[0]?.committedDate;
       return date ? [[path, new Date(date)]] : [];
@@ -83,7 +104,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
     async list() {
       if (now() - listedAt < FRESH_FOR) return copy(listed);
       const before = writes;
-      const ref = await api(`/git/ref/heads/${BRANCH}`);
+      const ref = await head();
       if (listed?.base.commit !== ref.object.sha) {
         const data = await api(`/git/trees/${ref.object.sha}?recursive=1`);
         listed = {
@@ -112,7 +133,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
       try {
         const data = await api(`/contents/${encodePath(path)}`, {
           method: "PUT",
-          body: { message, content: toBase64(text), sha, branch: BRANCH },
+          body: { message, content: toBase64(text), sha, branch },
         });
         return data.content.sha;
       } catch (err) {
@@ -126,7 +147,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
     async history(path) {
       const versions = [];
       let name = path;
-      let from = BRANCH;
+      let from = branch;
       for (;;) {
         const commits = [];
         for (let page = 1, got = COMMITS_PER_PAGE; got === COMMITS_PER_PAGE; page++) {
@@ -150,7 +171,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
     // Skizz names each deletion "delete <path>".
     async deletions() {
       const pages = await Promise.all(Array.from({ length: DELETION_PAGES }, (_, i) =>
-        api(`/commits?sha=${BRANCH}&per_page=${COMMITS_PER_PAGE}&page=${i + 1}`)));
+        api(`/commits?sha=${branch}&per_page=${COMMITS_PER_PAGE}&page=${i + 1}`)));
       const commits = pages.flat();
       return commits
         .filter((c) => c.commit.message.startsWith("delete ") && c.parents.length)
@@ -178,7 +199,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
           method: "POST",
           body: { message, tree: tree.sha, parents: [base.commit] },
         });
-        await api(`/git/refs/heads/${BRANCH}`, { method: "PATCH", body: { sha: commit.sha } });
+        await api(`/git/refs/heads/${branch}`, { method: "PATCH", body: { sha: commit.sha } });
       } catch (err) {
         throw asConflict(err);
       } finally {
