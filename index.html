@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/src/styles/home.css?v=f6bd1d5804a4">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
-  <link rel="stylesheet" href="/src/styles/comments.css?v=308948301a9c">
+  <link rel="stylesheet" href="/src/styles/comments.css?v=a3ebd44433d8">
   <link rel="stylesheet" href="/src/styles/present.css?v=e0a0c212c300">
   <script type="importmap">
 {
@@ -550,11 +550,14 @@
     </div>
     <div id="commentsBody">
       <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M70 18c44-3 88-2 132 1 2 28 1 56-1 84-44 2-88 1-132-1-2-28-1-56 1-84z"/><path pathLength="100" stroke="#ff8787" d="M110 50a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M119 59v18"/><path pathLength="100" stroke="#fcc419" d="M92 86c14-6 26 3 44-2"/><path pathLength="100" stroke="#4dabf7" d="M236 28h90q12 0 12 12v24q0 12-12 12h-52l-18 16v-16h-20q-12 0-12-12V40q0-12 12-12z"/><path pathLength="100" stroke="#b197fc" d="M250 46h60M250 60h36"/><path pathLength="100" stroke="#ffa94d" d="M360 30l9-9M366 48h16"/></svg>
+      <div class="panel-head">
+        <h3 data-t="comments.title"></h3>
+        <button class="secondary small" type="button" id="commentAdd"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-t="comments.add"></span></button>
+      </div>
       <div class="comment-tabs" role="group">
         <button type="button" id="commentsOpen" data-t="comments.open" aria-pressed="true"></button>
         <button type="button" id="commentsResolved" data-t="comments.resolved" aria-pressed="false"></button>
       </div>
-      <button class="primary" type="button" id="commentAdd" data-t="comments.add"></button>
       <label class="pin-setting"><input type="checkbox" id="commentPins"><span data-t="comments.showPins"></span></label>
       <p id="commentSignIn" data-t="comments.signIn" hidden></p>
       <p id="commentHint" role="status"></p>

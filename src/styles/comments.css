@@ -28,7 +28,6 @@
 .comment-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ground); }
 .comment-tabs button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .comment-tabs button[aria-pressed="true"] { background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
-#commentAdd { justify-content: center; }
 #commentHint:empty, .composer .error:empty { display: none; }
 #commentHint { color: var(--muted); font-size: 13px; }
 #commentList { margin: 0 -6px; padding: 0 6px; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1; }
