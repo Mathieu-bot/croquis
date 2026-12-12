@@ -148,6 +148,8 @@ export default {
   "remote.waiting": "Not started · {count} slides",
   "remote.begin": "Start the presentation",
   "remote.end": "End the presentation",
+  "remote.noNotes": "No notes for this slide.",
+  "remote.gone": "The presentation was left.",
   "remote.ended": "The remote is closed.",
   "call.title": "Voice and screen",
   "call.join": "Join the voice call",

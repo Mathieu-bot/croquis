@@ -30,7 +30,7 @@ export function createRemote({ live, cipher }) {
         } catch {
           return; // not sealed with this room's key: nothing to answer
         }
-        onMessage(message);
+        onMessage(message, event.from);
       });
     });
     const send = (to, message) => queue(async () => connection.send(to, await cipher.seal(key, context, new TextEncoder().encode(JSON.stringify(message)))));
@@ -46,25 +46,39 @@ export function createRemote({ live, cipher }) {
       const tell = (to = null) => link.send(to, { type: "state", ...state() });
       const link = connect({
         room, token, key,
-        onEvent: (event) => event.type === "join" && tell(event.id), // a phone arrives: it learns where things are
+        // A phone arrives, or this side is back after a cut: it learns where things are.
+        onEvent: (event) => (event.type === "join" ? tell(event.id) : event.type === "welcome" && event.peers.length && queueMicrotask(() => tell())),
         onMessage: (message) => {
           if (message?.type !== "go" || !COMMANDS.includes(message.to)) return;
           control[message.to]();
           tell();
         },
       });
-      return { changed: () => tell(), close: link.close };
+      let told = JSON.stringify(state());
+      return {
+        /** Sends the state again if the drawing or the show made it differ since the last time. */
+        changed() {
+          const now = JSON.stringify(state());
+          if (now === told) return;
+          told = now;
+          tell();
+        },
+        close: link.close,
+      };
     },
 
-    /** The phone's side: `onState` gets each state; `go` sends a command. */
-    phone({ room, token, key, onState, onClosed }) {
+    /** The phone's side: `onState` gets each state; `onGone` says the presenter left; `go` sends a command. */
+    phone({ room, token, key, onState, onClosed, onGone = () => {} }) {
       let last = null;
+      let host = ""; // who sends the states: its leaving ends the remote, another phone's does not
       const link = connect({
         room, token, key,
-        onEvent: (event) => event.type === "closed" && onClosed(event.reason),
-        onMessage: (message) => {
+        onEvent: (event) => (event.type === "closed" ? onClosed(event.reason) : event.type === "leave" && event.id === host && onGone()),
+        onMessage: (message, from) => {
           const state = clean(message);
-          if (state) onState((last = state));
+          if (!state) return;
+          host = from;
+          onState((last = state));
         },
       });
       return { go: (to) => COMMANDS.includes(to) && link.send(null, { type: "go", to }), close: link.close, last: () => last };

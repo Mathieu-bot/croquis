@@ -148,6 +148,8 @@ export default {
   "remote.waiting": "Pas commencée · {count} diapos",
   "remote.begin": "Lancer la présentation",
   "remote.end": "Terminer la présentation",
+  "remote.noNotes": "Pas de note sur cette diapo.",
+  "remote.gone": "La présentation a été quittée.",
   "remote.ended": "La télécommande est fermée.",
   "call.title": "Voix et écran",
   "call.join": "Rejoindre l’appel vocal",

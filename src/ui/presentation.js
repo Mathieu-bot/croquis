@@ -89,7 +89,10 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     }
   }
 
-  setInterval(() => inTab() && renderList(), REFRESH);
+  setInterval(() => {
+    if (inTab()) renderList();
+    remote?.changed(); // slides and notes change with the panel closed too
+  }, REFRESH);
 
   function showCount() {
     const { number, count } = presentation.position();
@@ -194,7 +197,9 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   const state = () => {
     const slide = presentation.current();
     const { number, count } = presentation.position();
-    return presentation.active ? { active: true, number, count, name: nameOf(slide), notes: slide.notes ?? "" } : { active: false, number: 0, count: editor.slides().length, name: "", notes: "" };
+    if (presentation.active) return { active: true, number, count, name: nameOf(slide), notes: slide.notes ?? "" };
+    const slides = editor.slides(); // before the show, the phone has the first slide's notes to read over
+    return { active: false, number: 0, count: slides.length, name: slides[0] ? nameOf(slides[0]) : "", notes: slides[0]?.notes ?? "" };
   };
   function closeRemote() {
     remote?.close();
