@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-Yt0c2OpkwUVyOOXYIT14P9KQ8dbsDmWc8XpcJoBMXI4='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-5bK2Od7W4Osy0NSBJ0ck96SMzvdXhYTjxFYjJvKeGV4='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- versioned files: written by npm run stamp -->
   <link rel="stylesheet" href="/src/styles/base.css?v=07c58aa33ca7">
-  <link rel="stylesheet" href="/src/styles/login.css?v=8e0042cd1378">
+  <link rel="stylesheet" href="/src/styles/login.css?v=21ba4c185bdc">
   <link rel="stylesheet" href="/src/styles/home.css?v=f6bd1d5804a4">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
@@ -25,9 +25,9 @@
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=e4f10a50bf85",
     "/src/adapters/editor.js": "/src/adapters/editor.js?v=67b1b3906669",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
-    "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
-    "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
-    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=141bc14e1766",
+    "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=cf7e8406e59a",
+    "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=5cf516585b18",
+    "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=4fbc735be498",
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
     "/src/adapters/live-socket.js": "/src/adapters/live-socket.js?v=39d094f684b0",
@@ -53,7 +53,7 @@
     "/src/app/remote.js": "/src/app/remote.js?v=f458aa03c2eb",
     "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=05e569d27c19",
     "/src/app/sharing.js": "/src/app/sharing.js?v=644046358cd7",
-    "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
+    "/src/app/sign-in.js": "/src/app/sign-in.js?v=7bf57674ae09",
     "/src/app/space-records.js": "/src/app/space-records.js?v=b5c16897edff",
     "/src/app/space-storage.js": "/src/app/space-storage.js?v=4e308ab971e7",
     "/src/app/sync-engine.js": "/src/app/sync-engine.js?v=d7cb72327371",
@@ -89,8 +89,8 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=d5de0f1e9783",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=70c15b241106",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=add9c81bcd6a",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=38444d36c6e4",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=522089d29d17",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
     "/src/ui/presentation.js": "/src/ui/presentation.js?v=69d80a69933c",
     "/src/ui/quick-open.js": "/src/ui/quick-open.js?v=97428e91a7d0",
@@ -99,7 +99,7 @@
     "/src/ui/select.js": "/src/ui/select.js?v=61967b2b167a",
     "/src/ui/share.js": "/src/ui/share.js?v=8da8037a6d45",
     "/src/ui/shell.js": "/src/ui/shell.js?v=c2e2c0565794",
-    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=94eaa85af980",
+    "/src/ui/sign-in-screen.js": "/src/ui/sign-in-screen.js?v=8c42dd7b20ad",
     "/src/ui/trash.js": "/src/ui/trash.js?v=edc6c2fd2387",
     "/src/ui/visitor.js": "/src/ui/visitor.js?v=ccb716da4b3a"
   }
@@ -112,9 +112,9 @@
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=e4f10a50bf85">
   <link rel="modulepreload" href="/src/adapters/editor.js?v=67b1b3906669">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
-  <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
-  <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
-  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=141bc14e1766">
+  <link rel="modulepreload" href="/src/adapters/github-session.js?v=cf7e8406e59a">
+  <link rel="modulepreload" href="/src/adapters/github-setup.js?v=5cf516585b18">
+  <link rel="modulepreload" href="/src/adapters/github-storage.js?v=4fbc735be498">
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
   <link rel="modulepreload" href="/src/adapters/live-socket.js?v=39d094f684b0">
@@ -140,7 +140,7 @@
   <link rel="modulepreload" href="/src/app/remote.js?v=f458aa03c2eb">
   <link rel="modulepreload" href="/src/app/shared-folders.js?v=05e569d27c19">
   <link rel="modulepreload" href="/src/app/sharing.js?v=644046358cd7">
-  <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
+  <link rel="modulepreload" href="/src/app/sign-in.js?v=7bf57674ae09">
   <link rel="modulepreload" href="/src/app/space-records.js?v=b5c16897edff">
   <link rel="modulepreload" href="/src/app/space-storage.js?v=4e308ab971e7">
   <link rel="modulepreload" href="/src/app/sync-engine.js?v=d7cb72327371">
@@ -176,8 +176,8 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=d5de0f1e9783">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=70c15b241106">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=add9c81bcd6a">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=38444d36c6e4">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=522089d29d17">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
   <link rel="modulepreload" href="/src/ui/presentation.js?v=69d80a69933c">
   <link rel="modulepreload" href="/src/ui/quick-open.js?v=97428e91a7d0">
@@ -186,7 +186,7 @@
   <link rel="modulepreload" href="/src/ui/select.js?v=61967b2b167a">
   <link rel="modulepreload" href="/src/ui/share.js?v=8da8037a6d45">
   <link rel="modulepreload" href="/src/ui/shell.js?v=c2e2c0565794">
-  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=94eaa85af980">
+  <link rel="modulepreload" href="/src/ui/sign-in-screen.js?v=8c42dd7b20ad">
   <link rel="modulepreload" href="/src/ui/trash.js?v=edc6c2fd2387">
   <link rel="modulepreload" href="/src/ui/visitor.js?v=ccb716da4b3a">
   <!-- /modules -->
@@ -227,6 +227,15 @@
           <ul id="repoList"></ul>
         </div>
         <p class="error" id="loginError" role="alert"></p>
+        <details class="fine first-time">
+          <summary data-t="login.firstTime"></summary>
+          <ol>
+            <li><span data-t="login.first1"></span> <a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a></li>
+            <li data-t="login.first2"></li>
+            <li data-t="login.first3"></li>
+            <li><span data-t="login.first4"></span> <a href="https://github.com/settings/installations" target="_blank" rel="noopener" data-t="login.openSettings"></a></li>
+          </ol>
+        </details>
         <p class="fine"><span data-t="login.fineStart"></span> <code>skizz-drawings</code>. <span data-t="login.fineEnd"></span> <a href="https://github.com/Mathieu-bot/croquis/blob/main/TRUST.md" target="_blank" rel="noopener">TRUST.md</a></p>
       </div>
     </div>

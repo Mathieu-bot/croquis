@@ -118,3 +118,33 @@ test("a listing asked again soon costs nothing, later only the branch, and a wri
   const { entries } = await storage.list();
   assert.equal(entries[0].path, "c2.excalidraw");
 });
+
+test("a repository with no commit gets a first file, then is listed", async () => {
+  const requests = stubFetch([
+    { status: 409, json: { message: "Git Repository is empty." } },
+    { json: { content: { sha: "r" } } },
+    { json: { default_branch: "main" } },
+    { json: { object: { sha: "c1" } } },
+    { json: { sha: "t1", tree: [{ path: "README.md", type: "blob", sha: "r" }], truncated: false } },
+  ]);
+  assert.equal((await storage().list()).base.commit, "c1");
+  assert.equal(requests[1].method, "PUT");
+  assert.match(requests[1].url, /contents\/README\.md$/);
+});
+
+test("a repository on another branch is read and written on that branch, and a gone one stays a 404", async () => {
+  const requests = stubFetch([
+    { status: 404 },
+    { json: { default_branch: "master" } },
+    { json: { object: { sha: "c1" } } },
+    { json: { sha: "t1", tree: [], truncated: false } },
+    { json: { content: { sha: "new" } } },
+  ]);
+  const s = storage();
+  await s.list();
+  await s.write("a.excalidraw", "x");
+  assert.match(requests[2].url, /heads\/master$/);
+  assert.equal(requests[4].body.branch, "master");
+  stubFetch([{ status: 404 }, { status: 404 }]);
+  await assert.rejects(storage().list(), (err) => err.status === 404);
+});

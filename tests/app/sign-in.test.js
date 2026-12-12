@@ -117,3 +117,12 @@ test("a first visit shows the welcome screen; a refused return from GitHub leave
   await refused.signIn.start("refused");
   assert.deepEqual(refused.seen, []);
 });
+
+test("installed but on no usable repository: the user is told to change it, never sent back to the install screen", async () => {
+  const w = world({ found: [{ needsInstall: true, installed: true }] });
+  await w.signIn.signIn();
+  assert.deepEqual(w.seen.slice(-2), ["window closed", "welcome needs-repo"]);
+  w.seen.length = 0;
+  await w.signIn.signIn();
+  assert.equal(w.seen[1], "github authorize");
+});

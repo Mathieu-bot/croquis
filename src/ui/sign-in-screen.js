@@ -16,8 +16,15 @@ export function showLogin(message = "") {
 
 const SIGN_IN_STEPS = ["github", "repo", "open"];
 
+const SETTINGS = "https://github.com/settings/installations";
+
 /** The welcome screen; `reason` says why sign-in stopped there. */
-export const showWelcome = (reason) => showLogin(reason === "needs-install" ? t("login.needsInstall") : "");
+export function showWelcome(reason) {
+  showLogin(reason === "needs-install" ? t("login.needsInstall") : reason === "needs-repo" ? t("login.needsRepo") : "");
+  if (reason !== "needs-repo") return;
+  const link = Object.assign(document.createElement("a"), { href: SETTINGS, target: "_blank", rel: "noopener", textContent: t("login.openSettings") });
+  $("loginError").append(" ", link);
+}
 
 /**
  * Shows sign-in as a list of steps in place of the button, `step` being the one in progress.
@@ -80,6 +87,7 @@ export function showRepoChoices(choices, pick) {
 export const SIGN_IN_FAILED = (err) =>
   err instanceof AuthError ? t("login.refused")
   : err.status === 403 ? t("login.forbidden")
+  : err.status ? t("login.answered", { status: err.status }) // GitHub's own answer is for the console, not the screen
   : t("login.failed", { message: err instanceof UserError ? t(err.key, err.params) : err.message });
 
 /** @param {() => Promise<void>} signIn   the whole sign-in, from GitHub's screen to the open drawings */

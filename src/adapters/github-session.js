@@ -15,7 +15,9 @@ const RENEW_BEFORE = 5 * 60 * 1000; // renew a token that expires within 5 minut
 const HANDOFF_WAIT = 10_000;
 // How long the GitHub window then stays, in case the page needs it to go on to GitHub's install screen.
 const FOLLOW_WAIT = 20_000;
-const SIGN_IN_LIFETIME = 10 * 60 * 1000; // GitHub's codes expire after 10 minutes too
+// How long a sign-in under way is remembered. Long: someone new may have to create a GitHub account and confirm
+// their e-mail first. GitHub's own codes expire on their side, after 10 minutes.
+const SIGN_IN_LIFETIME = 60 * 60 * 1000;
 
 /**
  * @param {object} [env]   browser services, replaced in tests

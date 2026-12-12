@@ -8,7 +8,7 @@ export const LISTING_STORE = "skizz-listing"; // its last listing, shown at once
 /**
  * @param {object} deps
  * @param {import("../ports/session.js").Session} deps.session
- * @param {(remembered: string | null) => Promise<{ repo?: Repo, choices?: Repo[], needsInstall?: true }>} deps.findDrawingsRepo
+ * @param {(remembered: string | null) => Promise<{ repo?: Repo, choices?: Repo[], needsInstall?: true, installed?: true }>} deps.findDrawingsRepo
  * @param {Pick<Storage, "getItem" | "setItem" | "removeItem">} deps.store   localStorage in the page
  * @param {ReturnType<import("./workspace.js").createWorkspace>} deps.workspace
  * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
@@ -17,7 +17,7 @@ export const LISTING_STORE = "skizz-listing"; // its last listing, shown at once
  * @param {object} deps.screen
  * @param {(step: "github" | "repo" | "open", help?: { install: boolean, reopen: () => void }) => void} deps.screen.showStep
  * @param {(choices: Repo[], pick: (repo: Repo) => void) => void} deps.screen.showChoices
- * @param {(reason?: "needs-install") => void} deps.screen.showWelcome
+ * @param {(reason?: "needs-install" | "needs-repo") => void} deps.screen.showWelcome
  * @param {() => void} deps.screen.showOpeningDrawings   the plain loading screen of a returning user
  * @param {() => void} deps.screen.refreshHome   redraws the home screen
  * @param {(err: Error) => void} deps.screen.showError   an error while drawings are on screen
@@ -44,7 +44,7 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
   async function openDrawingsRepo({ quiet = false } = {}) {
     if (!quiet) screen.showStep("repo");
     let found = await findDrawingsRepo(store.getItem(REPO_STORE));
-    if (found.needsInstall && !quiet) {
+    if (found.needsInstall && !found.installed && !quiet) {
       // The GitHub window, still open after authorizing, goes on to the install screen.
       screen.showStep("github", { install: true, reopen: () => retry({ install: true }) });
       if (await session.continueWithInstall()) {
@@ -53,10 +53,11 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
       }
     }
     session.closeSignInWindow();
-    installNext = Boolean(found.needsInstall);
+    // GitHub's install screen is a dead end once Skizz is installed: the next click only authorizes then.
+    installNext = Boolean(found.needsInstall) && !found.installed;
     if (found.needsInstall) {
       store.removeItem(REPO_STORE);
-      return screen.showWelcome(quiet ? undefined : "needs-install");
+      return screen.showWelcome(found.installed ? "needs-repo" : quiet ? undefined : "needs-install");
     }
     if (quiet) screen.showOpeningDrawings();
     if (found.choices) {

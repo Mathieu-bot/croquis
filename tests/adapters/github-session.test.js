@@ -132,7 +132,7 @@ test("a return without state (GitHub drops it after an install) is accepted only
   await refused((w) => createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn()); // an authorization, which keeps its state
   await refused((w) => {
     createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn({ install: true });
-    w.advance(11 * 60 * 1000); // too old
+    w.advance(61 * 60 * 1000); // too old
   });
 
   const w = world();
