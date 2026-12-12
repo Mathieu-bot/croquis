@@ -3,7 +3,8 @@
 import { $, runBusy, svgIcon } from "./dom.js";
 import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
-import { asMention, candidates, mentions, pieces } from "../domain/mentions.js";
+import { asMention, candidates, mentions, normalized, pieces } from "../domain/mentions.js";
+import { REACTIONS } from "../app/comments.js";
 import { guestName, paintAvatar } from "./guest.js";
 import { t, plural, uiLanguage } from "./i18n.js";
 import { relativeTime } from "../domain/time.js";
@@ -269,8 +270,48 @@ export function createCommentsPanel({ comments, editor, signedIn, owns = false, 
   }
 
   // A message of the open thread. The owner deletes it after a second click: gone for everyone, a thread with its replies.
+  // The emojis on a message, each with its count (pressed when the reader's own); "+" opens the few on offer.
+  function reactionsRow(comment) {
+    const row = element("div", "reactions");
+    const mine = (authors) => Boolean(me()) && authors.some((author) => normalized(author) === normalized(me()));
+    const toggle = (emoji, on) => runBusy(row, "", async () => {
+      try {
+        await comments.react(comment.space, comment.parentId ?? comment.id, comment.id, emoji, on, signedIn() ? undefined : guestName());
+        await refresh();
+      } catch (err) {
+        console.error(err);
+        $("commentHint").textContent = describeError(err);
+      }
+    });
+    for (const { emoji, authors } of comment.reactions) {
+      const chip = element("button", "chip", `${emoji} ${authors.length}`);
+      chip.type = "button";
+      chip.title = authors.join(", ");
+      chip.setAttribute("aria-pressed", String(mine(authors)));
+      if (mayPost(comment.space)) chip.addEventListener("click", () => toggle(emoji, !mine(authors)));
+      row.append(chip);
+    }
+    if (!mayPost(comment.space)) return row;
+    const more = element("button", "chip add", "☺");
+    more.type = "button";
+    more.title = t("comments.react");
+    more.setAttribute("aria-label", t("comments.react"));
+    const picker = element("span", "picker");
+    picker.hidden = true;
+    for (const emoji of REACTIONS) {
+      const choice = element("button", "chip", emoji);
+      choice.type = "button";
+      choice.addEventListener("click", () => toggle(emoji, !mine(comment.reactions.find((r) => r.emoji === emoji)?.authors ?? [])));
+      picker.append(choice);
+    }
+    more.addEventListener("click", () => (picker.hidden = !picker.hidden));
+    row.append(more, picker);
+    return row;
+  }
+
   function entry(comment) {
     const box = message(comment, me());
+    box.append(reactionsRow(comment));
     if (!owns || !signedIn()) return box;
     const question = comment.replies.length ? plural("comments.deleteThread", comment.replies.length) : t("comments.confirmDelete");
     const button = iconButton(t("comments.delete"), TRASH, (target) => {

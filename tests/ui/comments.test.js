@@ -205,3 +205,15 @@ test("a card shows that someone wrote to the reader", async () => {
   await until(() => $("commentList").querySelectorAll(".mentioned-note").length === 1);
   assert.equal($("commentCount").classList.contains("mentioned"), true);
 });
+
+test("a reader reacts with an emoji from the picker, and takes it back by pressing it again", async () => {
+  const { $ } = await sharedDrawing({ signedIn: () => true, me: () => "alice" });
+  const popover = $("commentPopover");
+  popover.querySelector(".add").click();
+  popover.querySelector(".picker").querySelectorAll(".chip")[0].click(); // 👍
+  await until(() => popover.querySelector(".reactions").querySelectorAll(".chip").some((c) => c.textContent === "👍 1"));
+  const chip = popover.querySelector(".reactions").querySelectorAll(".chip").find((c) => c.textContent === "👍 1");
+  assert.equal(chip.getAttribute("aria-pressed"), "true");
+  chip.click();
+  await until(() => !popover.querySelector(".reactions").querySelectorAll(".chip").some((c) => /^👍 \d/.test(c.textContent)));
+});

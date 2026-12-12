@@ -159,6 +159,7 @@ export default {
   "comments.where": "Who sees this comment",
   "comments.showPins": "Show the pins on the drawing",
   "comments.mentionsYou": "Mentions you",
+  "comments.react": "React",
   "comments.add": "Pin a comment",
   "comments.place": "Click the drawing where it belongs.",
   "comments.write": "Your comment",
