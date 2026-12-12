@@ -156,3 +156,14 @@ test("duplicating copies the stored content under a new name, and refuses a name
   assert.equal(fake.textAt("a (copy).excalidraw"), "content");
   await assert.rejects(run(() => workspace.duplicateDrawing("a.excalidraw", "b.excalidraw")), /error\.existsInFolder/);
 });
+
+test("importing stores a valid drawing file under a free name and refuses anything else", async () => {
+  const scene = JSON.stringify({ type: "excalidraw", version: 2, elements: [], appState: {} });
+  const { fake, workspace, run } = await home({ "plan.excalidraw": "x" });
+  assert.equal(await run(() => workspace.importDrawing("plan.excalidraw", scene)), "plan (2).excalidraw");
+  assert.equal(await run(() => workspace.importDrawing("notes.json", scene, "d")), "d/notes.excalidraw");
+  assert.equal(fake.textAt("d/notes.excalidraw"), scene);
+  await assert.rejects(run(() => workspace.importDrawing("x.json", "{\"a\":1}")), /error\.importInvalid/);
+  await assert.rejects(run(() => workspace.importDrawing("x.json", "not json")), /error\.importInvalid/);
+  assert.deepEqual(fake.paths(), ["d/notes.excalidraw", "plan (2).excalidraw", "plan.excalidraw"]);
+});

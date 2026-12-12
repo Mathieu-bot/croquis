@@ -24,6 +24,7 @@ import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
 import { createLibrary } from "./app/library.js";
 import { createPrefs } from "./app/prefs.js";
+import { createQuickOpen } from "./ui/quick-open.js";
 import { createOfflineStorage } from "./app/offline-storage.js";
 import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
 import { installOffline } from "./ui/install-offline.js";
@@ -495,6 +496,14 @@ const home = createHome({
   workspace,
   dialog,
   prefs,
+  async importFiles(files, folder) {
+    const problems = [];
+    await engine.exclusive(async () => {
+      for (const file of files) await workspace.importDrawing(file.name, file.text, folder).catch((err) => problems.push(err));
+    });
+    home.render();
+    if (problems.length) throw problems[0];
+  },
   onError: (err) => showErrorOrLogin(err),
   startPresentation(path) {
     presentOnOpen = path;
@@ -513,6 +522,16 @@ const home = createHome({
   },
 });
 setupEditorChrome({ engine, askRename: dialog.askRename });
+const quickOpen = createQuickOpen({
+  drawings: () => workspace.visibleDrawings(),
+  actions: () => [{ label: () => t("home.newDrawing"), run: dialog.askNewDrawing }],
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && !$("home").hidden && !document.querySelector("dialog[open]")) {
+    e.preventDefault(); // not the browser's print
+    quickOpen.open();
+  }
+});
 
 window.addEventListener("hashchange", () => {
   if (visit || liveInvite || remoteInvite || viewLink() || liveLink() || remoteLink()) return location.reload();

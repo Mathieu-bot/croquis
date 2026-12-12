@@ -1,5 +1,6 @@
 // The home screen: folder sidebar, drawings grid with previews, search, and the item menu.
-import { $, svgIcon } from "./dom.js";
+import { $, runBusy, svgIcon } from "./dom.js";
+import { enhanceSelect } from "./select.js";
 import { isInside, baseName, folderOf, drawingName } from "../domain/paths.js";
 import { folderColor, matchesSearch } from "../domain/listing.js";
 import { relativeTime, groupByRecency } from "../domain/time.js";
@@ -22,7 +23,7 @@ const GROUP_LABELS = { pinned: "home.pinned", today: "home.today", week: "home.t
  * @param {(path: string) => Promise<number>} [deps.openThreads]   open comment threads of a drawing; 0 without a request when it takes no comments
  * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {} }, startPresentation = () => {}, onError = console.error }) {
+export function createHome({ enhance = enhanceSelect, importFiles = async () => {}, workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {}, sort: () => "recent", setSort() {} }, startPresentation = () => {}, onError = console.error }) {
   const { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -34,6 +35,23 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
   $("allDrawings").addEventListener("click", () => selectFolder(""));
   $("search").addEventListener("input", render);
   $("newDrawing").addEventListener("click", askNewDrawing);
+  $("sortSelect").replaceChildren(...[["recent", "home.sortRecent"], ["name", "home.sortName"]].map(([value, key]) => Object.assign(document.createElement("option"), { value, textContent: t(key) })));
+  $("sortSelect").value = prefs.sort();
+  enhance($("sortSelect"));
+  $("sortSelect").addEventListener("change", () => {
+    prefs.setSort($("sortSelect").value);
+    render();
+  });
+  $("importDrawing").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", () => runBusy($("importDrawing"), t("home.importing"), async () => {
+    const files = [...$("importFile").files];
+    $("importFile").value = "";
+    try {
+      await importFiles(await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text() }))), workspace.selectedFolder);
+    } catch (err) {
+      onError(err);
+    }
+  }));
   $("newFolder").addEventListener("click", askNewFolder);
   $("itemRename").addEventListener("click", () => {
     $("itemMenu").hidePopover();
@@ -138,9 +156,13 @@ export function createHome({ workspace, renderPreview, dialog, showHistory, show
     const now = new Date();
     const pinned = shown.filter((d) => prefs.isPinned(d.path));
     const rest = shown.filter((d) => !prefs.isPinned(d.path)); // a pinned drawing shows once, at the top
-    const groups = [...(pinned.length ? [{ key: "pinned", drawings: pinned }] : []), ...groupByRecency(rest, now)].map(({ key, drawings: list }) => {
+    const byName = prefs.sort() === "name";
+    $("sortSelect").value = prefs.sort(); // loaded after the screen was first drawn
+    const sorted = byName ? [{ key: "all", drawings: [...rest].sort((a, b) => a.name.localeCompare(b.name, uiLanguage())) }] : groupByRecency(rest, now);
+    const groups = [...(pinned.length ? [{ key: "pinned", drawings: pinned }] : []), ...sorted].map(({ key, drawings: list }) => {
       const heading = document.createElement("h2");
-      heading.textContent = t(GROUP_LABELS[key]);
+      heading.textContent = key === "all" ? "" : t(GROUP_LABELS[key]);
+      heading.hidden = key === "all";
       const grid = document.createElement("div");
       grid.className = "grid";
       grid.append(...list.map((d) => drawingCard(d, now)));

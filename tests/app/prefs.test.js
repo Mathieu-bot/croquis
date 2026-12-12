@@ -36,3 +36,15 @@ test("loading writes nothing, and two devices pinning at once keep both pins", a
   assert.deepEqual(JSON.parse(fake.textAt(PREFS_PATH)).pins.sort(), ["a.excalidraw", "b.excalidraw"]);
   assert.equal(two.errors.length + one.errors.length, 0);
 });
+
+test("the sort order is kept, and an unknown one is ignored", async () => {
+  const fake = createFakeStorage();
+  const one = device(fake);
+  await one.prefs.load();
+  assert.equal(one.prefs.sort(), "recent");
+  await one.prefs.setSort("name");
+  await one.prefs.setSort("nonsense");
+  const other = device(fake);
+  await other.prefs.load();
+  assert.equal(other.prefs.sort(), "name");
+});
