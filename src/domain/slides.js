@@ -17,10 +17,12 @@ export function slidesOf(elements) {
     if (row) row.frames.push(frame);
     else rows.push({ top: frame.y, height: frame.height, frames: [frame] });
   }
+  const sums = new Map(); // frame id → the versions of what is inside it, in one pass
+  for (const e of elements) if (!e.isDeleted && e.frameId) sums.set(e.frameId, (sums.get(e.frameId) ?? 0) + (e.versionNonce ?? 0));
   return rows.flatMap((row) => row.frames.sort((a, b) => a.x - b.x)).map((frame, i) => ({
     id: frame.id,
     name: frame.name?.trim() || null,
     number: i + 1,
-    version: elements.filter((e) => e === frame || (!e.isDeleted && e.frameId === frame.id)).reduce((sum, e) => sum + (e.versionNonce ?? 0), 0),
+    version: (frame.versionNonce ?? 0) + (sums.get(frame.id) ?? 0),
   }));
 }

@@ -192,11 +192,14 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     /** Presenting: read-only, without the editor's own controls or the frames' names and outlines; the old look returns after. */
     setPresenting(on) {
-      if (!api) return;
-      if (on) before = { frameRendering: api.getAppState().frameRendering };
+      if (!api || (!on && !before)) return;
+      if (on) {
+        const { frameRendering, viewModeEnabled, zenModeEnabled } = api.getAppState();
+        before = { frameRendering, viewModeEnabled, zenModeEnabled };
+      }
       api.updateScene({ appState: on
         ? { viewModeEnabled: true, zenModeEnabled: true, frameRendering: { ...before.frameRendering, name: false, outline: false } }
-        : { viewModeEnabled: false, zenModeEnabled: false, frameRendering: before?.frameRendering } });
+        : { viewModeEnabled: before.viewModeEnabled, zenModeEnabled: before.zenModeEnabled, frameRendering: before.frameRendering } });
     },
 
     renderSlide,

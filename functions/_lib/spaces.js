@@ -7,7 +7,8 @@ import { ensureSchema, run, first, all, allow } from "./db.js";
 export const LIMITS = {
   doc: 10 * 1024 * 1024, // sealed (compressed) bytes
   chunk: 900 * 1024, // D1 rows hold at most 2 MB
-  spaces: 100, // per account
+  spaces: 100, // per account: links and shared folders
+  notes: 300, // per account: private notes, one per commented drawing
   bytes: 100 * 1024 * 1024, // per account
   docs: 500, // per space
   linkDocs: 20, // per space, added through an edit link: the owner's browser stores each one
@@ -67,8 +68,9 @@ async function createSpace({ db, request, user, now }) {
   if (!["share", "folder", "notes"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
   for (const secret of [writeToken, inviteToken]) if (secret !== undefined && !SECRET.test(secret)) refuse(400, "bad_request");
   await limit(db, request, user, now);
-  const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?", user.id);
-  if (n >= LIMITS.spaces) refuse(413, "too_many_spaces");
+  const isNotes = kind === "notes";
+  const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ? AND (kind = 'notes') = ?", user.id, isNotes ? 1 : 0);
+  if (n >= (isNotes ? LIMITS.notes : LIMITS.spaces)) refuse(413, "too_many_spaces");
   const id = randomId();
   await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?)",
     id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, now);

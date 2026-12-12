@@ -280,3 +280,18 @@ test("a notes space is private to its owner: nobody else reads, lists or adds co
   assert.equal((await call("DELETE", `/${id}`, { as: "bob" })).status, 403);
   assert.equal((await call("DELETE", `/${id}`, { as: "alice" })).status, 204);
 });
+
+test("notes have their own cap: they do not use up the links, nor do links use up the notes", async () => {
+  const { call } = await server();
+  const saved = { ...LIMITS };
+  Object.assign(LIMITS, { spaces: 1, notes: 1 });
+  try {
+    const make = (kind) => call("POST", "", { as: "alice", body: { kind, mode: "read", comments: "signed-in" } });
+    assert.equal((await make("notes")).status, 201);
+    assert.equal((await make("share")).status, 201); // the note did not count against the link
+    assert.equal((await make("notes")).status, 413);
+    assert.equal((await make("share")).status, 413);
+  } finally {
+    Object.assign(LIMITS, saved);
+  }
+});
