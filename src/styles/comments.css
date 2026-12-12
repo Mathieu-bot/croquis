@@ -94,3 +94,14 @@
 .reactions .chip.add:hover, .reactions .chip.add:focus-visible { opacity: 1; }
 .reactions .picker { display: inline-flex; gap: 2px; }
 .reactions .picker[hidden] { display: none; }
+
+/* Reactions: a press is felt at once (scale), a pending one dims the row, the picker opens with the same pop as menus. */
+.reactions .chip { transition: background-color .12s, border-color .12s, transform .08s; }
+.reactions .chip:hover { background: var(--hover); }
+.reactions .chip:active { transform: scale(.92); }
+.reactions .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.reactions[aria-busy="true"] { opacity: .55; pointer-events: none; cursor: progress; }
+.reactions .picker { animation: pop .12s ease-out; padding: 2px; border: 1px solid var(--hover); border-radius: 999px; background: var(--island); }
+.reactions .picker .chip { border-color: transparent; font-size: 15px; }
+#commentList .card .reaction-summary { color: var(--muted); letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { .reactions .chip, .reactions .picker { transition: none; animation: none; } }

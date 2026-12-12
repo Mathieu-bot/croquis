@@ -69,12 +69,12 @@
 
 /* Scrollbars of Skizz's own lists: a slim rounded thumb, tinted once the pointer is over its area.
    The editor keeps its own. */
-#folders, #home main, .rows { --thumb: color-mix(in srgb, var(--muted) 28%, transparent); }
-#folders:hover, #home main:hover, .rows:hover { --thumb: color-mix(in srgb, var(--accent) 55%, transparent); }
-:is(#folders, #home main, .rows)::-webkit-scrollbar { width: 10px; height: 10px; }
-:is(#folders, #home main, .rows)::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--thumb) padding-box; }
-:is(#folders, #home main, .rows)::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--accent); }
-@supports not selector(::-webkit-scrollbar) { #folders, #home main, .rows { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; } }
+#folders, #home main, .rows, dialog, #presentBody, #commentList, .messages { --thumb: color-mix(in srgb, var(--muted) 28%, transparent); }
+#folders:hover, #home main:hover, .rows:hover, dialog:hover, #presentBody:hover, #commentList:hover, .messages:hover { --thumb: color-mix(in srgb, var(--accent) 55%, transparent); }
+:is(#folders, #home main, .rows, dialog, #presentBody, #commentList, .messages)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(#folders, #home main, .rows, dialog, #presentBody, #commentList, .messages)::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--thumb) padding-box; }
+:is(#folders, #home main, .rows, dialog, #presentBody, #commentList, .messages)::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--accent); }
+@supports not selector(::-webkit-scrollbar) { #folders, #home main, .rows, dialog, #presentBody, #commentList, .messages { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; } }
 
 /* Menus, drawn as the editor's own main menu: light rows with an icon, grouped by thin rules. */
 .menu { margin: 0; padding: 8px; min-width: 216px; border: 0; border-radius: 8px; background: var(--island); color: var(--ink); box-shadow: 0 0 1px rgba(0, 0, 0, .17), 0 0 3px rgba(0, 0, 0, .08), 0 7px 14px rgba(0, 0, 0, .05), 0 0 0 1px var(--hover); font-size: 14px; }
