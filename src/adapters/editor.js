@@ -2,6 +2,7 @@
 
 import { slidesOf } from "../domain/slides.js";
 import { buildPdf } from "./pdf.js";
+import { buildPptx } from "./pptx.js";
 
 const XV = "0.18.0-02fbf77";
 const REPOSITORY = "https://github.com/Mathieu-bot/croquis";
@@ -113,6 +114,12 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     onSceneChange(sceneFingerprint(elements, appState, files));
   }
 
+  async function slidePictures() {
+    const pages = [];
+    for (const { id, notes } of slidesOf(api.getSceneElementsIncludingDeleted())) pages.push({ ...(await renderSlide(id, { type: "jpeg" })), notes });
+    return pages;
+  }
+
   /** One slide as a picture: an SVG element, or the bytes of a JPEG with its size. */
   async function renderSlide(id, { type = "svg", width = 1600 } = {}) {
     const elements = api.getSceneElements();
@@ -184,6 +191,13 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     // Slides: the drawing's frames in reading order (domain/slides.js).
     slides: () => (api ? slidesOf(api.getSceneElementsIncludingDeleted()) : []),
 
+    /** Speaker notes: kept in the frame itself, so they save and travel with the drawing. */
+    setSlideNotes(id, notes) {
+      api?.updateScene({ elements: api.getSceneElementsIncludingDeleted().map((e) => (e.id === id
+        ? { ...e, customData: { ...e.customData, notes }, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
+        : e)) });
+    },
+
     /** Brings a slide to fill the screen. */
     showSlide(id, { animate = true } = {}) {
       const frame = api?.getSceneElements().find((e) => e.id === id);
@@ -206,9 +220,12 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     /** Every slide on a page of a PDF, as bytes. */
     async slidesPdf() {
-      const pages = [];
-      for (const { id } of slidesOf(api.getSceneElementsIncludingDeleted())) pages.push(await renderSlide(id, { type: "jpeg" }));
-      return buildPdf(pages);
+      return buildPdf(await slidePictures());
+    },
+
+    /** Every slide, with its notes, in a PowerPoint file. */
+    async slidesPptx() {
+      return buildPptx(await slidePictures());
     },
 
     /** The side panel: shows one of the tabs added above, closes, and says which one is open (null when closed). */

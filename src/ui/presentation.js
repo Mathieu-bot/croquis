@@ -46,6 +46,17 @@ export function createPresentationPanel({ presentation, editor }) {
     name.className = "slide-name";
     name.textContent = `${slide.number}. ${nameOf(slide)}`;
     open.append(thumb, name);
+    const notes = document.createElement("details");
+    notes.className = "slide-notes";
+    const summary = document.createElement("summary");
+    summary.textContent = t("slides.notes");
+    const field = document.createElement("textarea");
+    field.rows = 3;
+    field.value = slide.notes;
+    field.placeholder = t("slides.notesHint");
+    notes.open = slide.notes !== "";
+    field.addEventListener("blur", () => field.value !== slide.notes && editor.setSlideNotes(slide.id, field.value));
+    notes.append(summary, field);
     open.addEventListener("click", () => editor.showSlide(slide.id));
     const play = document.createElement("button");
     play.type = "button";
@@ -54,15 +65,16 @@ export function createPresentationPanel({ presentation, editor }) {
     play.setAttribute("aria-label", t("slides.fromHere"));
     play.append(svgIcon(PLAY, { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linejoin": "round" }));
     play.addEventListener("click", () => start(index));
-    item.append(open, play);
+    item.append(open, play, notes);
     return { item, thumb };
   }
 
   async function renderList() {
+    if ($("slideList").contains(document.activeElement)) return; // not under someone typing a note
     const slides = editor.slides();
     $("slideEmpty").hidden = slides.length > 0;
     $("slideActions").hidden = slides.length === 0;
-    const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version]));
+    const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version, s.notes]));
     if (signature === shown) return;
     shown = signature;
     for (const id of pictures.keys()) if (!slides.some((s) => s.id === id)) pictures.delete(id); // gone slides
@@ -135,12 +147,13 @@ export function createPresentationPanel({ presentation, editor }) {
   $("presentExit").addEventListener("click", stop);
   $("presentStart").addEventListener("click", () => start(0));
 
-  $("presentPdf").addEventListener("click", () => runBusy($("presentPdf"), t("slides.pdfBusy"), async () => {
+  // A file of the slides, made in the page and saved by the browser.
+  const download = (button, make, extension, type) => button.addEventListener("click", () => runBusy(button, t("slides.fileBusy"), async () => {
     $("slideError").textContent = "";
     try {
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([await editor.slidesPdf()], { type: "application/pdf" }));
-      link.download = `${$("drawingName").textContent || "Skizz"}.pdf`;
+      link.href = URL.createObjectURL(new Blob([await make()], { type }));
+      link.download = `${$("drawingName").textContent || "Skizz"}.${extension}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
     } catch (err) {
@@ -148,6 +161,8 @@ export function createPresentationPanel({ presentation, editor }) {
       $("slideError").textContent = describeError(err);
     }
   }));
+  download($("presentPdf"), () => editor.slidesPdf(), "pdf", "application/pdf");
+  download($("presentPptx"), () => editor.slidesPptx(), "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
 
   return { refresh: renderList, stop };
 }

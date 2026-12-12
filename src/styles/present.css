@@ -21,3 +21,6 @@
 #presenter.awake .present-bar, .present-bar:focus-within { opacity: 1; }
 #presentCount { min-width: 56px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (hover: none) { #presenter .present-bar { opacity: 1; } }
+.slide-notes { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.slide-notes summary { cursor: pointer; padding: 4px 2px; }
+.slide-notes textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 8px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--island); color: inherit; }
