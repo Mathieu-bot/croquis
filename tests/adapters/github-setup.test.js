@@ -4,7 +4,7 @@ import { findDrawingsRepo } from "../../src/adapters/github-setup.js";
 
 // A fake GitHub: installations (all repositories or selected ones), the user's repositories, and
 // whether this user may create one.
-function github({ installations = [], owned = [], canCreate = true, createdIsReached = true }) {
+function github({ installations = [], owned = [], canCreate = true, createdIsReached = true, traits = {} }) {
   const calls = [];
   const reach = (i) => (i.all ? (i.org ? [] : owned) : i.repos); // an organization sees none of the user's own repositories
   const request = async (url, { method = "GET", body } = {}) => {
@@ -20,9 +20,10 @@ function github({ installations = [], owned = [], canCreate = true, createdIsRea
     const m = url.match(/installations\/(\d+)\/repositories/);
     if (m) {
       const page = Number(new URL(url).searchParams.get("page"));
-      return { repositories: reach(installations[m[1]]).slice((page - 1) * 100, page * 100).map((name) => ({ name, owner: { login: "me" } })) };
+      return { repositories: reach(installations[m[1]]).slice((page - 1) * 100, page * 100).map((name) => ({ name, owner: { login: "me" }, ...traits[name] })) };
     }
     if (method === "POST" && url.endsWith("/user/repos")) {
+      if (owned.includes(body.name)) throw Object.assign(new Error("GitHub 422"), { status: 422 });
       if (!canCreate) throw Object.assign(new Error("GitHub 403"), { status: 403 });
       owned.push(body.name);
       if (createdIsReached) for (const i of installations) if (!i.all) i.repos.push(body.name);
@@ -78,11 +79,25 @@ test("installed on chosen repositories: one is used, several are offered", async
 
 test("installed on no repository: the new one is used only if the installation reaches it", async () => {
   assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }] }).request, null), repo("skizz-drawings"));
-  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }], createdIsReached: false }).request, null), { needsInstall: true });
-  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ all: true }], canCreate: false }).request, null), { needsInstall: true });
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ repos: [] }], createdIsReached: false }).request, null), { needsInstall: true, installed: true });
+  assert.deepEqual(await findDrawingsRepo(github({ installations: [{ all: true }], canCreate: false }).request, null), { needsInstall: true, installed: true });
 });
 
 test("an installation on all of an organization's repositories does not count for the user's new repository", async () => {
   const { request } = github({ installations: [{ all: true, org: "school" }], owned: [], createdIsReached: false });
-  assert.deepEqual(await findDrawingsRepo(request, null), { needsInstall: true });
+  assert.deepEqual(await findDrawingsRepo(request, null), { needsInstall: true, installed: true });
+});
+
+test("a public, archived or read-only repository is not taken for the drawings on Skizz's own say", async () => {
+  const open = github({ installations: [{ repos: ["site"] }], traits: { site: { private: false } } });
+  assert.deepEqual(await findDrawingsRepo(open.request, null), repo("skizz-drawings"));
+  const frozen = github({ installations: [{ repos: ["old", "theirs"] }], traits: { old: { archived: true }, theirs: { permissions: { push: false } } } });
+  assert.deepEqual(await findDrawingsRepo(frozen.request, null), repo("skizz-drawings"));
+  const mixed = github({ installations: [{ repos: ["site", "notes"] }], traits: { site: { private: false }, notes: { private: true } } });
+  assert.deepEqual(await findDrawingsRepo(mixed.request, null), repo("notes"));
+});
+
+test("skizz-drawings exists but was not given to Skizz: the user is sent to the settings, not to an error", async () => {
+  const gh = github({ installations: [{ repos: [] }], owned: ["skizz-drawings"] });
+  assert.deepEqual(await findDrawingsRepo(gh.request, null), { needsInstall: true, installed: true });
 });

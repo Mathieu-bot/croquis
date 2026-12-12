@@ -14,9 +14,10 @@ const PAGE = 100;
  * @returns {Promise<
  *   { repo: { owner: string, name: string } } |
  *   { choices: { owner: string, name: string }[] } |
- *   { needsInstall: true }
+ *   { needsInstall: true, installed?: true }
  * >}
- *   needsInstall: Skizz is installed nowhere yet, or on no repository it can use.
+ *   needsInstall: Skizz is installed nowhere yet or, with `installed`, on no repository it can use: the
+ *   user then changes that in GitHub's settings, as GitHub's install screen would not come back.
  */
 export async function findDrawingsRepo(request, remembered) {
   const { installations } = await request(`${GITHUB_API}/user/installations?per_page=${PAGE}`);
@@ -32,19 +33,21 @@ export async function findDrawingsRepo(request, remembered) {
     if (chosen || found.length === 1) return { repo: chosen ?? found[0] };
     if (found.length > 1) return { choices: found };
     const created = await createRepo(request);
-    return created ? { repo: created } : { needsInstall: true };
+    return created ? { repo: created } : { needsInstall: true, installed: true };
   }
 
   // Installed on chosen repositories.
   const repos = await reposOf(request, installations);
   const known = repos.find((r) => `${r.owner}/${r.name}` === remembered) ?? repos.find((r) => KNOWN_NAMES.includes(r.name));
-  if (known) return { repo: known };
-  if (repos.length === 1) return { repo: repos[0] };
-  if (repos.length > 1) return { choices: repos };
-  // Installed on no repository yet: GitHub gives Skizz the repository it creates with the user's token.
+  if (known) return { repo: named(known) };
+  // Never a public repository on Skizz's own say: the drawings would be for everyone to see.
+  const hidden = repos.filter((r) => !r.public);
+  if (hidden.length === 1) return { repo: named(hidden[0]) };
+  if (hidden.length > 1) return { choices: hidden.map(named) };
+  // Installed on no private repository: GitHub gives Skizz the repository it creates with the user's token.
   const created = await createRepo(request);
   const reached = created && (await reposOf(request, installations)).some((r) => r.owner === created.owner && r.name === created.name);
-  return reached ? { repo: created } : { needsInstall: true };
+  return reached ? { repo: created } : { needsInstall: true, installed: true };
 }
 
 // The repository owner/name if it exists and Skizz can reach it, else null.
@@ -58,13 +61,18 @@ async function existing(request, owner, name) {
   }
 }
 
-// Every repository the given installations of Skizz can reach, page after page.
+const named = ({ owner, name }) => ({ owner, name });
+
+// Every repository the given installations of Skizz can write to, page after page.
 async function reposOf(request, installations) {
   const repos = [];
   for (const installation of installations) {
+    if (installation.suspended_at) continue; // GitHub refuses everything on it
     for (let page = 1; ; page++) {
       const data = await request(`${GITHUB_API}/user/installations/${installation.id}/repositories?per_page=${PAGE}&page=${page}`);
-      for (const r of data.repositories) repos.push({ owner: r.owner.login, name: r.name });
+      for (const r of data.repositories) {
+        if (!r.archived && r.permissions?.push !== false) repos.push({ owner: r.owner.login, name: r.name, public: r.private === false });
+      }
       if (data.repositories.length < PAGE) break;
     }
   }
@@ -81,7 +89,8 @@ async function createRepo(request) {
     });
     return { owner: r.owner.login, name: r.name };
   } catch (err) {
-    if (err.status === 403 || err.status === 404) return null; // not allowed
-    throw err; // 422 (the name is taken) cannot happen: the name was just looked up
+    // Not allowed, or the name is taken by a repository Skizz was not given.
+    if (err.status === 403 || err.status === 404 || err.status === 422) return null;
+    throw err;
   }
 }
