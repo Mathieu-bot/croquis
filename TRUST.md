@@ -19,6 +19,9 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Page views are also counted by Cloudflare Web Analytics**, with no cookie and no identifier, from a script loaded only when your browser does not ask not to be tracked (the same Do Not Track and Global Privacy Control rule). Cloudflare is where Skizz is hosted.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
+## AI assistants on your computer (optional MCP server)
+The `mcp/` folder holds a small program you can run yourself so that an assistant such as Claude Code can read and add to your drawings. It uses a GitHub token that you create, limited to your drawings repository, and keep in your assistant's own configuration. It sends that token only to GitHub, never to Skizz's server, and each change it makes is a commit you can see and undo in the history.
+
 ## Voice and screen sharing
 A call inside a live room goes directly between the browsers (WebRTC, encrypted between them). The relay only carries sealed setup messages and never hears or sees the call. Because it is direct, the people in a call can see each other's network address; join only with people you would give the link to. The microphone and the screen picker are your browser's own prompts, and nothing is recorded.
 
