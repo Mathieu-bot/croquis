@@ -37,46 +37,70 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     box.replaceChildren(picture.svg.cloneNode(true));
   }
 
-  function card(slide, index) {
+  const action = (className, key, path, run) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `icon-button ${className}`;
+    button.title = t(key);
+    button.setAttribute("aria-label", t(key));
+    button.append(svgIcon(path, { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    button.addEventListener("click", run);
+    return button;
+  };
+
+  function move(slide, by, className) {
+    editor.moveSlide(slide.id, by);
+    renderList();
+    $("slideList").querySelector(`[data-slide="${slide.id}"] .${className}`)?.focus(); // the list was drawn again
+  }
+
+  function card(slide, index, all) {
     const item = document.createElement("li");
+    item.className = "slide-card";
+    item.dataset.slide = slide.id;
     const open = document.createElement("button");
     open.type = "button";
     open.className = "slide";
+    open.setAttribute("aria-label", t("slides.show", { number: slide.number }));
     const thumb = document.createElement("span");
     thumb.className = "thumb";
-    const name = document.createElement("span");
-    name.className = "slide-name";
-    name.textContent = `${slide.number}. ${nameOf(slide)}`;
-    open.append(thumb, name);
-    const notes = document.createElement("details");
-    notes.className = "slide-notes";
-    const summary = document.createElement("summary");
-    summary.textContent = t("slides.notes");
-    const field = document.createElement("textarea");
-    field.rows = 3;
-    field.value = slide.notes;
-    field.placeholder = t("slides.notesHint");
-    notes.open = slide.notes !== "";
-    field.addEventListener("blur", () => field.value !== slide.notes && editor.setSlideNotes(slide.id, field.value));
-    notes.append(summary, field);
+    const number = document.createElement("span");
+    number.className = "slide-number";
+    number.textContent = String(slide.number);
+    open.append(thumb, number);
     open.addEventListener("click", () => editor.showSlide(slide.id));
-    const play = document.createElement("button");
-    play.type = "button";
-    play.className = "icon-button slide-play";
-    play.title = t("slides.fromHere");
-    play.setAttribute("aria-label", t("slides.fromHere"));
-    play.append(svgIcon(PLAY, { fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linejoin": "round" }));
-    play.addEventListener("click", () => start(index));
-    item.append(open, play, notes);
+    const name = document.createElement("input");
+    name.className = "slide-name";
+    name.value = slide.name ?? "";
+    name.placeholder = t("slides.default", { number: slide.number });
+    name.maxLength = 100;
+    name.setAttribute("aria-label", t("slides.name"));
+    name.addEventListener("blur", () => name.value.trim() !== (slide.name ?? "") && editor.renameSlide(slide.id, name.value.trim()));
+    const up = action("slide-up", "slides.moveUp", "M6 15l6-6 6 6", () => move(slide, -1, "slide-up"));
+    up.disabled = index === 0;
+    const down = action("slide-down", "slides.moveDown", "M6 9l6 6 6-6", () => move(slide, 1, "slide-down"));
+    down.disabled = index === all.length - 1;
+    const row = document.createElement("div");
+    row.className = "slide-row";
+    row.append(name, up, down, action("slide-play", "slides.fromHere", PLAY, () => start(index)));
+    const notes = document.createElement("textarea");
+    notes.className = "slide-notes";
+    notes.rows = 2;
+    notes.value = slide.notes;
+    notes.placeholder = t("slides.notesHint");
+    notes.setAttribute("aria-label", t("slides.notes"));
+    notes.addEventListener("blur", () => notes.value !== slide.notes && editor.setSlideNotes(slide.id, notes.value));
+    item.append(open, row, notes);
     return { item, thumb };
   }
 
   async function renderList() {
-    if ($("slideList").contains(document.activeElement)) return; // not under someone typing a note
+    const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName) && $("slideList").contains(document.activeElement);
+    if (typing) return; // not under someone typing a name or a note
     const slides = editor.slides();
     $("slideEmpty").hidden = slides.length > 0;
     $("slideActions").hidden = slides.length === 0;
-    $("slideMore").hidden = slides.length === 0;
+    $("slideMore").disabled = slides.length === 0; // kept in place, so that "Create slide" does not move
     const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version, s.notes]));
     if (signature === shown) return;
     shown = signature;
@@ -89,7 +113,10 @@ export function createPresentationPanel({ presentation, editor, phone }) {
     }
   }
 
-  setInterval(() => inTab() && renderList(), REFRESH);
+  setInterval(() => {
+    if (inTab()) renderList();
+    remote?.changed(); // slides and notes change with the panel closed too
+  }, REFRESH);
 
   function showCount() {
     const { number, count } = presentation.position();
@@ -104,13 +131,14 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   }
 
   function start(from = 0) {
-    if (!presentation.start(from)) return;
+    if (!presentation.start(from)) return false;
     editor.closeSidebar();
     $("editorView").dataset.presenting = "";
     $("presenter").hidden = false;
     showCount();
     wake();
     $("editorView").requestFullscreen?.()?.catch(() => {}); // refused: it still presents, in the window
+    return true;
   }
 
   function stop() {
@@ -193,7 +221,9 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   const state = () => {
     const slide = presentation.current();
     const { number, count } = presentation.position();
-    return presentation.active ? { active: true, number, count, name: nameOf(slide), notes: slide.notes ?? "" } : { active: false, number: 0, count: editor.slides().length, name: "", notes: "" };
+    if (presentation.active) return { active: true, number, count, name: nameOf(slide), notes: slide.notes ?? "" };
+    const slides = editor.slides(); // before the show, the phone has the first slide's notes to read over
+    return { active: false, number: 0, count: slides.length, name: slides[0] ? nameOf(slides[0]) : "", notes: slides[0]?.notes ?? "" };
   };
   function closeRemote() {
     remote?.close();

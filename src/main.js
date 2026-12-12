@@ -354,12 +354,17 @@ const navigation = createNavigation({
       showComments(path);
       if (presentOnOpen === path) {
         presentOnOpen = null;
-        slidesPanel.start(0);
+        presentWhenReady(path);
       }
     },
     showEditorAgain: showEditorReady,
   },
 });
+
+// The editor takes a moment to hold the drawing: the show waits for its slides, and gives up if it was left.
+function presentWhenReady(path, tries = 40) {
+  if (engine.current?.path === path && !slidesPanel.start(0) && tries) setTimeout(() => presentWhenReady(path, tries - 1), 150);
+}
 
 function showOpening(path) {
   slidesPanel.leave();

@@ -1,18 +1,29 @@
 /* Presentations: the slides tab of the side panel, and the full-screen show. */
-#presentBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; overflow-y: auto; }
+/* The editor's tab containers keep their content's height by default: without these, a long list is clipped, not scrolled. */
+.sidebar-tabs-root, .sidebar-tabs-root > [role="tabpanel"] { min-height: 0; }
+.skizz-tab { height: 100%; }
+#presentBody { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; height: 100%; padding: 12px; overflow-y: auto; }
 #presentBody p { margin: 0; font-size: 13px; color: var(--muted); }
 #presentBody .art { height: 84px; flex: none; }
 .present-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .present-actions .primary { flex: 1; }
-#slideList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-#slideList li { position: relative; }
-.slide { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 8px; border: 1px solid var(--hover); text-align: left; }
-.slide:hover { border-color: var(--accent); }
-.slide .thumb { display: block; height: 96px; border-radius: 6px; background: var(--island); }
+#slideList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.slide-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hover); border-radius: var(--radius); }
+.slide-card:hover, .slide-card:focus-within { border-color: var(--accent); }
+.slide { position: relative; display: block; width: 100%; padding: 0; border-radius: 6px; }
+.slide .thumb { display: block; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--island); box-shadow: inset 0 0 0 1px var(--hover); }
 .slide .thumb svg { width: 100%; height: 100%; }
-.slide-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slide-play { position: absolute; right: 14px; top: 14px; background: var(--island); box-shadow: var(--shadow); opacity: 0; }
-#slideList li:hover .slide-play, .slide-play:focus-visible { opacity: 1; }
+.slide-number { position: absolute; left: 6px; top: 6px; min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--island); box-shadow: var(--shadow); font-size: 12px; font-weight: 700; text-align: center; }
+.slide-row { display: flex; align-items: center; gap: 2px; }
+.slide-row .icon-button { width: 30px; height: 30px; flex: none; }
+.slide-row .icon-button svg { width: 15px; height: 15px; }
+.slide-row .icon-button:disabled, #slideMore:disabled { opacity: .35; cursor: default; }
+.slide-name, .slide-notes { box-sizing: border-box; font: inherit; color: inherit; border: 1px solid transparent; border-radius: 6px; background: transparent; }
+.slide-name { flex: 1; min-width: 0; height: 30px; padding: 0 6px; font-weight: 600; font-size: 13px; text-overflow: ellipsis; }
+.slide-notes { width: 100%; padding: 6px 8px; resize: vertical; font-size: 13px; border-color: var(--hover); background: var(--ground); }
+.slide-notes:focus { min-height: 96px; }
+.slide-name:hover { border-color: var(--hover); }
+.slide-name:focus, .slide-notes:focus { border-color: var(--accent); background: var(--island); outline: none; }
 
 #editorView[data-presenting] .island, #editorView[data-presenting] #pins, #editorView[data-presenting] #commentPopover, #editorView[data-presenting] .layer-ui__wrapper { display: none; }
 #presenter { position: absolute; inset: 0; z-index: 150; }
@@ -21,17 +32,15 @@
 #presenter.awake .present-bar, .present-bar:focus-within { opacity: 1; }
 #presentCount { min-width: 56px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (hover: none) { #presenter .present-bar { opacity: 1; } }
-.slide-notes { margin-top: 4px; font-size: 13px; color: var(--muted); }
-.slide-notes summary { cursor: pointer; padding: 4px 2px; }
-.slide-notes textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 8px; border: 1px solid var(--hover); border-radius: var(--radius); background: var(--island); color: inherit; }
-
 #remoteBox { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--island); }
 #remoteQr svg { width: 168px; height: 168px; border-radius: 8px; }
 #remoteLink { width: 100%; box-sizing: border-box; }
 #remoteView:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px; text-align: center; box-sizing: border-box; min-height: 100dvh; }
 #remoteView h1 { margin: 0; font-size: 28px; line-height: 1.2; }
 #remoteCount { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
-#remoteNotes { margin: 0; max-width: 40ch; font-size: 20px; line-height: 1.5; text-align: left; white-space: pre-wrap; }
+#remoteNotesBox { width: 100%; max-width: 480px; box-sizing: border-box; padding: 16px; border-radius: var(--radius); background: var(--island); box-shadow: var(--shadow); text-align: left; }
+#remoteNotesBox h2 { margin: 0 0 8px; font-size: 13px; color: var(--accent); }
+#remoteNotes { margin: 0; font-size: 20px; line-height: 1.5; white-space: pre-wrap; }
 .remote-buttons { display: flex; gap: 12px; width: 100%; max-width: 480px; }
 .remote-buttons button { flex: 1; height: 96px; font-size: 22px; }
 

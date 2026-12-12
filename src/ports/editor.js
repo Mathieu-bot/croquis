@@ -17,4 +17,6 @@
  * @property {() => Promise<Uint8Array>} slidesPdf   The slides as a PDF file.
  * @property {() => Promise<Uint8Array>} slidesPptx   The slides, with their notes, as a PowerPoint file.
  * @property {(id: string, notes: string) => void} setSlideNotes
+ * @property {(id: string, name: string) => void} renameSlide
+ * @property {(id: string, by: -1 | 1) => void} moveSlide
  */

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-wWXk7+2z/wkHLknWlF6BnDUbqvuoM/VQ1I47ZK4NBXM='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-DAFqWANj5Kmw9lk35d7SstZ6Ojt7Two5Ud15SLPbnxI='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,17 +13,17 @@
   <link rel="stylesheet" href="/src/styles/home.css?v=f6bd1d5804a4">
   <link rel="stylesheet" href="/src/styles/dialog.css?v=7ba49ce9c187">
   <link rel="stylesheet" href="/src/styles/editor.css?v=89a25149761b">
-  <link rel="stylesheet" href="/src/styles/comments.css?v=308948301a9c">
-  <link rel="stylesheet" href="/src/styles/present.css?v=80d5a309fc25">
+  <link rel="stylesheet" href="/src/styles/comments.css?v=91cf65ec4a66">
+  <link rel="stylesheet" href="/src/styles/present.css?v=0e05a9e64641">
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=f56388f137e2",
-    "/src/adapters/ai.js": "/src/adapters/ai.js?v=d241a22fa89d",
+    "/src/main.js": "/src/main.js?v=e8d8901a7688",
+    "/src/adapters/ai.js": "/src/adapters/ai.js?v=e6e2a1e2e91e",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/chime.js": "/src/adapters/chime.js?v=c3a607af4dc6",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=e4f10a50bf85",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=82623fc8e035",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=67b1b3906669",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=959b5d360887",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=c4837c774118",
@@ -50,7 +50,7 @@
     "/src/app/prefs.js": "/src/app/prefs.js?v=4309e8d3035d",
     "/src/app/presentation.js": "/src/app/presentation.js?v=22ea861e8ae4",
     "/src/app/recover-drafts.js": "/src/app/recover-drafts.js?v=3e86ce386e60",
-    "/src/app/remote.js": "/src/app/remote.js?v=135528e2997e",
+    "/src/app/remote.js": "/src/app/remote.js?v=f458aa03c2eb",
     "/src/app/shared-folders.js": "/src/app/shared-folders.js?v=05e569d27c19",
     "/src/app/sharing.js": "/src/app/sharing.js?v=644046358cd7",
     "/src/app/sign-in.js": "/src/app/sign-in.js?v=c23bd06e9c49",
@@ -64,13 +64,13 @@
     "/src/domain/mentions.js": "/src/domain/mentions.js?v=e7c4c447caeb",
     "/src/domain/paths.js": "/src/domain/paths.js?v=f0874399e492",
     "/src/domain/plan-sync.js": "/src/domain/plan-sync.js?v=43deeebc1600",
-    "/src/domain/slides.js": "/src/domain/slides.js?v=8a24e3c8fe01",
+    "/src/domain/slides.js": "/src/domain/slides.js?v=9d0bf42484d3",
     "/src/domain/time.js": "/src/domain/time.js?v=f8b740391238",
     "/src/ports/cipher.js": "/src/ports/cipher.js?v=a42577b24684",
     "/src/ports/clock.js": "/src/ports/clock.js?v=085f7df43fbd",
     "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
-    "/src/ports/editor.js": "/src/ports/editor.js?v=efea7eb27428",
+    "/src/ports/editor.js": "/src/ports/editor.js?v=95bd1ae1f3f3",
     "/src/ports/live.js": "/src/ports/live.js?v=f2131abbf316",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
@@ -89,12 +89,12 @@
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
     "/src/ui/live.js": "/src/ui/live.js?v=d5de0f1e9783",
-    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=9b8eccf0bfee",
-    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=d2c5ac57a3df",
+    "/src/ui/locales/en.js": "/src/ui/locales/en.js?v=70c15b241106",
+    "/src/ui/locales/fr.js": "/src/ui/locales/fr.js?v=add9c81bcd6a",
     "/src/ui/members.js": "/src/ui/members.js?v=8681523216e0",
-    "/src/ui/presentation.js": "/src/ui/presentation.js?v=5560f700306e",
+    "/src/ui/presentation.js": "/src/ui/presentation.js?v=1897fd597a1c",
     "/src/ui/quick-open.js": "/src/ui/quick-open.js?v=97428e91a7d0",
-    "/src/ui/remote.js": "/src/ui/remote.js?v=d4577c93b44a",
+    "/src/ui/remote.js": "/src/ui/remote.js?v=2feb6e768322",
     "/src/ui/screens.js": "/src/ui/screens.js?v=e8c027e3b83c",
     "/src/ui/select.js": "/src/ui/select.js?v=61967b2b167a",
     "/src/ui/share.js": "/src/ui/share.js?v=8da8037a6d45",
@@ -105,12 +105,12 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=f56388f137e2">
-  <link rel="modulepreload" href="/src/adapters/ai.js?v=d241a22fa89d">
+  <link rel="modulepreload" href="/src/main.js?v=e8d8901a7688">
+  <link rel="modulepreload" href="/src/adapters/ai.js?v=e6e2a1e2e91e">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/chime.js?v=c3a607af4dc6">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=e4f10a50bf85">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=82623fc8e035">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=67b1b3906669">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=959b5d360887">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=c4837c774118">
@@ -137,7 +137,7 @@
   <link rel="modulepreload" href="/src/app/prefs.js?v=4309e8d3035d">
   <link rel="modulepreload" href="/src/app/presentation.js?v=22ea861e8ae4">
   <link rel="modulepreload" href="/src/app/recover-drafts.js?v=3e86ce386e60">
-  <link rel="modulepreload" href="/src/app/remote.js?v=135528e2997e">
+  <link rel="modulepreload" href="/src/app/remote.js?v=f458aa03c2eb">
   <link rel="modulepreload" href="/src/app/shared-folders.js?v=05e569d27c19">
   <link rel="modulepreload" href="/src/app/sharing.js?v=644046358cd7">
   <link rel="modulepreload" href="/src/app/sign-in.js?v=c23bd06e9c49">
@@ -151,13 +151,13 @@
   <link rel="modulepreload" href="/src/domain/mentions.js?v=e7c4c447caeb">
   <link rel="modulepreload" href="/src/domain/paths.js?v=f0874399e492">
   <link rel="modulepreload" href="/src/domain/plan-sync.js?v=43deeebc1600">
-  <link rel="modulepreload" href="/src/domain/slides.js?v=8a24e3c8fe01">
+  <link rel="modulepreload" href="/src/domain/slides.js?v=9d0bf42484d3">
   <link rel="modulepreload" href="/src/domain/time.js?v=f8b740391238">
   <link rel="modulepreload" href="/src/ports/cipher.js?v=a42577b24684">
   <link rel="modulepreload" href="/src/ports/clock.js?v=085f7df43fbd">
   <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
-  <link rel="modulepreload" href="/src/ports/editor.js?v=efea7eb27428">
+  <link rel="modulepreload" href="/src/ports/editor.js?v=95bd1ae1f3f3">
   <link rel="modulepreload" href="/src/ports/live.js?v=f2131abbf316">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
@@ -176,12 +176,12 @@
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
   <link rel="modulepreload" href="/src/ui/live.js?v=d5de0f1e9783">
-  <link rel="modulepreload" href="/src/ui/locales/en.js?v=9b8eccf0bfee">
-  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=d2c5ac57a3df">
+  <link rel="modulepreload" href="/src/ui/locales/en.js?v=70c15b241106">
+  <link rel="modulepreload" href="/src/ui/locales/fr.js?v=add9c81bcd6a">
   <link rel="modulepreload" href="/src/ui/members.js?v=8681523216e0">
-  <link rel="modulepreload" href="/src/ui/presentation.js?v=5560f700306e">
+  <link rel="modulepreload" href="/src/ui/presentation.js?v=1897fd597a1c">
   <link rel="modulepreload" href="/src/ui/quick-open.js?v=97428e91a7d0">
-  <link rel="modulepreload" href="/src/ui/remote.js?v=d4577c93b44a">
+  <link rel="modulepreload" href="/src/ui/remote.js?v=2feb6e768322">
   <link rel="modulepreload" href="/src/ui/screens.js?v=e8c027e3b83c">
   <link rel="modulepreload" href="/src/ui/select.js?v=61967b2b167a">
   <link rel="modulepreload" href="/src/ui/share.js?v=8da8037a6d45">
@@ -291,11 +291,6 @@
     </main>
   </div>
 
-  <div class="menu" id="slideMenu" popover>
-    <button class="menu-item" type="button" id="presentPdf"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span data-t="slides.pdf"></span></button>
-    <button class="menu-item" type="button" id="presentPptx"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><span data-t="slides.pptx"></span></button>
-    <button class="menu-item" type="button" id="remoteOpen" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2"/></svg><span data-t="remote.open"></span></button>
-  </div>
   <div class="menu" id="itemMenu" popover>
     <button class="menu-item" id="itemPin"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg><span data-t="menu.pin"></span></button>
     <button class="menu-item" id="itemPresent"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span data-t="menu.present"></span></button>
@@ -501,7 +496,10 @@
       <button class="secondary" type="button" id="remotePrev" data-t="slides.previous"></button>
       <button class="primary" type="button" id="remoteNext" data-t="slides.next"></button>
     </div>
-    <p id="remoteNotes"></p>
+    <div id="remoteNotesBox" hidden>
+      <h2 data-t="slides.notes"></h2>
+      <p id="remoteNotes"></p>
+    </div>
     <button class="secondary" type="button" id="remoteToggle"></button>
   </section>
   <div id="editorView" hidden>
@@ -527,7 +525,7 @@
       <div class="panel-head">
         <h3 data-t="slides.title"></h3>
         <button class="secondary small" type="button" id="slideCreate"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-t="slides.create"></span></button>
-        <button class="icon-button" type="button" id="slideMore" data-t-label="slides.more" data-t-title="slides.more" hidden><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button>
+        <button class="icon-button" type="button" id="slideMore" data-t-label="slides.more" data-t-title="slides.more" disabled><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button>
       </div>
       <p id="slideHint" data-t="slides.hint"></p>
       <p id="slideEmpty" data-t="slides.empty" hidden></p>
@@ -543,14 +541,23 @@
       </div>
       <ul id="slideList"></ul>
       <p class="error" id="slideError" role="alert"></p>
+      <!-- Inside the panel, so the editor does not take a click in it for a click outside, which closes the panel. -->
+      <div class="menu" id="slideMenu" popover>
+      <button class="menu-item" type="button" id="presentPdf"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span data-t="slides.pdf"></span></button>
+      <button class="menu-item" type="button" id="presentPptx"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><span data-t="slides.pptx"></span></button>
+      <button class="menu-item" type="button" id="remoteOpen" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2"/></svg><span data-t="remote.open"></span></button>
+    </div>
     </div>
     <div id="commentsBody">
       <svg class="art" viewBox="0 0 440 116" aria-hidden="true"><path pathLength="100" d="M70 18c44-3 88-2 132 1 2 28 1 56-1 84-44 2-88 1-132-1-2-28-1-56 1-84z"/><path pathLength="100" stroke="#ff8787" d="M110 50a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M119 59v18"/><path pathLength="100" stroke="#fcc419" d="M92 86c14-6 26 3 44-2"/><path pathLength="100" stroke="#4dabf7" d="M236 28h90q12 0 12 12v24q0 12-12 12h-52l-18 16v-16h-20q-12 0-12-12V40q0-12 12-12z"/><path pathLength="100" stroke="#b197fc" d="M250 46h60M250 60h36"/><path pathLength="100" stroke="#ffa94d" d="M360 30l9-9M366 48h16"/></svg>
+      <div class="panel-head">
+        <h3 data-t="comments.title"></h3>
+        <button class="secondary small" type="button" id="commentAdd"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-t="comments.add"></span></button>
+      </div>
       <div class="comment-tabs" role="group">
         <button type="button" id="commentsOpen" data-t="comments.open" aria-pressed="true"></button>
         <button type="button" id="commentsResolved" data-t="comments.resolved" aria-pressed="false"></button>
       </div>
-      <button class="primary" type="button" id="commentAdd" data-t="comments.add"></button>
       <label class="pin-setting"><input type="checkbox" id="commentPins"><span data-t="comments.showPins"></span></label>
       <p id="commentSignIn" data-t="comments.signIn" hidden></p>
       <p id="commentHint" role="status"></p>
@@ -581,6 +588,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=f56388f137e2"></script>
+  <script type="module" src="/src/main.js?v=e8d8901a7688"></script>
 </body>
 </html>

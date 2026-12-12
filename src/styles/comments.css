@@ -17,7 +17,7 @@
 #commentPopover .messages { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
 
 /* The comments page of the editor's side panel. */
-#commentsBody { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; }
+#commentsBody { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; height: 100%; padding: 12px; }
 #commentsBody p, #commentPopover p { margin: 0; }
 #commentsBody .art { height: 84px; }
 .pin-setting { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
@@ -28,7 +28,6 @@
 .comment-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--ground); }
 .comment-tabs button { flex: 1; height: 28px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .comment-tabs button[aria-pressed="true"] { background: var(--island); color: var(--ink); box-shadow: var(--shadow); }
-#commentAdd { justify-content: center; }
 #commentHint:empty, .composer .error:empty { display: none; }
 #commentHint { color: var(--muted); font-size: 13px; }
 #commentList { margin: 0 -6px; padding: 0 6px; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1; }

@@ -18,7 +18,10 @@ function room() {
       sockets.set(id, onEvent);
       return {
         send: (to, bytes) => sockets.forEach((other, peer) => peer !== id && (!to || to === peer) && other({ type: "msg", from: id, bytes })),
-        close: () => sockets.delete(id),
+        close: () => {
+          sockets.delete(id);
+          for (const other of sockets.values()) other({ type: "leave", id });
+        },
       };
     },
   };
@@ -90,4 +93,28 @@ test("a state with odd values is cut down or dropped", async () => {
   s.host.changed();
   await wait();
   assert.equal(s.states.at(-1), state); // not taken: the screen keeps the last good one
+});
+
+test("the phone is told when the presenter leaves, and a changed state is sent once", async () => {
+  const live = room();
+  const remote = createRemote({ live, cipher });
+  const key = cipher.newKey();
+  let count = 1;
+  const host = remote.host({ room: "r", token: "t", key, control: {}, state: () => ({ active: false, number: 0, count, name: "A", notes: "" }) });
+  const states = [];
+  let gone = 0;
+  const phone = remote.phone({ room: "r", token: "t", key, onState: (s) => states.push(s.count), onClosed: () => {}, onGone: () => gone++ });
+  await until(() => states.length === 1);
+  host.changed(); // nothing differs
+  count = 2;
+  host.changed();
+  await until(() => states.length === 2);
+  assert.deepEqual(states, [1, 2]);
+  const other = remote.phone({ room: "r", token: "t", key, onState: () => {}, onClosed: () => {} });
+  other.close(); // another phone leaving is not the presenter leaving
+  await wait();
+  assert.equal(gone, 0);
+  host.close();
+  await until(() => gone === 1);
+  phone.close();
 });

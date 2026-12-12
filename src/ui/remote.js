@@ -14,18 +14,27 @@ export function showRemote({ link, remote }) {
       $("remoteStatus").textContent = "";
       $("remoteCount").textContent = next.active ? `${next.number} / ${next.count}` : t("remote.waiting", { count: next.count });
       $("remoteName").textContent = next.name;
-      $("remoteNotes").textContent = next.notes;
+      $("remoteNotes").textContent = next.notes || t("remote.noNotes");
+      $("remoteNotesBox").hidden = false;
+      $("remoteToggle").disabled = false;
       $("remoteToggle").textContent = t(next.active ? "remote.end" : "remote.begin");
       $("remotePrev").disabled = $("remoteNext").disabled = !next.active;
     },
-    onClosed: (reason) => ($("remoteStatus").textContent = t(reason === "full" ? "live.full" : "remote.ended")),
+    onClosed: (reason) => stopped(reason === "full" ? "live.full" : "remote.ended"),
+    onGone: () => stopped("remote.gone"),
   });
+  // Nothing to command until the presentation says where it is, or once it left.
+  function stopped(key) {
+    state = null;
+    $("remoteStatus").textContent = t(key);
+    $("remotePrev").disabled = $("remoteNext").disabled = $("remoteToggle").disabled = true;
+  }
   $("remoteStatus").textContent = t("remote.looking");
   $("remoteCount").textContent = "";
   $("remoteName").textContent = "";
-  $("remoteNotes").textContent = "";
+  $("remoteNotesBox").hidden = true;
   $("remoteToggle").textContent = t("remote.begin");
-  $("remotePrev").disabled = $("remoteNext").disabled = true; // until the presentation says where it is
+  $("remotePrev").disabled = $("remoteNext").disabled = $("remoteToggle").disabled = true;
   showView("remoteView");
   $("remotePrev").addEventListener("click", () => phone.go("previous"));
   $("remoteNext").addEventListener("click", () => phone.go("next"));
