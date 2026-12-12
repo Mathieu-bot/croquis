@@ -264,6 +264,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       const made = loaded.convertToExcalidrawElements(skeleton, { regenerateIds: false });
       let at = 0; // the frames come out in the outline's order
       for (const e of made) if (e.type === "frame") {
+        // Excalidraw sizes a frame round its children as given, before a centred text moves left: set it back.
+        Object.assign(e, { x: spot.x + at * (size.width + 80), y, ...size });
         const { notes } = outline[at++];
         if (notes) e.customData = { ...e.customData, notes };
       }

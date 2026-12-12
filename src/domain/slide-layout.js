@@ -138,10 +138,10 @@ export function layoutSlide(slide, { x, y, key }) {
     let at = cy + 14 + (tall ? d + (d ? 8 : 0) : 0);
     if (item.title) {
       const beside = !tall && d ? d + 10 : 0;
-      const used = write(item.title, { x: inner.x + beside, y: at, width: inner.width - beside, height: tall ? 62 : 44 }, { size: 22, min: 13, color: colors[1], center: tall });
+      const used = write(item.title, { x: inner.x + beside, y: at, width: inner.width - beside, height: tall ? 62 : 44 }, { size: 26, min: 13, color: colors[1], center: tall });
       at += (tall ? used : Math.max(used, d)) + 8;
     } else if (!tall) at += d + 6;
-    write(item.text, { x: inner.x, y: at, width: inner.width, height: Math.max(16, cy + h - 10 - at) }, { size: 18, min: 11, center: tall });
+    write(item.text, { x: inner.x, y: at, width: inner.width, height: Math.max(16, cy + h - 10 - at) }, { size: 22, min: 11, center: tall });
     if (layout === "steps" && i < items.length - 1) {
       push({ type: "arrow", x: x + cx + w + 6, y: y + cy + h / 2, width: gap - 12, height: 0, points: [[0, 0], [gap - 12, 0]], strokeColor: "#495057", strokeWidth: 2 });
     }
