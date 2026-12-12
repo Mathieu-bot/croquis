@@ -70,7 +70,8 @@ test("a key-less chat answer is read the same way, and an empty one is refused",
   assert.equal(readAnswer("diagram", "```mermaid\nflowchart TD\n A-->B\n```"), "flowchart TD\n A-->B");
   assert.equal(readAnswer("summary", "- one\n- two"), "- one\n- two");
   assert.throws(() => readAnswer("diagram", "sorry, I cannot"), /error\.ai\.empty/);
-  assert.deepEqual(Object.keys(TASKS), ["diagram", "slides", "summary"]);
+  assert.deepEqual(Object.keys(TASKS), ["diagram", "slides", "board", "summary"]);
+  assert.match(webPrompt("board", "Notes:\nx"), /revision sheets[\s\S]*Keep EVERY idea/);
 });
 
 test("the summary and slides requests carry their own instructions, and the key still goes only in a header", async () => {

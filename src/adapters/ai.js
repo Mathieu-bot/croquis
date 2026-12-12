@@ -10,6 +10,8 @@ const chat = (key, model, prompt, system) => ({
   headers: { Authorization: `Bearer ${key}` },
   body: { model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }] },
 });
+// A long answer may come in several parts.
+const joined = (parts) => parts?.map((part) => part.text ?? "").join("") || undefined;
 const fromChat = (reply) => reply?.choices?.[0]?.message?.content;
 
 /** Per provider: its host, a model to start from (editable), how to ask and where the text is in the answer. */
@@ -18,9 +20,9 @@ export const PROVIDERS = {
     name: "Anthropic (Claude)", host: "api.anthropic.com", model: "claude-haiku-5-5", path: () => "/v1/messages",
     request: (key, model, prompt, system) => ({
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: { model, max_tokens: 8192, system, messages: [{ role: "user", content: prompt }] },
+      body: { model, max_tokens: 16_000, system, messages: [{ role: "user", content: prompt }] },
     }),
-    text: (reply) => reply?.content?.find((part) => part.type === "text")?.text,
+    text: (reply) => joined(reply?.content?.filter((part) => part.type === "text")),
   },
   openai: { name: "OpenAI", host: "api.openai.com", model: "gpt-5-mini", path: () => "/v1/chat/completions", request: chat, text: fromChat },
   gemini: {
@@ -29,7 +31,7 @@ export const PROVIDERS = {
       headers: { "x-goog-api-key": key },
       body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: prompt }] }] },
     }),
-    text: (reply) => reply?.candidates?.[0]?.content?.parts?.find((part) => typeof part.text === "string")?.text,
+    text: (reply) => joined(reply?.candidates?.[0]?.content?.parts?.filter((part) => !part.thought)),
   },
   openrouter: { name: "OpenRouter", host: "openrouter.ai", model: "google/gemma-3-27b-it:free", path: () => "/api/v1/chat/completions", request: chat, text: fromChat },
 };
@@ -42,17 +44,24 @@ export function mermaidIn(text) {
   return /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline)\b/.test(body) ? body : null;
 }
 
-const SLIDES = 'You design a slide deck. Reply with only JSON inside a ```json code block, shaped {"theme":{"name":"light"},"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
-  + 'THE REQUEST COMES FIRST. Whatever it states (number of slides, order, wording, what each slide holds, layouts, colours, background, font, style, icons or none) you follow exactly; you invent only what it leaves open. '
-  + 'When the request gives the content, keep its wording and every idea, correcting only spelling and grammar, and add nothing it did not ask for. '
+// The answer both kinds of slides come in, and what the layouts hold.
+const FORMAT = 'Reply with only JSON inside a ```json code block, shaped {"theme":{"name":"light"},"slides":[{"layout":"cover","icon":"🚀","title":"...","subtitle":"...","items":[{"icon":"🌱","title":"...","text":"..."}],"notes":"..."}]}. '
   + 'theme.name is one of ' + Object.keys(THEMES).join(", ") + ', the one that suits the subject. For colours the request names, also give theme.background, theme.text and theme.colors (a list) as #rrggbb; theme.font is "hand", "normal" or "code". An item may have its own "color" as #rrggbb. '
   + 'layout is "cover" (opening slide, no items), "cards" (2 to 6 ideas side by side), "steps" (a process, 2 to 5 items in order), "timeline" (2 to 5 moments, the title of each a date or a period), "stats" (1 to 3 key figures, each item title a short number), "mindmap" (the slide title in the middle, 2 to 6 ideas around it), "quote" (the title is the quotation, the subtitle its author) or "list" (up to 5 points). '
   + 'Unless the request says otherwise: choose for each slide the layout that shows its idea best, never the same twice in a row, open with a cover when there are several slides, and give every slide and item one fitting emoji. '
-  + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. notes are one or two sentences for the speaker. '
-  + 'Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.';
-const SUMMARY = "You summarise the text of a drawing (labels of its shapes, in no particular order). Reply with 4 to 8 short bullet points starting with a dash, in the language of the text, no introduction.";
+  + 'Keep it short: slide titles under 45 characters, item titles under 24, item texts under 90. ';
 
-const TIMEOUT = 120_000; // a free model can take a minute
+const SLIDES = 'You design a slide deck. ' + FORMAT
+  + 'THE REQUEST COMES FIRST. Whatever it states (number of slides, order, wording, what each slide holds, layouts, colours, background, font, style, icons or none) you follow exactly; you invent only what it leaves open. '
+  + 'When the request gives the content, keep its wording and every idea, correcting only spelling and grammar, and add nothing it did not ask for. '
+  + 'notes are one or two sentences for the speaker. Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.';
+const BOARD = 'You turn rough notes into visual revision sheets that a beginner understands and remembers. The notes are the texts of a drawing in reading order; they may be messy, abbreviated or misspelled. Understand the subject first, then rebuild it in a logical order. ' + FORMAT
+  + 'Keep EVERY idea, fact, figure, name and example of the notes, and invent no fact. Fix spelling and grammar, and explain each hard word in plain words. When something in the notes looks wrong, keep it and say so in that slide\'s notes. '
+  + 'Build: a cover; a mindmap of the whole subject; then one sheet per part, with the layout that shows how it works (steps for a process, timeline for dates, cards for kinds or comparisons, stats for figures); last, a list of what to remember. Give related items the same colour from sheet to sheet. Use as many sheets as the notes need. '
+  + 'A "Request:" before the notes states what the reader wants (look, length, order, what to include): it comes first. Write in the language of the notes.';
+const SUMMARY = "You summarise the texts of a drawing, given in reading order; they may be messy or misspelled. Understand the subject first. Reply in plain words a beginner understands, with short section titles each followed by bullet points starting with a dash, in a logical order. Keep every important idea and figure and the links between them (cause, order, comparison), invent nothing, fix spelling. A \"Request:\" before the texts states what the reader wants: it comes first. Write in the language of the texts, without introduction.";
+
+const TIMEOUT = 180_000; // long notes through a free model take minutes
 const MAX_SLIDES = 40; // bounds against a runaway answer; what a slide cannot hold goes on to the next
 const MAX_GIVEN = 30;
 const fenced = (text) => text.match(/```(?:json|mermaid)?\s*\n([\s\S]*?)```/)?.[1] ?? text;
@@ -101,7 +110,7 @@ export function slidesIn(text) {
 
 /** A summary as plain text, without code fences; null when empty. */
 export function noteIn(text) {
-  const note = typeof text === "string" ? text.replace(/```[a-z]*\n?/g, "").trim().slice(0, 4000) : "";
+  const note = typeof text === "string" ? text.replace(/```[a-z]*\n?/g, "").trim().slice(0, 12_000) : "";
   return note || null;
 }
 
@@ -109,6 +118,7 @@ export function noteIn(text) {
 export const TASKS = {
   diagram: { system: DIAGRAM, parse: mermaidIn },
   slides: { system: SLIDES, parse: slidesIn },
+  board: { system: BOARD, parse: slidesIn },
   summary: { system: SUMMARY, parse: noteIn },
 };
 
