@@ -68,3 +68,41 @@ test("open threads are counted across a drawing's links, without a request for a
   assert.equal(await mine.openThreads([closed]), 0);
   assert.equal(server.requests() - before, 2);
 });
+
+test("reactions are replies the thread folds in: counted once per author, taken back, and never shown as replies", async () => {
+  const server = createSpaceServer();
+  const owner = server.client("alice");
+  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const guest = createComments({ spaces: server.client(), cipher });
+  const mine = createComments({ spaces: owner, cipher });
+
+  await guest.add(space, { text: "idea", name: "Sam" });
+  const [thread] = await mine.list(space);
+  await mine.add(space, { text: "yes", parentId: thread.id });
+  const [{ replies: [reply] }] = await mine.list(space);
+
+  await mine.react(space, thread.id, thread.id, "👍", true);
+  await guest.react(space, thread.id, thread.id, "👍", true, "Sam");
+  await guest.react(space, thread.id, thread.id, "👍", true, "Sam"); // twice by the same author is one
+  await mine.react(space, thread.id, reply.id, "🎉", true);
+  await mine.react(space, thread.id, thread.id, "👀", true);
+  await mine.react(space, thread.id, thread.id, "👀", false); // taken back
+  await mine.react(space, thread.id, thread.id, "not an emoji from the set", true);
+
+  const [after] = await guest.list(space);
+  assert.equal(after.replies.length, 1); // only the written reply
+  assert.deepEqual(after.reactions.map((r) => [r.emoji, r.authors.sort()]), [["👍", ["Sam", "alice"]]]);
+  assert.deepEqual(after.replies[0].reactions.map((r) => [r.emoji, r.authors]), [["🎉", ["alice"]]]);
+});
+
+test("a reaction on something that is not there is dropped", async () => {
+  const server = createSpaceServer();
+  const owner = server.client("alice");
+  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const mine = createComments({ spaces: owner, cipher });
+  await mine.add(space, { text: "idea" });
+  const [thread] = await mine.list(space);
+  await mine.react(space, thread.id, "no-such-comment", "👍", true);
+  const [after] = await mine.list(space);
+  assert.deepEqual(after.reactions, []);
+});

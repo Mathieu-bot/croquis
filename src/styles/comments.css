@@ -86,3 +86,11 @@
 .mention-list { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0 0 4px; padding: 4px; list-style: none; border-radius: var(--radius); background: var(--island); box-shadow: var(--shadow); z-index: 5; }
 .mention-list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .mention-list li.on, .mention-list li:hover { background: var(--hover); }
+
+.reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.reactions .chip { min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--hover); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.reactions .chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.reactions .chip.add { opacity: .6; }
+.reactions .chip.add:hover, .reactions .chip.add:focus-visible { opacity: 1; }
+.reactions .picker { display: inline-flex; gap: 2px; }
+.reactions .picker[hidden] { display: none; }
