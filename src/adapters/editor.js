@@ -218,6 +218,46 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
       api.setViewport({ target: placed, fit: "scale-down", animation: { duration: 300 } });
     },
 
+    /** The words of the drawing (shape labels, texts, frame names and speaker notes), for a summary. */
+    drawingText() {
+      const words = [];
+      for (const e of api.getSceneElements()) {
+        if (e.type === "text" && e.text?.trim()) words.push(e.text.trim());
+        else if ((e.type === "frame" || e.type === "magicframe") && e.name?.trim()) words.push(`[${e.name.trim()}]`);
+        if (typeof e.customData?.notes === "string" && e.customData.notes.trim()) words.push(`(notes) ${e.customData.notes.trim()}`);
+      }
+      return words.join("\n").slice(0, 12_000);
+    },
+
+    /** Text in the middle of the view, selected, as one undo step. */
+    insertNote(text) {
+      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
+      const [note] = loaded.convertToExcalidrawElements([{ type: "text", text, fontSize: 20, x: width / 2 / zoom.value - scrollX - 200, y: height / 2 / zoom.value - scrollY - 100 }]);
+      api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), note], appState: { selectedElementIds: { [note.id]: true } }, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+    },
+
+    /** An outline as slides: one frame each with its title and bullets, after the last slide. One undo step. */
+    insertSlides(outline) {
+      const elements = api.getSceneElementsIncludingDeleted();
+      const last = slidesOf(elements).at(-1);
+      const frame = last && elements.find((e) => e.id === last.id);
+      const { width, height, zoom, scrollX, scrollY } = api.getAppState();
+      const size = { width: 960, height: 540 };
+      let x = frame ? frame.x + frame.width + 80 : width / 2 / zoom.value - scrollX - size.width / 2;
+      const y = frame ? frame.y : height / 2 / zoom.value - scrollY - size.height / 2;
+      const skeleton = [];
+      outline.forEach((slide, i) => {
+        const ids = [`title${i}`, `body${i}`];
+        skeleton.push({ type: "text", id: ids[0], text: slide.title, fontSize: 44, x: x + 48, y: y + 40 });
+        skeleton.push({ type: "text", id: ids[1], text: slide.bullets.map((b) => `• ${b}`).join("\n") || " ", fontSize: 28, x: x + 48, y: y + 150 });
+        skeleton.push({ type: "frame", name: slide.title, children: ids, x, y, ...size });
+        x += size.width + 80;
+      });
+      const made = loaded.convertToExcalidrawElements(skeleton, { regenerateIds: false });
+      api.updateScene({ elements: [...elements, ...made], captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      api.setViewport({ target: made.filter((e) => e.type === "frame"), fit: "scale-down", animation: { duration: 300 } });
+    },
+
     /** A new empty slide: a 16:9 frame after the last one, or in the middle of the view when there is none. */
     addSlide(name) {
       const elements = api.getSceneElementsIncludingDeleted();

@@ -1,4 +1,6 @@
-// "Diagram from a sentence": the user's own key, kept in memory unless they ask to keep it on this device.
+// The AI assistant: a diagram or a slide outline from a sentence, or a summary of the drawing.
+// Two ways in: the user's own key (kept in memory unless they ask to keep it on this device), or any web chat
+// through copy and paste, with no key at all.
 import { $, runBusy } from "./dom.js";
 import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
@@ -6,14 +8,22 @@ import { t } from "./i18n.js";
 
 export const AI_STORE = "skizz-ai"; // { provider, model, key? }: the key is stored only when asked
 
+const TASKS = ["diagram", "slides", "summary"];
+// Whole keys, so the dictionaries can be checked against the code.
+const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", summary: "ai.task.summary" };
+const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", summary: "ai.go.summary" };
+
 /**
  * @param {object} deps
  * @param {{ id: string, name: string, model: string }[]} deps.providers
- * @param {(request: { provider: string, key: string, model: string, prompt: string }) => Promise<string>} deps.ask   the Mermaid text
- * @param {{ insertMermaid: (definition: string) => Promise<void> }} deps.editor
+ * @param {(request: { task: string, provider: string, key: string, model: string, prompt: string }) => Promise<unknown>} deps.ask
+ * @param {(task: string, prompt: string) => string} deps.webPrompt   the request as one message to paste into a chat
+ * @param {(task: string, text: string) => unknown} deps.readAnswer   what a chat answered, read; throws when there is nothing
+ * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => void, insertNote: (text: string) => void, drawingText: () => string }} deps.editor
  */
-export function createAiDialog({ providers, ask, editor }) {
+export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }) {
   let memoryKey = ""; // lives until the page closes
+  let web = false;
   const saved = () => {
     try {
       return JSON.parse(localStorage.getItem(AI_STORE)) ?? {};
@@ -22,10 +32,30 @@ export function createAiDialog({ providers, ask, editor }) {
     }
   };
 
-  $("aiProvider").replaceChildren(...providers.map((p) => new Option(p.name, p.id)));
+  $("aiTask").replaceChildren(...TASKS.map((task) => Object.assign(document.createElement("option"), { value: task, textContent: t(NAMES[task]) })));
+  enhanceSelect($("aiTask"));
+  $("aiProvider").replaceChildren(...providers.map((p) => Object.assign(document.createElement("option"), { value: p.id, textContent: p.name })));
   enhanceSelect($("aiProvider"));
   const defaultModel = () => providers.find((p) => p.id === $("aiProvider").value)?.model ?? "";
   $("aiProvider").addEventListener("change", () => ($("aiModel").value = defaultModel()));
+
+  const task = () => $("aiTask").value;
+  /** What the model is given: the sentence, or for a summary the drawing's own words. */
+  const subject = () => (task() === "summary" ? editor.drawingText() : $("aiPrompt").value);
+
+  function layout() {
+    $("aiModeKey").setAttribute("aria-pressed", String(!web));
+    $("aiModeWeb").setAttribute("aria-pressed", String(web));
+    $("aiKeyBlock").hidden = web;
+    $("aiWebBlock").hidden = !web;
+    $("aiForget").hidden = web;
+    $("aiPromptField").hidden = task() === "summary";
+    $("aiGo").textContent = t(web ? "ai.useAnswer" : GOES[task()]);
+    $("aiError").textContent = "";
+  }
+  $("aiTask").addEventListener("change", layout);
+  $("aiModeKey").addEventListener("click", () => ((web = false), layout()));
+  $("aiModeWeb").addEventListener("click", () => ((web = true), layout()));
 
   function keep({ provider, model, key }) {
     memoryKey = key;
@@ -39,12 +69,35 @@ export function createAiDialog({ providers, ask, editor }) {
     $("aiRemember").checked = false;
   });
 
+  $("aiCopyPrompt").addEventListener("click", async () => {
+    $("aiError").textContent = "";
+    try {
+      if (task() !== "summary" && !$("aiPrompt").value.trim()) throw Object.assign(new Error("no prompt"), { key: "error.ai.noPrompt" });
+      await navigator.clipboard.writeText(webPrompt(task(), subject()));
+      $("aiCopyPrompt").textContent = t("ai.copied");
+      setTimeout(() => ($("aiCopyPrompt").textContent = t("ai.copy")), 2000);
+    } catch (err) {
+      $("aiError").textContent = describeError(err);
+    }
+  });
+
+  async function apply(result) {
+    if (task() === "diagram") await editor.insertMermaid(result);
+    else if (task() === "slides") editor.insertSlides(result);
+    else editor.insertNote(result);
+  }
+
   $("aiGo").addEventListener("click", () => runBusy($("aiGo"), t("ai.working"), async () => {
     $("aiError").textContent = "";
-    const request = { provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: $("aiPrompt").value };
     try {
-      await editor.insertMermaid(await ask(request));
-      keep(request);
+      if (web) {
+        await apply(readAnswer(task(), $("aiAnswer").value));
+        $("aiAnswer").value = "";
+      } else {
+        const request = { task: task(), provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject() };
+        await apply(await ask(request));
+        keep(request);
+      }
       $("aiPrompt").value = "";
       $("aiDialog").close();
     } catch (err) {
@@ -63,7 +116,9 @@ export function createAiDialog({ providers, ask, editor }) {
       $("aiKey").value = ""; // never shown again: a key in use is "kept", not displayed
       $("aiKey").placeholder = memoryKey ? t("ai.keyKept") : t("ai.keyHint");
       $("aiRemember").checked = Boolean(key);
-      $("aiError").textContent = "";
+      web = !memoryKey; // without a key, the chat way is the one that works
+      $("aiCopyPrompt").textContent = t("ai.copy");
+      layout();
       $("aiDialog").showModal();
       $("aiPrompt").focus();
     },
