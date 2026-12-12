@@ -105,9 +105,9 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     }
   });
 
-  async function apply(result) {
-    if (task() === "diagram") await editor.insertMermaid(result);
-    else if (task() === "slides" || task() === "board") await editor.insertSlides(result);
+  async function apply(kind, result) {
+    if (kind === "diagram") await editor.insertMermaid(result);
+    else if (kind === "slides" || kind === "board") await editor.insertSlides(result);
     else editor.insertNote(result);
   }
 
@@ -123,16 +123,20 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiError").textContent = "";
     if (lacksNotes()) return void ($("aiError").textContent = t("error.ai.noNotes"));
     let unreviewed = false;
+    // As asked at the click: the form may be changed, or reopened, while the model answers.
+    const kind = task();
+    const from = origin();
+    const checked = !web && $("aiReview").checked;
     try {
       if (web) {
-        await apply(readAnswer(task(), $("aiAnswer").value));
+        await apply(kind, readAnswer(kind, $("aiAnswer").value));
         $("aiAnswer").value = "";
       } else {
-        const request = { task: task(), provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject(), review: $("aiReview").checked, onUnreviewed: () => (unreviewed = true) };
-        await apply(await ask(request));
+        const request = { task: kind, provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject(), review: $("aiReview").checked, onUnreviewed: () => (unreviewed = true) };
+        await apply(kind, await ask(request));
         keep(request);
       }
-      editor.notify(!web && $("aiReview").checked && !unreviewed ? `${origin()} ${t("ai.checked")}` : origin());
+      editor.notify(checked && !unreviewed ? `${from} ${t("ai.checked")}` : from);
       $("aiPrompt").value = "";
       // Drawn all the same: the dialog stays to say the check did not happen.
       if (unreviewed) $("aiError").textContent = t("ai.unreviewed");
