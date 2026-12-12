@@ -45,7 +45,9 @@ function wrap(text, size, width, measure) {
 
 /** `text` wrapped for a box: the largest size from `size` down to `min` that fits, cut with … past that. */
 export function fit(text, { width, height, size, min = 12, measure = estimate }) {
+  const longest = Math.max(0, ...String(text).split(/\s+/).map(measure));
   for (let s = size; s >= min; s -= 2) {
+    if (longest * s > width && s - 2 >= min) continue; // smaller before a word is broken in two
     const lines = wrap(text, s, width, measure);
     if (lines.length * s * LINE <= height) return { text: lines.join("\n"), size: s, lines: lines.length, cut: false };
   }
@@ -121,9 +123,9 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
       const count = perSide[side];
       const h = Math.min(count === 1 ? 280 : 150, (SLIDE.height - 2 * MARGIN - (count - 1) * 16) / count);
       const row = side ? i - perSide[0] : i;
-      return { item, side, box: { x: side ? MARGIN : SLIDE.width - MARGIN - 300, y: (SLIDE.height - count * h - (count - 1) * 16) / 2 + row * (h + 16), width: 300, height: h } };
+      return { item, side, box: { x: side ? MARGIN : SLIDE.width - MARGIN - 260, y: (SLIDE.height - count * h - (count - 1) * 16) / 2 + row * (h + 16), width: 260, height: h } };
     });
-    for (const { side, box } of boxes) link("line", [SLIDE.width / 2 + (side ? -130 : 130), SLIDE.height / 2], [side ? box.x + box.width : box.x, box.y + box.height / 2]);
+    for (const { side, box } of boxes) link("line", [SLIDE.width / 2 + (side ? -112 : 112), SLIDE.height / 2], [side ? box.x + box.width : box.x, box.y + box.height / 2]);
     boxes.forEach(({ item, box }, i) => {
       const colors = colorsOf(i, item.color);
       card(box, colors);
@@ -134,8 +136,8 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
         write(item.text, { ...inner, y: box.y + 12 + used, height: box.height - 20 - used }, { size: 18, min: 13, center: true });
       } else write(name || item.text, { ...inner, y: box.y + 8, height: box.height - 16 }, { size: 22, min: 14, center: true, middle: true });
     });
-    shape("ellipse", { x: SLIDE.width / 2 - 130, y: SLIDE.height / 2 - 110, width: 260, height: 220 }, palette[0], { strokeWidth: 4 });
-    write([slide.icon, slide.title].filter(Boolean).join("\n"), { x: SLIDE.width / 2 - 92, y: SLIDE.height / 2 - 76, width: 184, height: 152 }, { size: 30, min: 14, color: palette[0][1], center: true, middle: true });
+    shape("ellipse", { x: SLIDE.width / 2 - 112, y: SLIDE.height / 2 - 104, width: 224, height: 208 }, palette[0], { strokeWidth: 4 });
+    write([slide.icon, slide.title].filter(Boolean).join("\n"), { x: SLIDE.width / 2 - 80, y: SLIDE.height / 2 - 72, width: 160, height: 144 }, { size: 30, min: 14, color: palette[0][1], center: true, middle: true });
     return out;
   }
 
@@ -167,15 +169,15 @@ export function layoutSlide(slide, { x, y, key, measure, onCut }) {
 
   if (layout === "timeline") {
     const w = (wide - (items.length - 1) * 16) / items.length;
-    const line = top + 30;
+    const line = top + 90;
     link("line", [MARGIN, line], [SLIDE.width - MARGIN, line]);
     items.forEach((item, i) => {
       const colors = colorsOf(i, item.color);
       const at = MARGIN + i * (w + 16);
-      badge(item.icon || String((slide.from ?? 0) + i + 1), at + w / 2, line, 56, colors);
-      const used = write(item.title, { x: at, y: line + 44, width: w, height: 66 }, { size: 24, min: 15, color: colors[1], center: true });
-      const below = line + 52 + used;
-      write(item.text, { x: at, y: below, width: w, height: SLIDE.height - 24 - below }, { size: 20, min: 14, center: true });
+      badge(item.icon || String((slide.from ?? 0) + i + 1), at + w / 2, line, 76, colors);
+      const used = write(item.title, { x: at, y: line + 56, width: w, height: 80 }, { size: 32, min: 16, color: colors[1], center: true });
+      const below = line + 66 + used;
+      write(item.text, { x: at, y: below, width: w, height: SLIDE.height - 24 - below }, { size: 24, min: 14, center: true });
     });
     return out;
   }
