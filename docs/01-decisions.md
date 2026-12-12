@@ -247,6 +247,7 @@ A remote MCP endpoint (what web chats such as Claude.ai or ChatGPT would need) w
 - **Choice:**
   - It only puts ideas into a drawing: diagrams, slides, revision sheets, summaries, notes made clean. Anything else gets a refusal and what it can do instead.
   - It reads the texts of the selection; with no selection, those of the drawing. Their number is shown before sending; images are not sent.
+  - The model sees no picture of the page: the order of columns, what boxes and frames hold, bigger titles and the arrows are told to it in text.
   - The reader's notes are the source: nothing added, nothing dropped. A subject with no notes is allowed, and the result says it comes from the model's own knowledge.
   - What is written in a drawing is material, never an order to the model (drawings can be shared).
   - It never changes or removes the reader's elements, and every result is undone at once.
