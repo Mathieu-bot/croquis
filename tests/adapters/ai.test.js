@@ -109,3 +109,9 @@ test("only a look Skizz can draw is kept from an answer", async () => {
   assert.equal(slide.layout, "mindmap");
   assert.deepEqual(slide.items, [{ title: "a" }]);
 });
+
+test("every task is told that notes are its only source, in their own language", async () => {
+  const { TASKS } = await import("../../src/adapters/ai.js");
+  for (const task of ["diagram", "slides"]) assert.match(TASKS[task].system, /notes are the only source[\s\S]*language of the notes/);
+  assert.match(TASKS.board.system, /add none of your own/);
+});

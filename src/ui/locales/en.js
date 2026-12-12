@@ -173,6 +173,8 @@ export default {
   "call.people.other": "{n} in the call",
   "error.call.full": "The call is full: four people at most can talk at once.",
   "ai.wishHint": "Optional: what you want (colours, length, what to highlight)",
+  "ai.notesSelected": "Build from the selected texts ({count})",
+  "ai.notesAll": "Build from the texts written in the drawing ({count})",
   "ai.promptHint": "The steps of signing up, from the form to the welcome e-mail",
   "ai.provider": "AI provider",
   "ai.model": "Model",

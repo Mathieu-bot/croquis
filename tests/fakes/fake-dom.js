@@ -27,6 +27,10 @@ function element(tag = "div") {
     showModal: () => (node.open = true),
     close() { node.open = false; node.fire("close"); },
     focus: () => {},
+    before: () => {},
+    dispatchEvent: (event) => node.fire(event.type, event),
+    closest: () => node,
+    selectedOptions: [],
     select: () => {},
     /** Every element below matching `selector`: a tag or a `.class`. */
     querySelectorAll(selector) {

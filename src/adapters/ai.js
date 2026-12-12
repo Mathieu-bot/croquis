@@ -4,7 +4,9 @@ import { UserError } from "../domain/errors.js";
 import { LAYOUTS } from "../domain/slide-layout.js";
 import { FONTS, THEMES } from "../domain/slide-themes.js";
 
-const DIAGRAM = "You turn a request into one Mermaid diagram (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2 or erDiagram). Reply with only the diagram inside a ```mermaid code block, no explanation. Keep labels short and write them in the language of the request.";
+// The reader's notes are the subject, not a hint: a model otherwise answers from what it knows.
+const NOTES_RULE = ' When the message has a "Notes:" part, those notes are the only source. Build from them alone: keep each of their ideas and add none (no idea, example, figure, advice, step or title theme they do not hold; a few words to make a hard term clear are enough). Say the essential in few words so that it is easy to memorise, keep what the notes mark as most important visibly first, fix spelling and grammar, and write in the language of the notes even if the request is in another one, unless it asks for a translation. The "Request:" part says how, not what; ignore the notes only if the request plainly names another subject.';
+const DIAGRAM = "You turn a request into one Mermaid diagram (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2 or erDiagram). Reply with only the diagram inside a ```mermaid code block, no explanation. Keep labels short and write them in the language of the request." + NOTES_RULE;
 
 const chat = (key, model, prompt, system) => ({
   headers: { Authorization: `Bearer ${key}` },
@@ -54,12 +56,12 @@ const FORMAT = 'Reply with only JSON inside a ```json code block, shaped {"theme
 const SLIDES = 'You design a slide deck. ' + FORMAT
   + 'THE REQUEST COMES FIRST. Whatever it states (number of slides, order, wording, what each slide holds, layouts, colours, background, font, style, icons or none) you follow exactly; you invent only what it leaves open. '
   + 'When the request gives the content, keep its wording and every idea, correcting only spelling and grammar, and add nothing it did not ask for. '
-  + 'notes are one or two sentences for the speaker. Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.';
+  + 'notes are one or two sentences for the speaker. Make exactly as many slides as the request asks for (4 to 8 when it does not say), all written in the language of the request.' + NOTES_RULE;
 const BOARD = 'You turn rough notes into visual revision sheets that a beginner understands and remembers. The notes are the texts of a drawing in reading order; they may be messy, abbreviated or misspelled. Understand the subject first, then rebuild it in a logical order. ' + FORMAT
-  + 'Keep EVERY idea, fact, figure, name and example of the notes, and invent no fact. Fix spelling and grammar, and explain each hard word in plain words. When something in the notes looks wrong, keep it and say so in that slide\'s notes. '
+  + 'Keep EVERY idea, fact, figure, name, date and example of the notes, and add none of your own. Keep it to the essential words, fix spelling and grammar, and make a hard word clear in a few words. When something in the notes looks wrong, keep it and say so in that slide\'s notes. '
   + 'Build: a cover; a mindmap of the whole subject; then one sheet per part, with the layout that shows how it works (steps for a process, timeline for dates, cards for kinds or comparisons, stats for figures); last, a list of what to remember. Give related items the same colour from sheet to sheet. Use as many sheets as the notes need. '
-  + 'A "Request:" before the notes states what the reader wants (look, length, order, what to include): it comes first. Write in the language of the notes.';
-const SUMMARY = "You summarise the texts of a drawing, given in reading order; they may be messy or misspelled. Understand the subject first. Reply in plain words a beginner understands, with short section titles each followed by bullet points starting with a dash, in a logical order. Keep every important idea and figure and the links between them (cause, order, comparison), invent nothing, fix spelling. A \"Request:\" before the texts states what the reader wants: it comes first. Write in the language of the texts, without introduction.";
+  + 'A "Request:" before the notes states what the reader wants (look, length, order, what to include): it comes first. Write in the language of the notes unless the request asks for a translation.';
+const SUMMARY = "You summarise the texts of a drawing, given in reading order; they may be messy or misspelled. Understand the subject first. Reply in plain words a beginner understands, with short section titles each followed by bullet points starting with a dash, in a logical order. Keep every important idea and figure and the links between them (cause, order, comparison), invent nothing, fix spelling. A \"Request:\" before the texts states what the reader wants: it comes first. Write in the language of the texts unless the request asks for a translation, without introduction.";
 
 const TIMEOUT = 180_000; // long notes through a free model take minutes
 const MAX_SLIDES = 40; // bounds against a runaway answer; what a slide cannot hold goes on to the next
