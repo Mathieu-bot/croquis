@@ -10,6 +10,9 @@ import { createUsageStats } from "./adapters/usage-stats.js";
 import { startWebAnalytics } from "./adapters/web-analytics.js";
 import { createSocketLive } from "./adapters/live-socket.js";
 import { createLiveSession } from "./app/live.js";
+import { createCall } from "./app/call.js";
+import { browserMedia, newPeer, fetchIceServers } from "./adapters/webrtc.js";
+import { createCallBar } from "./ui/call.js";
 import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
 import { askName } from "./ui/guest.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
@@ -203,6 +206,11 @@ const engine = createSyncEngine({
 const library = createLibrary({ storage, engine, onError: showErrorOrLogin });
 
 const cipher = createCipher();
+// Voice and screen on top of the live room; the bar shows only while a session runs.
+let callBar = null;
+const call = createCall({ live: relaySocket, cipher, media: browserMedia, newPeer, iceServers: fetchIceServers, onChange: (view) => callBar?.setView(view) });
+callBar = createCallBar({ call, session: { get active() { return Boolean(liveSession?.active); }, get room() { return liveSession?.room; } } });
+setInterval(() => callBar.sync(), 1000); // a session ends in many places (stop, closed, leaving the drawing): the call follows
 const spaces = createServerClient({ getTicket: () => session.ticket() });
 const shared = {
   storage,

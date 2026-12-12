@@ -233,3 +233,7 @@ A frame is a slide; they are read by rows from top to bottom, left to right insi
 | O5 | Confirm by prototype the providers found in D14 (Anthropic, Gemini, OpenRouter) and the Mermaid format expected by the text-to-diagram dialog | M8 | the key must not pass through our server |
 | O6 | ~~Own origin?~~ **Settled** in D18: Cloudflare Pages | — | — |
 | O7 | What exactly does Google's basic verification require for an app that uses only `drive.file` (homepage, privacy policy, domain proof on a `pages.dev` address), and how many users can sign in before it? | M2 | Google sign-in for anyone else depends on it |
+
+## D24 — Voice and screen sharing, peer to peer
+A live room can carry a call: voice and one shared screen, as WebRTC links between browsers, up to four people (each person holds a link to every other, so more would saturate a home connection). The setup messages (offers, answers, network candidates) travel through the same relay, sealed with the room's key under their own context (`call/<room>`), so the relay sees none of it and a drawing message cannot be mistaken for one.
+Finding a path uses public STUN servers. Behind some networks (company firewalls, some mobile connections) that is not enough and a relay (TURN) is needed; it is optional and generic: set `TURN_URLS`, `TURN_USERNAME` and `TURN_CREDENTIAL` on the Pages project and `/api/ice` hands them, with the STUN servers, to whoever holds the room's pass. No provider is tied in, and no media ever passes through our own server.

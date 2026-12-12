@@ -19,6 +19,9 @@ The creator of Skizz sees how many people come, from where and on what, never wh
 - **Page views are also counted by Cloudflare Web Analytics**, with no cookie and no identifier, from a script loaded only when your browser does not ask not to be tracked (the same Do Not Track and Global Privacy Control rule). Cloudflare is where Skizz is hosted.
 - Past a daily budget nothing more is written. The figures stay in the Cloudflare account and are not published.
 
+## Voice and screen sharing
+A call inside a live room goes directly between the browsers (WebRTC, encrypted between them). The relay only carries sealed setup messages and never hears or sees the call. Because it is direct, the people in a call can see each other's network address; join only with people you would give the link to. The microphone and the screen picker are your browser's own prompts, and nothing is recorded.
+
 ## Your own AI key
 "Diagram from a sentence" uses a key you paste, from Anthropic, OpenAI, Google Gemini or OpenRouter. The key goes from your browser straight to the provider you picked, in a request header, and to nobody else: the page's security policy lists these four hosts and no other AI host, so the browser would refuse anything else. It is never sent to our server, never written into a drawing or a link, and stays in memory until you close the page unless you tick "Keep the key on this device" (then it sits in this browser's storage, and signing out erases it). What you type to describe the diagram goes to that provider, under its own terms.
 

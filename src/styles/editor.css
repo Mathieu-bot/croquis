@@ -35,3 +35,19 @@
 .excalidraw .skizz-language { width: 100%; }
 .excalidraw .skizz-language .dropdown { height: 32px; padding: 0 8px; border-radius: 7.5px; background: var(--island); font-size: 14px; }
 
+
+/* The call bar: a small island at the bottom centre while drawing together. */
+#callBar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: var(--island); box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+#callBar[hidden], #callBar [hidden] { display: none; }
+#callBar .icon-button { transition: background-color .12s, color .12s, transform .08s; }
+#callBar .icon-button:active { transform: scale(.92); }
+#callBar .icon-button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+#callBar .icon-button:disabled { opacity: .4; }
+#callBar .icon-button.danger { color: #e03131; }
+#callBar .icon-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#callNote { padding: 0 8px; font-size: 13px; color: var(--muted); }
+#callNote:empty { display: none; }
+#callStage { position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; width: max-content; max-width: calc(100vw - 32px); }
+#callStage video { width: min(320px, 40vw); border-radius: 10px; background: #000; box-shadow: var(--shadow); }
+#callStage video[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #callBar .icon-button { transition: none; } }
