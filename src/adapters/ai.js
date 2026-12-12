@@ -134,25 +134,44 @@ export function readAnswer(task, text) {
   return result;
 }
 
-/** @returns {Promise<unknown>} the answer read for `task`: Mermaid text, an outline or a note */
-export async function askAi({ task = "diagram", provider, key, model, prompt, fetchFn = (...args) => fetch(...args) }) {
+// A second look at the draft: a model that rereads its own answer against the request catches what it left out or made up.
+const REVIEW = 'You check a draft before it is shown, and reply with the corrected version in exactly the same format. Read the request again, then the draft, point by point. When the request has a "Notes:" part, add back every idea, figure, name and date of the notes that the draft lacks, and delete whatever the notes do not hold. Do everything the request states, fix spelling and grammar, shorten wordy texts, and show in its order anything that has one. Repeat what is already right unchanged. The draft was made under these instructions, which still apply: ';
+
+/**
+ * @param {boolean} [review]   ask a second time to check the draft; if that fails the draft is kept and `onUnreviewed` told
+ * @returns {Promise<unknown>} the answer read for `task`: Mermaid text, an outline or a note
+ */
+export async function askAi({ task = "diagram", provider, key, model, prompt, review = false, onUnreviewed, fetchFn = (...args) => fetch(...args) }) {
   const spec = PROVIDERS[provider];
   if (!spec) throw new Error(`unknown provider: ${provider}`);
   if (!key?.trim()) throw new UserError("error.ai.key");
   if (!prompt?.trim()) throw new UserError("error.ai.noPrompt");
-  const { headers, body } = spec.request(key.trim(), model.trim() || spec.model, prompt.trim(), TASKS[task].system);
-  let response;
+  const name = model.trim() || spec.model;
+  const send = async (system, message) => {
+    const { headers, body } = spec.request(key.trim(), name, message, system);
+    let response;
+    try {
+      response = await fetchFn(`https://${spec.host}${spec.path(name)}`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(TIMEOUT),
+      });
+    } catch (err) {
+      throw new UserError(err?.name === "TimeoutError" ? "error.ai.slow" : "error.ai.offline");
+    }
+    if (response.status === 401 || response.status === 403) throw new UserError("error.ai.key");
+    if (response.status === 429) throw new UserError("error.ai.limit");
+    if (!response.ok) throw new UserError("error.ai.failed", { status: response.status });
+    return spec.text(await response.json().catch(() => null));
+  };
+  const draft = await send(TASKS[task].system, prompt.trim());
+  const result = readAnswer(task, draft);
+  if (!review) return result;
   try {
-    response = await fetchFn(`https://${spec.host}${spec.path(model.trim() || spec.model)}`, {
-      method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(TIMEOUT),
-    });
+    return readAnswer(task, await send(REVIEW + TASKS[task].system, `${prompt.trim()}\n\nDraft to check:\n${draft}`));
   } catch (err) {
-    throw new UserError(err?.name === "TimeoutError" ? "error.ai.slow" : "error.ai.offline");
+    console.error(err);
+    onUnreviewed?.();
+    return result;
   }
-  if (response.status === 401 || response.status === 403) throw new UserError("error.ai.key");
-  if (response.status === 429) throw new UserError("error.ai.limit");
-  if (!response.ok) throw new UserError("error.ai.failed", { status: response.status });
-  return readAnswer(task, spec.text(await response.json().catch(() => null)));
 }
 
 export const askForDiagram = (options) => askAi({ ...options, task: "diagram" });

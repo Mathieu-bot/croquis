@@ -115,3 +115,21 @@ test("every task is told that notes are its only source, in their own language",
   for (const task of ["diagram", "slides"]) assert.match(TASKS[task].system, /notes are the only source[\s\S]*language of the notes/);
   assert.match(TASKS.board.system, /add none of your own/);
 });
+
+test("a reviewed answer is checked against the request by a second call, and the first is kept when that fails", async () => {
+  const { askAi } = await import("../../src/adapters/ai.js");
+  const bodies = [];
+  const answers = ["flowchart TD\n A-->B", "flowchart TD\n A-->C"];
+  const fetchFn = async (url, init) => (bodies.push(JSON.parse(init.body)), { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: answers[bodies.length - 1] }] }) });
+  const options = { provider: "anthropic", key: "sk-secret", model: "", prompt: "Notes:\nA then C", review: true, fetchFn };
+  assert.equal(await askAi(options), "flowchart TD\n A-->C");
+  assert.match(bodies[1].system, /check a draft[\s\S]*Mermaid/);
+  assert.match(bodies[1].messages[0].content, /A then C[\s\S]*Draft to check:\nflowchart TD\n A-->B/);
+  assert.equal(JSON.stringify(bodies).includes("sk-secret"), false);
+
+  let calls = 0;
+  let unreviewed = 0;
+  const failing = async () => (++calls === 1 ? { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: answers[0] }] }) } : { ok: false, status: 429 });
+  assert.equal(await askAi({ ...options, fetchFn: failing, onUnreviewed: () => unreviewed++ }), answers[0]);
+  assert.equal(unreviewed, 1);
+});

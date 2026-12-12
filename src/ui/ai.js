@@ -17,7 +17,7 @@ const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.b
 /**
  * @param {object} deps
  * @param {{ id: string, name: string, model: string }[]} deps.providers
- * @param {(request: { task: string, provider: string, key: string, model: string, prompt: string }) => Promise<unknown>} deps.ask
+ * @param {(request: { task: string, provider: string, key: string, model: string, prompt: string, review: boolean, onUnreviewed: () => void }) => Promise<unknown>} deps.ask
  * @param {(task: string, prompt: string) => string} deps.webPrompt   the request as one message to paste into a chat
  * @param {(task: string, text: string) => unknown} deps.readAnswer   what a chat answered, read; throws when there is nothing
  * @param {{ insertMermaid: (d: string) => Promise<void>, insertSlides: (o: object[]) => Promise<void>, insertNote: (text: string) => void, readNotes: () => { text: string, count: number, selected: boolean } }} deps.editor
@@ -78,9 +78,9 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   $("aiModeKey").addEventListener("click", () => ((web = false), layout()));
   $("aiModeWeb").addEventListener("click", () => ((web = true), layout()));
 
-  function keep({ provider, model, key }) {
+  function keep({ provider, model, key, review }) {
     memoryKey = key;
-    localStorage.setItem(AI_STORE, JSON.stringify({ provider, model, ...($("aiRemember").checked && { key }) }));
+    localStorage.setItem(AI_STORE, JSON.stringify({ provider, model, review, ...($("aiRemember").checked && { key }) }));
   }
 
   $("aiForget").addEventListener("click", () => {
@@ -110,17 +110,20 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   $("aiGo").addEventListener("click", () => runBusy($("aiGo"), t("ai.working"), async () => {
     $("aiError").textContent = "";
+    let unreviewed = false;
     try {
       if (web) {
         await apply(readAnswer(task(), $("aiAnswer").value));
         $("aiAnswer").value = "";
       } else {
-        const request = { task: task(), provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject() };
+        const request = { task: task(), provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject(), review: $("aiReview").checked, onUnreviewed: () => (unreviewed = true) };
         await apply(await ask(request));
         keep(request);
       }
       $("aiPrompt").value = "";
-      $("aiDialog").close();
+      // Drawn all the same: the dialog stays to say the check did not happen.
+      if (unreviewed) $("aiError").textContent = t("ai.unreviewed");
+      else $("aiDialog").close();
     } catch (err) {
       console.error(err);
       $("aiError").textContent = describeError(err);
@@ -129,7 +132,8 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   return {
     open() {
-      const { provider, model, key } = saved();
+      const { provider, model, key, review = true } = saved();
+      $("aiReview").checked = review;
       memoryKey ||= key ?? "";
       $("aiProvider").value = providers.some((p) => p.id === provider) ? provider : providers[0].id;
       $("aiProvider").dispatchEvent(new Event("change")); // the list shows the choice
