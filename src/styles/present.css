@@ -20,9 +20,10 @@
 .slide-row .icon-button:disabled, #slideMore:disabled { opacity: .35; cursor: default; }
 .slide-name, .slide-notes { box-sizing: border-box; font: inherit; color: inherit; border: 1px solid transparent; border-radius: 6px; background: transparent; }
 .slide-name { flex: 1; min-width: 0; height: 30px; padding: 0 6px; font-weight: 600; font-size: 13px; text-overflow: ellipsis; }
-.slide-notes { width: 100%; padding: 6px 8px; resize: vertical; font-size: 13px; border-color: var(--hover); background: var(--ground); }
+.slide-notes { width: 100%; padding: 6px 8px; resize: vertical; font-size: 13px; white-space: pre-wrap; border-color: var(--hover); background: var(--ground); }
 .slide-notes:focus { min-height: 96px; }
-.slide-name:hover { border-color: var(--hover); }
+.slide-name { border-color: var(--hover); }
+.slide-name:hover { border-color: var(--muted); }
 .slide-name:focus, .slide-notes:focus { border-color: var(--accent); background: var(--island); outline: none; }
 
 #editorView[data-presenting] .island, #editorView[data-presenting] #pins, #editorView[data-presenting] #commentPopover, #editorView[data-presenting] .layer-ui__wrapper { display: none; }
