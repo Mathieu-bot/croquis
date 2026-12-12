@@ -10,6 +10,9 @@
 #slideList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .slide-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hover); border-radius: var(--radius); }
 .slide-card:hover, .slide-card:focus-within { border-color: var(--accent); }
+.slide-card[data-drop="before"] { box-shadow: 0 -4px 0 var(--accent); }
+.slide-card[data-drop="after"] { box-shadow: 0 4px 0 var(--accent); }
+.slide[draggable="true"] { cursor: grab; }
 .slide { position: relative; display: block; width: 100%; padding: 0; border-radius: 6px; }
 .slide .thumb { display: block; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--island); box-shadow: inset 0 0 0 1px var(--hover); }
 .slide .thumb svg { width: 100%; height: 100%; }

@@ -302,9 +302,12 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
         : e)), captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
     },
 
-    /** Moves a slide one place earlier (-1) or later (1); one undo step. */
+    /** Moves a slide `by` places (earlier when negative), the ones between shifting up; one undo step. */
     moveSlide(id, by) {
-      api?.updateScene({ elements: moveSlide(api.getSceneElementsIncludingDeleted(), id, by), captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+      if (!api) return;
+      let elements = api.getSceneElementsIncludingDeleted();
+      for (let step = 0; step < Math.abs(by); step++) elements = moveSlide(elements, id, Math.sign(by));
+      api.updateScene({ elements, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
     },
 
     /** Brings a slide to fill the screen. */
