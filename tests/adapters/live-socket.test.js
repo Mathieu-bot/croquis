@@ -46,3 +46,17 @@ test("frames carry the sender, drops are retried, a full room and endless failur
   assert.deepEqual(full, [{ type: "closed", reason: "full" }]);
   assert.equal(createSocketLive({ url: "" }).available, false);
 });
+
+test("a channel is a room of its own beside the drawing's, on the same pass", () => {
+  const urls = [];
+  class Socket {
+    constructor(url) {
+      urls.push(url);
+    }
+    close() {}
+  }
+  const live = createSocketLive({ url: "wss://relay", WebSocketClass: Socket, every: () => () => {} });
+  live.join("room", "pass", () => {}).close();
+  live.join("room", "pass", () => {}, "call").close();
+  assert.deepEqual(urls, ["wss://relay/room/room", "wss://relay/room/room/call"]);
+});

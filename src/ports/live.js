@@ -7,6 +7,7 @@
  *
  * @typedef {object} Live
  * @property {boolean} available   false until a relay is deployed
- * @property {(room: string, token: string, onEvent: (event: LiveEvent) => void) => { send: (to: string | null, bytes: Uint8Array) => void, close: () => void }} join
+ * @property {(room: string, token: string, onEvent: (event: LiveEvent) => void, channel?: "call") => { send: (to: string | null, bytes: Uint8Array) => void, close: () => void }} join
+ *   `channel`: another room beside the drawing's, opened by the same pass
  */
 export {};

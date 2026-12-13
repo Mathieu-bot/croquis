@@ -13,7 +13,7 @@ export function createSocketLive({ url = LIVE_URL, WebSocketClass = globalThis.W
   return {
     available: Boolean(url),
 
-    join(room, token, onEvent) {
+    join(room, token, onEvent, channel) {
       let socket;
       let done = false;
       let failures = 0;
@@ -26,7 +26,7 @@ export function createSocketLive({ url = LIVE_URL, WebSocketClass = globalThis.W
 
       function open() {
         if (done) return;
-        socket = new WebSocketClass(`${url}/room/${room}`, ["skizz", token]); // the pass is not in the address
+        socket = new WebSocketClass(`${url}/room/${room}${channel ? `/${channel}` : ""}`, ["skizz", token]); // the pass is not in the address
         socket.binaryType = "arraybuffer";
         socket.onmessage = ({ data }) => {
           if (data === "pong") return;
