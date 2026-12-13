@@ -63,16 +63,8 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     base[MAIN] = known && present ? { ...known, path: record.path } : { path: record.path, version: 0, sha: "" };
     try {
       const space = createSpaceStorage({ spaces, cipher, space: record });
-      // Only the owner writes to a view-only link: a device that does not remember it has the newer drawing.
-      if (!known && present && record.mode === "read") {
-        const theirs = (await space.list()).entries.find((e) => e.sha.startsWith(`${MAIN}:`));
-        if (theirs) {
-          const mine = entries.find((e) => e.path === record.path).sha;
-          const same = (await space.read(theirs.sha)) === (await storage.read(mine));
-          base[MAIN] = { path: record.path, version: Number(theirs.sha.slice(MAIN.length + 1)), sha: same ? mine : "" };
-        }
-      }
-      const { written, missing } = await mirror({ space, storage, view: shareView(record.path), base, deletes: false });
+      // Only the owner writes to a view-only link, from this storage: its copy is never newer than the drawing.
+      const { written, missing } = await mirror({ space, storage, view: shareView(record.path), base, deletes: false, oneWay: record.mode === "read" });
       if (written.length) onPulled(written);
       if (missing.includes(MAIN)) throw new UserError("error.shareUnavailable"); // the link opens nothing
     } finally {

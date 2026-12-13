@@ -176,3 +176,40 @@ test("deleting a drawing ends a link made on another device since this one last 
   await other.deleted(PLAN);
   await assert.rejects(s.read(record), { key: "error.shareGone" });
 });
+
+test("a view-only link that failed once on a new device still does not take the older copy back", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  s.bases.clear();
+  s.fake.externalWrite(PLAN, "v2");
+  const { read, list } = s.fake.storage;
+  const drawing = (await list()).entries.find((e) => e.path === PLAN).sha;
+  s.fake.storage.read = async (sha) => {
+    if (sha !== drawing) return read(sha);
+    s.fake.storage.read = read;
+    throw new Error("no network");
+  };
+  await s.sync();
+  await s.sync();
+  assert.equal(s.errors.length, 1);
+  assert.equal(s.fake.textAt(PLAN), "v2");
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
+});
+
+test("a view-only copy another device published since is written over, never pulled back", async () => {
+  for (const latest of ["v3", "v1"]) { // a newer drawing, or one put back as it was
+    const s = setup();
+    const record = await s.sharing.create(PLAN, { mode: "read" });
+    const other = s.device();
+    await other.load();
+    s.fake.externalWrite(PLAN, "v2");
+    other.saved(PLAN);
+    await s.settle();
+    s.fake.externalWrite(PLAN, latest); // written without publishing: an assistant, a closed tab
+    await s.sync();
+    assert.equal(s.fake.textAt(PLAN), latest);
+    assert.deepEqual(s.fake.paths().filter((p) => p.includes("conflit")), [], latest);
+    assert.deepEqual(await s.read(record), { "plan.excalidraw": latest });
+  }
+});
