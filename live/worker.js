@@ -7,13 +7,14 @@ const newId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8
 
 export default {
   async fetch(request, env) {
-    const [, room] = new URL(request.url).pathname.match(/^\/room\/([A-Za-z0-9_-]{22})$/) ?? [];
+    // The voice call meets in a room of its own, or it would be counted among those who draw.
+    const [, room, call = ""] = new URL(request.url).pathname.match(/^\/room\/([A-Za-z0-9_-]{22})(\/call)?$/) ?? [];
     if (!room) return new Response(null, { status: 404 });
     if (request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 426 });
     // The pass travels as a subprotocol: an address is logged, a header is not.
     const [protocol, token] = (request.headers.get("Sec-WebSocket-Protocol") ?? "").split(",").map((part) => part.trim());
     if (protocol !== "skizz" || !ORIGIN.test(request.headers.get("Origin") ?? "") || !(await verifyRoom(env.LIVE_SECRET, room, token))) return new Response(null, { status: 403 });
-    return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(request);
+    return env.ROOMS.get(env.ROOMS.idFromName(room + call)).fetch(request);
   },
 };
 
