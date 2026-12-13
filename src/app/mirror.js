@@ -95,7 +95,7 @@ export async function mirror({ space, storage, view, base, deletes = true, oneWa
   const steps = {
     forget: ({ docId }) => retire(docId, versionOf(docId)),
     pull: async ({ docId, path }) =>
-      oneWay ? keepBoth(docId, path) : track(docId, path, docs.get(docId).version, await writeFile(path, await readDoc(docId), files.get(path))),
+      oneWay && files.has(path) ? keepBoth(docId, path) : track(docId, path, docs.get(docId).version, await writeFile(path, await readDoc(docId), files.get(path))),
     push: async ({ docId, path }) =>
       writeDoc(view.toDoc(path) ?? docs.get(docId)?.path, await storage.read(files.get(path)), docSha(docId), path, files.get(path)),
     both: ({ docId, path }) => keepBoth(docId, path),

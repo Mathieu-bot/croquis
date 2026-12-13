@@ -224,3 +224,13 @@ test("a drawing restored on a device that had not seen its link updates the link
   await s.settle();
   assert.deepEqual(await s.read(record), { "plan.excalidraw": "restored" });
 });
+
+test("a drawing that went missing is still brought back from its view-only link", async () => {
+  const s = setup();
+  await s.sharing.create(PLAN, { mode: "read" });
+  const { base } = await s.fake.storage.list();
+  await s.fake.storage.apply([{ path: PLAN, sha: null }], base, "removed behind Skizz");
+  await s.sync();
+  assert.deepEqual(s.errors, []);
+  assert.equal(s.fake.textAt(PLAN), "v1");
+});
