@@ -16,7 +16,9 @@ const assistantState = (e) => JSON.stringify({ ...e, customData: e.customData ??
   if (HISTORY.has(key)) return undefined;
   return value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value;
 });
-export const unchangedAssistant = (e) => Boolean(e.customData?.ai) && e.customData.aiState === assistantState(e);
+// The editor rewrites the empty bindings it saved as null into an empty list when it loads a drawing.
+const emptyBindings = (state) => (typeof state === "string" ? state.replace(/"boundElements":null/g, '"boundElements":[]') : "");
+export const unchangedAssistant = (e) => Boolean(e.customData?.ai) && emptyBindings(e.customData.aiState) === emptyBindings(assistantState(e));
 const written = (e) => (e.type === "text" && e.text?.trim()) || (isFrame(e) && e.name?.trim()) || spoken(e);
 
 const NEAR = 24; // an arrow ending this close to something is taken to point at it
