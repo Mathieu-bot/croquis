@@ -87,7 +87,7 @@ export function createGitHubSession({
   // The sign-in a return from GitHub belongs to, or null if it cannot be trusted.
   // After "Install & Authorize", GitHub sends the user through its own authorization redirect, which
   // drops our state (GitHub docs, "Generating a user access token when a user installs your app"):
-  // a return without state is accepted only while an installation started here is under way.
+  // a return without state is heeded only while an installation started here is under way.
   function trustedState(returned) {
     const pending = JSON.parse(store.getItem(STATE_STORE) || "null");
     if (!pending || now() - pending.at > SIGN_IN_LIFETIME) return null;
@@ -207,7 +207,7 @@ export function createGitHubSession({
   // opened for GitHub, hands the code (or the cancellation) to the page that opened it, then waits
   // for what comes next (see followOpener);
   // in a tab that went to GitHub itself (popup blocked), exchanges the code here.
-  // Returns "none", "handed-off" or "signed-in".
+  // Returns "none", "handed-off", "redirected" or "signed-in".
   async function receiveCallback() {
     const url = pageUrl();
     const code = url.searchParams.get("code");
@@ -216,6 +216,12 @@ export function createGitHubSession({
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
     const pending = trustedState(url.searchParams.get("state"));
     if (!pending) throw new UserError("error.foreignReturn");
+    // Without our state, anyone could have written this link: the code is dropped and GitHub is asked again,
+    // which answers at once, with our state, for who is signed in there.
+    if (!cancelled && !url.searchParams.get("state")) {
+      goTo(authorizeUrl(pending.state));
+      return "redirected";
+    }
     store.removeItem(STATE_STORE);
     if (cancelled) {
       if (!pending.popup) throw new UserError("error.cancelled");
