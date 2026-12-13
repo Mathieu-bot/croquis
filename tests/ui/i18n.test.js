@@ -37,3 +37,15 @@ test("plurals and placeholders follow the language, and an unknown key shows its
   assert.deepEqual([0, 1, 2].map((n) => plural("count.drawings", n)), ["0 drawings", "1 drawing", "2 drawings"]);
   assert.equal(t("no.such.key"), "no.such.key");
 });
+
+test("a count of one never reads as a plural, and an error fits every kind of request", async () => {
+  for (const language of ["fr", "en"]) {
+    const { default: texts } = await import(`../../src/ui/locales/${language}.js`);
+    for (const [key, value] of Object.entries(texts)) {
+      if (key.endsWith(".other")) continue;
+      assert.doesNotMatch(value.replace(/\{(n|count)\}/g, "1"), /\b1 (dessins|textes|diapos|réponses|commentaires|drawings|texts|slides|replies|comments)\b/, key);
+      assert.doesNotMatch(value, /\b(ses|its) \{/, key); // "its 1 drawing"
+    }
+    assert.doesNotMatch(texts["error.ai.empty"], /schéma|diagram/, language); // said of slides and sheets too
+  }
+});
