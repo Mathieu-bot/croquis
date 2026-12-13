@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-AEpUb6v7djwSwEZGkvwdqJHBmKGaSyzcDkyFcqBTc/g='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-B1MwqE+qtLObql1CDrYgBWICyjsk6rxXYWf5pzoUG8g='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -18,12 +18,12 @@
   <script type="importmap">
 {
   "imports": {
-    "/src/main.js": "/src/main.js?v=c0286f3eb372",
+    "/src/main.js": "/src/main.js?v=7839a65c57e5",
     "/src/adapters/ai.js": "/src/adapters/ai.js?v=cd755d9db4b1",
     "/src/adapters/cache-store.js": "/src/adapters/cache-store.js?v=212cbc66a4b7",
     "/src/adapters/chime.js": "/src/adapters/chime.js?v=c3a607af4dc6",
     "/src/adapters/crypto.js": "/src/adapters/crypto.js?v=e4f10a50bf85",
-    "/src/adapters/editor.js": "/src/adapters/editor.js?v=0f566a55a73e",
+    "/src/adapters/editor.js": "/src/adapters/editor.js?v=a20780a40a4f",
     "/src/adapters/github-api.js": "/src/adapters/github-api.js?v=449b3da286da",
     "/src/adapters/github-session.js": "/src/adapters/github-session.js?v=99960abdcb71",
     "/src/adapters/github-setup.js": "/src/adapters/github-setup.js?v=5cf516585b18",
@@ -87,7 +87,7 @@
     "/src/ui/editor-chrome.js": "/src/ui/editor-chrome.js?v=54814e8ecb72",
     "/src/ui/guest.js": "/src/ui/guest.js?v=3fc9c2f9803a",
     "/src/ui/history.js": "/src/ui/history.js?v=1089ff6f88c1",
-    "/src/ui/home.js": "/src/ui/home.js?v=59e0251c5ac2",
+    "/src/ui/home.js": "/src/ui/home.js?v=d80346e9def5",
     "/src/ui/i18n.js": "/src/ui/i18n.js?v=fca7bda7c67a",
     "/src/ui/install-offline.js": "/src/ui/install-offline.js?v=39daa4b21ef0",
     "/src/ui/invitations.js": "/src/ui/invitations.js?v=d895b9a6d335",
@@ -108,12 +108,12 @@
   }
 }
 </script>
-  <link rel="modulepreload" href="/src/main.js?v=c0286f3eb372">
+  <link rel="modulepreload" href="/src/main.js?v=7839a65c57e5">
   <link rel="modulepreload" href="/src/adapters/ai.js?v=cd755d9db4b1">
   <link rel="modulepreload" href="/src/adapters/cache-store.js?v=212cbc66a4b7">
   <link rel="modulepreload" href="/src/adapters/chime.js?v=c3a607af4dc6">
   <link rel="modulepreload" href="/src/adapters/crypto.js?v=e4f10a50bf85">
-  <link rel="modulepreload" href="/src/adapters/editor.js?v=0f566a55a73e">
+  <link rel="modulepreload" href="/src/adapters/editor.js?v=a20780a40a4f">
   <link rel="modulepreload" href="/src/adapters/github-api.js?v=449b3da286da">
   <link rel="modulepreload" href="/src/adapters/github-session.js?v=99960abdcb71">
   <link rel="modulepreload" href="/src/adapters/github-setup.js?v=5cf516585b18">
@@ -177,7 +177,7 @@
   <link rel="modulepreload" href="/src/ui/editor-chrome.js?v=54814e8ecb72">
   <link rel="modulepreload" href="/src/ui/guest.js?v=3fc9c2f9803a">
   <link rel="modulepreload" href="/src/ui/history.js?v=1089ff6f88c1">
-  <link rel="modulepreload" href="/src/ui/home.js?v=59e0251c5ac2">
+  <link rel="modulepreload" href="/src/ui/home.js?v=d80346e9def5">
   <link rel="modulepreload" href="/src/ui/i18n.js?v=fca7bda7c67a">
   <link rel="modulepreload" href="/src/ui/install-offline.js?v=39daa4b21ef0">
   <link rel="modulepreload" href="/src/ui/invitations.js?v=d895b9a6d335">
@@ -607,6 +607,6 @@
       <span class="sync" data-state="saved" role="status" aria-live="polite"><span class="dot"></span><span class="sync-text" id="editorSync"></span></span>
     </div>
   </div>
-  <script type="module" src="/src/main.js?v=c0286f3eb372"></script>
+  <script type="module" src="/src/main.js?v=7839a65c57e5"></script>
 </body>
 </html>

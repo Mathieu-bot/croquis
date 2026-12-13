@@ -18,12 +18,13 @@ const GROUP_LABELS = { pinned: "home.pinned", today: "home.today", week: "home.t
  * @param {object} deps
  * @param {ReturnType<import("../app/workspace.js").createWorkspace>} deps.workspace
  * @param {(sha: string) => Promise<SVGSVGElement | null>} deps.renderPreview   preview of one stored version
+ * @param {(sha: string, kind: "png" | "svg") => Promise<Blob>} deps.renderPicture   the same version as a file to keep
  * @param {ReturnType<import("./dialog.js").createDialog>} deps.dialog   the prompts for new, rename, delete
  * @param {(path: string) => void} deps.showHistory   the versions of a drawing
  * @param {(path: string) => Promise<number>} [deps.openThreads]   open comment threads of a drawing; 0 without a request when it takes no comments
  * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ enhance = enhanceSelect, importFiles = async () => {}, workspace, renderPreview, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {}, sort: () => "recent", setSort() {} }, startPresentation = () => {}, onError = console.error }) {
+export function createHome({ enhance = enhanceSelect, importFiles = async () => {}, workspace, renderPreview, renderPicture, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {}, sort: () => "recent", setSort() {} }, startPresentation = () => {}, onError = console.error }) {
   const { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -271,26 +272,11 @@ export function createHome({ enhance = enhanceSelect, importFiles = async () => 
 
   // ---------- quick export ----------
 
-  // A picture of the drawing as stored, without opening it: the card's own preview, at full size.
+  // A picture of the drawing as stored, without opening it.
   async function exportPicture(path, kind) {
     $("itemMenu").hidePopover();
     try {
-      const svg = (await renderPreview(workspace.drawingEntry(path).sha)).cloneNode(true);
-      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-      const text = new XMLSerializer().serializeToString(svg);
-      const name = drawingName(path);
-      if (kind === "svg") return save(new Blob([text], { type: "image/svg+xml" }), `${name}.svg`);
-      const image = new Image();
-      const url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
-      await new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: reject, src: url }));
-      const scale = 2; // sharper than the screen
-      const canvas = Object.assign(document.createElement("canvas"), { width: image.naturalWidth * scale, height: image.naturalHeight * scale });
-      const context = canvas.getContext("2d");
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => save(blob, `${name}.png`));
+      save(await renderPicture(workspace.drawingEntry(path).sha, kind), `${drawingName(path)}.${kind}`);
     } catch (err) {
       onError(err);
     }

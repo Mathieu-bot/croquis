@@ -447,6 +447,17 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     emptyDrawing: async () => (await libraries).serializeAsJSON([], {}, {}, "local"),
 
+    // A drawing as a picture file of its own, unlike the preview: its fonts inside, its background painted.
+    async exportPicture(json, type) {
+      const scene = await parse(json);
+      const elements = scene.elements.filter((el) => !el.isDeleted);
+      const config = { padding: 8, canvasBackgroundColor: scene.appState.viewBackgroundColor, ...(type === "png" && { scale: 2 }) }; // sharper than the screen
+      const picture = await loaded.exportScene({ type, data: { elements, appState: scene.appState, files: scene.files }, config });
+      if (type === "png") return picture;
+      picture.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      return new Blob([new XMLSerializer().serializeToString(picture)], { type: "image/svg+xml" });
+    },
+
     // An SVG preview of a drawing's content, or null when it has nothing visible.
     async renderPreview(json) {
       const scene = await parse(json);

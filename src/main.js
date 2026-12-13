@@ -529,6 +529,7 @@ const home = createHome({
     previews.put(sha, svg).catch((err) => console.error(err)); // only a later visit is slower without it
     return svg;
   },
+  renderPicture: async (sha, kind) => editor.exportPicture(await storage.read(sha), kind),
 });
 setupEditorChrome({ engine, askRename: dialog.askRename });
 const quickOpen = createQuickOpen({
