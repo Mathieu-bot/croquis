@@ -619,6 +619,12 @@ if (remoteInvite) {
 } else if (visit) {
   // A visitor who is signed in here comments under their GitHub name.
   const visitorSpaces = createServerClient({ getTicket: () => session.ticket().catch(() => null) });
+  // The name the server vouches for, so their own comments, mentions and reactions are known as theirs.
+  let visitorLogin = "";
+  visitorSpaces.me().then(({ login }) => {
+    visitorLogin = login;
+    visitorPanel?.refresh();
+  }).catch(() => {});
   openVisit({
     link: visit,
     spaces: visitorSpaces,
@@ -626,7 +632,7 @@ if (remoteInvite) {
     makeComments: (visitorEditor) => {
       const visitorComments = createComments({ spaces: visitorSpaces, cipher });
       counted(visitorComments, "add", "comment");
-      return visitorPanel = createCommentsPanel({ comments: visitorComments, editor: visitorEditor, signedIn: () => session.signedIn });
+      return visitorPanel = createCommentsPanel({ comments: visitorComments, editor: visitorEditor, signedIn: () => session.signedIn, me: () => visitorLogin || guestName() });
     },
     cipher,
     clock: systemClock,
