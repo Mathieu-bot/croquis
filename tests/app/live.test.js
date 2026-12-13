@@ -281,6 +281,45 @@ test("a viewer sees the drawing and its changes, but what it draws or ends reach
   assert.deepEqual(mate.texts(), ["by an editor", "plan"]);
 });
 
+test("after the host reconnects, a newcomer still gets the drawing, whatever viewers claim", async () => {
+  const { live, ids, reconnect } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [el("a", "plan")], key, true, { ...editor, ...presentation });
+  const eye = person(live, "eye", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  host.start();
+  await settle();
+  eye.start();
+  await settle();
+  // The host's socket dropped and it came back last: the oldest peers are viewers now.
+  reconnect(ids[0]);
+  await settle();
+  for (let i = 0; i < 3; i++) await host.tick(); // what it draws again on return is out of the way
+  // A viewer that lies about being a writer, sealed with the room's key.
+  const raw = live.join("r", "t", () => {});
+  raw.send(null, await cipher.seal(key, "live/r", new TextEncoder().encode(JSON.stringify({ type: "hello", name: "Pirate", write: true }))));
+  await settle();
+  const late = person(live, "late", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  late.start();
+  await settle();
+  for (let i = 0; i < 3; i++) await host.tick();
+  await settle();
+  assert.deepEqual(late.texts(), ["plan"]);
+});
+
+test("an editor pretending to be the host cannot end the session", async () => {
+  const { live } = room();
+  const { key, editor, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const mate = person(live, "mate", [], key, true, editor); // has the editing key, not the presenter's
+  host.start();
+  mate.start();
+  await settle();
+  await mate.session.stop();
+  await settle();
+  assert.equal(host.session.active, true);
+  assert.equal(host.editor.closed, undefined);
+});
+
 test("a message that is not signed with the room's key, or not signed at all, is refused by every peer", async () => {
   const { live } = room();
   const { key, editor, viewer } = await signedRoom();
@@ -376,11 +415,17 @@ test("malformed, unsigned and non-host presentation messages are ignored; old cl
     raw.send(null, await cipher.seal(key, "live/r", new TextEncoder().encode(JSON.stringify(packed))));
     await settle();
   };
-  await send({ type: "hello", host: false, name: "writer" }, false);
+  const hello = async ({ host = false, name = "someone" } = {}) => {
+    const claims = new TextEncoder().encode(`${rawId}:false:${host}`);
+    const proofs = { ...(host && { host: await cipher.sign(presentation.presentPriv, "live/r/hello", claims) }) };
+    raw.send(null, await cipher.seal(key, "live/r", new TextEncoder().encode(JSON.stringify({ type: "hello", name, write: false, host, proofs }))));
+    await settle();
+  };
+  await hello({ name: "writer" });
   await send({ type: "slide", n: 0 });
   await send({ type: "laser", x: 0, y: 1 });
   assert.deepEqual(eye.editor.presentations, []);
-  await send({ type: "hello", host: true, name: "host" }, false);
+  await hello({ host: true, name: "host" });
   await send({ type: "slide", n: 0 }, true, editor.priv);
   await send({ type: "laser", x: 0, y: 0 }, true, editor.priv);
   assert.deepEqual(eye.editor.presentations, [], "the editing key does not grant the right to present, even with a forged host flag");
