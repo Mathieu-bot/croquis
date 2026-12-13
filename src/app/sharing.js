@@ -49,6 +49,9 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     bases.drop(id);
   };
 
+  // Before a move, a deletion or a restore: another device may have made a link since this one last looked.
+  const latest = () => records.refresh().catch(() => records.known());
+
   // Only call inside the queue.
   async function publish(record) {
     const base = bases.load(record.id);
@@ -60,7 +63,8 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     base[MAIN] = known && present ? { ...known, path: record.path } : { path: record.path, version: 0, sha: "" };
     try {
       const space = createSpaceStorage({ spaces, cipher, space: record });
-      const { written, missing } = await mirror({ space, storage, view: shareView(record.path), base, deletes: false });
+      // Only the owner writes to a view-only link, from this storage: its copy is never newer than the drawing.
+      const { written, missing } = await mirror({ space, storage, view: shareView(record.path), base, deletes: false, oneWay: record.mode === "read" });
       if (written.length) onPulled(written);
       if (missing.includes(MAIN)) throw new UserError("error.shareUnavailable"); // the link opens nothing
     } finally {
@@ -166,6 +170,12 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
       for (const record of shares()) if (record.path === path) schedule(record);
     },
 
+    /** These drawings were written without the editor: a link made elsewhere since must follow too. */
+    async restored(paths) {
+      await latest();
+      paths.forEach((path) => this.saved(path));
+    },
+
     // Brings in what happened elsewhere. `all`: every link (at start-up); else only those guests may write to.
     async refresh({ all = false } = {}) {
       await engine.exclusive(() => records.refresh());
@@ -184,12 +194,12 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
 
     async moved(from, to) {
       const follows = (r) => (r.kind === "share" || r.kind === "notes") && isInside(r.path, from);
-      if (!(await records.load()).some(follows)) return;
+      if (!(await latest()).some(follows)) return;
       await records.update((all) => all.map((r) => (follows(r) ? { ...r, path: to + r.path.slice(from.length) } : r)));
     },
 
     async deleted(path) {
-      const doomed = (await records.load()).filter((r) => (r.kind === "share" || r.kind === "notes") && isInside(r.path, path));
+      const doomed = (await latest()).filter((r) => (r.kind === "share" || r.kind === "notes") && isInside(r.path, path));
       for (const record of doomed) {
         try {
           await spaces.destroy(record.id);

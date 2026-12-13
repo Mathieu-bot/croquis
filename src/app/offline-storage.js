@@ -17,7 +17,7 @@ const isOffline = (err) => err instanceof UserError && (err.key === "error.offli
  * @param {import("../ports/device-store.js").DeviceStore} deps.store
  */
 export function createOfflineStorage({ remote, store, newId = () => crypto.randomUUID() }) {
-  const sent = new Map(); // local version id -> the one the storage gave it
+  const sentKey = (local) => `sent/${local}`; // the storage's id for a write sent since, known to every tab
   const pendingKey = (path) => `pending/${path}`;
   const parse = (text) => (text === undefined ? undefined : JSON.parse(text));
   const pendingAt = async (path) => parse(await store.get(pendingKey(path)));
@@ -48,12 +48,22 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
     const outbox = {
       orphans: async () => waiting.map((p) => ({ id: p.path, path: p.path, sha: p.base, json: p.json, at: new Date(p.at) })),
       async discard(path) {
-        const { local } = waiting.find((p) => p.path === path);
-        if (written.has(path)) sent.set(local, written.get(path));
+        const { local, json } = waiting.find((p) => p.path === path);
+        // Sent now, or found already there: a write whose reply was lost is not written twice.
+        let stored = written.get(path);
+        if (!stored) {
+          const at = (await remote.list()).entries.find((e) => e.path === path)?.sha;
+          if (at && (await remote.read(at)) === json) stored = at;
+        }
+        if (stored) {
+          await store.put(sentKey(local), stored);
+          // What this device knows of the file must say so too, or the next save offline looks like a conflict.
+          await store.put(`blob/${stored}`, json).then(() => record(path, stored)).catch(log);
+        }
         const now = await pendingAt(path);
         if (now?.local === local) await store.delete(pendingKey(path));
         // Written again meanwhile (another tab): that version now builds on the one just sent.
-        else if (now && written.has(path)) await store.put(pendingKey(path), JSON.stringify({ ...now, base: written.get(path) }));
+        else if (now && stored) await store.put(pendingKey(path), JSON.stringify({ ...now, base: stored }));
       },
     };
     const storage = {
@@ -71,6 +81,7 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
   async function prune(entries, pending) {
     const used = new Set([...entries.map((e) => e.sha), ...pending.map((p) => p.local)]);
     for (const key of await store.keys("blob/")) if (!used.has(key.slice("blob/".length))) await store.delete(key);
+    for (const key of await store.keys("sent/")) if (!used.has(await store.get(key))) await store.delete(key); // moved on since
   }
 
   let keeping = false;
@@ -132,8 +143,8 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
     let base = given;
     if (given?.startsWith(LOCAL)) {
       if (own) base = waiting.base;
-      else if (sent.has(given)) base = sent.get(given);
-      else throw new ConflictError("That version was sent as a copy.");
+      else base = await store.get(sentKey(given));
+      if (base === undefined && !own) throw new ConflictError("That version was sent as a copy.");
     }
     try {
       const sha = await remote.write(path, text, base, message);
@@ -152,6 +163,8 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
     read,
     write,
     sync,
+    /** The storage's id for a version made offline and sent since; any other id as it is. */
+    resolve: async (id) => (id?.startsWith(LOCAL) ? ((await store.get(sentKey(id))) ?? id) : id),
     keepAll,
     /** How many drawings wait to be sent. */
     waiting: async () => (await store.keys("pending/")).length,

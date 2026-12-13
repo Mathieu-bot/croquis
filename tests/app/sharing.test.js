@@ -1,6 +1,7 @@
 // The owner's side of share links: what a guest does reaches the drawing, and only where it should.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { createSharing } from "../../src/app/sharing.js";
 import { createSpaceRecords } from "../../src/app/space-records.js";
 import { createSpaceStorage } from "../../src/app/space-storage.js";
@@ -33,7 +34,12 @@ function setup() {
     await sharing.refresh({ all: true });
     await settle();
   };
-  return { server, fake, sharing, guest, read, sync, settle, errors };
+  // The same person on another device: the same repository, nothing remembered of the links.
+  const device = (kept = { load: () => ({}), save: () => {}, drop: () => {} }) => createSharing({
+    storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
+    bases: kept, onPulled: () => {}, onError: (err) => errors.push(err),
+  });
+  return { server, fake, sharing, guest, read, sync, settle, errors, bases, device };
 }
 
 test("a link shows the drawing, then each save of it", async () => {
@@ -148,4 +154,112 @@ test("private notes: made once on the first call, listed with the links, carried
   await s.sharing.deleted("work/new.excalidraw");
   assert.equal(s.sharing.notes("work/new.excalidraw"), undefined);
   await assert.rejects(s.server.client("alice").describe(first.id), /error\.shareGone/);
+});
+
+test("a device that does not remember a view-only link publishes its drawing, never takes the older copy back", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  s.bases.clear();
+  s.fake.externalWrite(PLAN, "v2");
+  await s.sync();
+  assert.equal(s.fake.textAt(PLAN), "v2");
+  assert.deepEqual(s.fake.paths().filter((p) => p.includes("conflit")), []);
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
+});
+
+test("deleting a drawing ends a link made on another device since this one last looked", async () => {
+  const s = setup();
+  const other = s.device();
+  await other.load();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  await other.deleted(PLAN);
+  await assert.rejects(s.read(record), { key: "error.shareGone" });
+});
+
+test("a view-only link that failed once on a new device still does not take the older copy back", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  s.bases.clear();
+  s.fake.externalWrite(PLAN, "v2");
+  const { read, list } = s.fake.storage;
+  const drawing = (await list()).entries.find((e) => e.path === PLAN).sha;
+  s.fake.storage.read = async (sha) => {
+    if (sha !== drawing) return read(sha);
+    s.fake.storage.read = read;
+    throw new Error("no network");
+  };
+  await s.sync();
+  await s.sync();
+  assert.equal(s.errors.length, 1);
+  assert.equal(s.fake.textAt(PLAN), "v2");
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
+});
+
+test("a view-only copy another device published since is written over, never pulled back", async () => {
+  for (const latest of ["v3", "v1"]) { // a newer drawing, or one put back as it was
+    const s = setup();
+    const record = await s.sharing.create(PLAN, { mode: "read" });
+    const other = s.device();
+    await other.load();
+    s.fake.externalWrite(PLAN, "v2");
+    other.saved(PLAN);
+    await s.settle();
+    s.fake.externalWrite(PLAN, latest); // written without publishing: an assistant, a closed tab
+    await s.sync();
+    assert.equal(s.fake.textAt(PLAN), latest);
+    assert.deepEqual(s.fake.paths().filter((p) => p.includes("conflit")), [], latest);
+    assert.deepEqual(await s.read(record), { "plan.excalidraw": latest });
+  }
+});
+
+test("a drawing restored on a device that had not seen its link updates the link", async () => {
+  const s = setup();
+  const other = s.device();
+  await other.load();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  s.fake.externalWrite(PLAN, "restored");
+  await other.restored([PLAN]);
+  await s.settle();
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "restored" });
+});
+
+test("a drawing that went missing is still brought back from its view-only link", async () => {
+  const s = setup();
+  await s.sharing.create(PLAN, { mode: "read" });
+  const { base } = await s.fake.storage.list();
+  await s.fake.storage.apply([{ path: PLAN, sha: null }], base, "removed behind Skizz");
+  await s.sync();
+  assert.deepEqual(s.errors, []);
+  assert.equal(s.fake.textAt(PLAN), "v1");
+});
+
+test("whatever two devices do, a view-only link never writes the drawing", async () => {
+  const step = fc.record({
+    device: fc.nat(1),
+    op: fc.constantFrom("save", "write", "sync", "forget"), // save publishes; write is an assistant or a closed tab
+    text: fc.constantFrom("v1", "v2", "v3"),
+  });
+  await fc.assert(fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
+    const s = setup();
+    const memory = new Map();
+    const second = s.device({ load: (id) => structuredClone(memory.get(id) ?? {}), save: (id, base) => memory.set(id, base), drop: (id) => memory.delete(id) });
+    const record = await s.sharing.create(PLAN, { mode: "read" });
+    await second.load();
+    let written = "v1";
+    for (const { device, op, text } of steps) {
+      const sharing = [s.sharing, second][device];
+      if (op === "save" || op === "write") s.fake.externalWrite(PLAN, (written = text));
+      if (op === "save") sharing.saved(PLAN);
+      if (op === "sync") await sharing.refresh({ all: true });
+      if (op === "forget") [s.bases, memory][device].clear();
+      await s.settle();
+      assert.equal(s.fake.textAt(PLAN), written);
+    }
+    await s.sync();
+    assert.deepEqual(await s.read(record), { "plan.excalidraw": written });
+    assert.deepEqual([s.errors, s.fake.paths().filter((p) => p.includes("conflit"))], [[], []]);
+  }), { numRuns: 100 });
 });

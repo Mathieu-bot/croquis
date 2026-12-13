@@ -230,3 +230,13 @@ test("a deletion carrying the version this device already holds is a fork, and r
   await s.sync();
   assert.equal(s.fake.textAt(DIR + at("a")), "v2");
 });
+
+test("a version number that moved with the same content is not a conflict", async () => {
+  const s = await setup({ a: "a1" });
+  await s.sync();
+  await s.them.set("a", "a1"); // sealed again, unchanged, as when a new key is set
+  s.mine.set("a", "a2");
+  const { conflicts } = await s.sync();
+  assert.equal(conflicts, 0);
+  await sameOnBothSides(s, { [at("a")]: "a2" });
+});

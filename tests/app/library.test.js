@@ -69,3 +69,42 @@ test("adding a downloaded library keeps what was there", async () => {
   await d.settle();
   assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "b"]);
 });
+
+test("a shape added elsewhere survives the changes that follow here", async () => {
+  const fake = createFakeStorage();
+  const [one, two] = [device(fake), device(fake)];
+  one.library.changed([shape("a")]);
+  await one.settle();
+  await two.library.load();
+  one.library.changed([shape("a"), shape("b")]);
+  await one.settle();
+  two.library.changed([shape("a"), shape("c")]); // this editor never saw b
+  await two.settle();
+  two.library.changed([shape("a"), shape("c"), shape("d")]);
+  await two.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "b", "c", "d"]);
+  assert.deepEqual(idsOf(await two.library.load()), ["a", "b", "c", "d"]); // and the next drawing opens with it
+});
+
+test("a shape removed before it was written stays removed", async () => {
+  const fake = createFakeStorage();
+  const d = device(fake);
+  d.library.changed([shape("a")]);
+  await d.settle();
+  d.library.changed([shape("a"), shape("x")]);
+  d.library.changed([shape("a")]);
+  await d.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a"]);
+});
+
+test("a shape removed stays removed while earlier changes still wait to be written", async () => {
+  const fake = createFakeStorage();
+  const d = device(fake);
+  d.library.changed([shape("a"), shape("x")]);
+  await d.settle();
+  d.library.changed([shape("a")]);
+  d.library.changed([shape("a"), shape("x"), shape("y")]); // put back for a moment
+  d.library.changed([shape("a"), shape("y")]);
+  await d.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "y"]);
+});

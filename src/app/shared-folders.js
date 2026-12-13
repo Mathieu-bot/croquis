@@ -296,13 +296,13 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
     // The next two run inside the queue, as part of the move or deletion itself.
 
     async moved(from, to) {
-      if (!(await records.load()).some((r) => r.kind === "folder" && isInside(r.path, from))) return;
+      if (!(await records.refresh().catch(() => records.known())).some((r) => r.kind === "folder" && isInside(r.path, from))) return;
       await records.update((all) => all.map((r) => (r.kind === "folder" && isInside(r.path, from) ? { ...r, path: to + r.path.slice(from.length) } : r)));
     },
 
     // Deleting a shared folder leaves it (or ends it for its owner): the others keep their drawings.
     async deleted(path) {
-      for (const record of (await records.load()).filter((r) => r.kind === "folder" && isInside(r.path, path))) {
+      for (const record of (await records.refresh().catch(() => records.known())).filter((r) => r.kind === "folder" && isInside(r.path, path))) {
         try {
           if (record.owner) await spaces.destroy(record.id);
           else await spaces.removeMember(record.id, "me");

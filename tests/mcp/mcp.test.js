@@ -173,3 +173,12 @@ test("a batch gets an Invalid Request answer instead of silence", async () => {
   const { handle } = setup();
   assert.equal((await handle([{ jsonrpc: "2.0", id: 1, method: "ping" }])).error.code, -32600);
 });
+
+test("a write GitHub refuses is never reported as done", async () => {
+  const github = fakeGitHub({ "talk.excalidraw": scene() });
+  // A token that may read and not write is answered 404 on the write.
+  const fetchFn = async (url, init) => (init.method === "PUT" ? { ok: false, status: 404, json: async () => ({}) } : github.fetchFn(url, init));
+  const handle = createServer({ tools: createTools(createRepo({ repo: "me/dessins", token: TOKEN, fetchFn })) });
+  const { result } = await handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "add_slide", arguments: { path: "talk", title: "T" } } });
+  assert.equal(result.isError, true);
+});

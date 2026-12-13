@@ -17,10 +17,11 @@ import { UserError } from "../domain/errors.js";
  * @param {View} deps.view
  * @param {Record<string, { path: string, version: number, sha: string, gone?: boolean }>} deps.base   changed in place
  * @param {boolean} [deps.deletes]   false: a deletion in the space never removes a file
+ * @param {boolean} [deps.oneWay]   only the storage's owner writes the space: it is brought up to date, never read back
  * @returns {Promise<{ conflicts: number, written: string[], missing: string[] }>}
  *   `written`: storage paths that changed; `missing`: documents the space should show but does not
  */
-export async function mirror({ space, storage, view, base, deletes = true, now = () => new Date() }) {
+export async function mirror({ space, storage, view, base, deletes = true, oneWay = false, now = () => new Date() }) {
   const result = { conflicts: 0, written: [], missing: [] };
   const listing = await space.list();
   const here = await storage.list();
@@ -62,6 +63,12 @@ export async function mirror({ space, storage, view, base, deletes = true, now =
     const mine = await storage.read(files.get(path));
     const theirs = await readDoc(docId);
     if (mine === theirs) return track(docId, path, docs.get(docId).version, files.get(path));
+    // Only this side can have changed: the space has no other writer, or its version moved with the same content
+    // (a new key seals everything again).
+    const seen = base[docId]?.sha;
+    if (oneWay || (seen && (await storage.read(seen).catch(() => null)) === theirs)) {
+      return writeDoc(view.toDoc(path) ?? docs.get(docId).path, mine, docSha(docId), path, files.get(path));
+    }
     const copy = conflictPath(path, now());
     const copySha = await writeFile(copy, mine, undefined);
     track(docId, path, docs.get(docId).version, await writeFile(path, theirs, files.get(path)));
@@ -87,7 +94,8 @@ export async function mirror({ space, storage, view, base, deletes = true, now =
 
   const steps = {
     forget: ({ docId }) => retire(docId, versionOf(docId)),
-    pull: async ({ docId, path }) => track(docId, path, docs.get(docId).version, await writeFile(path, await readDoc(docId), files.get(path))),
+    pull: async ({ docId, path }) =>
+      oneWay && files.has(path) ? keepBoth(docId, path) : track(docId, path, docs.get(docId).version, await writeFile(path, await readDoc(docId), files.get(path))),
     push: async ({ docId, path }) =>
       writeDoc(view.toDoc(path) ?? docs.get(docId)?.path, await storage.read(files.get(path)), docSha(docId), path, files.get(path)),
     both: ({ docId, path }) => keepBoth(docId, path),
@@ -108,7 +116,7 @@ export async function mirror({ space, storage, view, base, deletes = true, now =
       result.written.push(path);
       retire(docId, versionOf(docId));
     },
-    newDoc: ({ docId }) => base[docId] ?? adopt(docId),
+    newDoc: ({ docId }) => oneWay || (base[docId] ?? adopt(docId)),
     async newFile({ path }) {
       if (isTracked(path)) return; // adopted above
       await writeDoc(view.toDoc(path), await storage.read(files.get(path)), undefined, path, files.get(path));

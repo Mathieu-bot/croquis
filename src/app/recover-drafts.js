@@ -16,9 +16,10 @@ export async function recoverDrafts({ drafts, storage }) {
     const versionOf = (path) => entries.find((e) => e.type === "blob" && e.path === path)?.sha;
     const copy = conflictPath(draft.path, draft.at);
     if (!(await holds(storage, [versionOf(draft.path), versionOf(copy)], draft.json))) {
-      const unchanged = versionOf(draft.path) === draft.sha;
+      const base = (await storage.resolve?.(draft.sha)) ?? draft.sha; // a draft may name a write made offline
+      const unchanged = versionOf(draft.path) === base;
       const path = unchanged ? draft.path : copy;
-      await storage.write(path, draft.json, unchanged ? draft.sha : undefined, `recover ${draft.path}`);
+      await storage.write(path, draft.json, unchanged ? base : undefined, `recover ${draft.path}`);
       result[unchanged ? "saved" : "conflicts"]++;
     }
     await drafts.discard(draft.id);

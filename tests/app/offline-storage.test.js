@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createOfflineStorage } from "../../src/app/offline-storage.js";
 import { createWorkspace } from "../../src/app/workspace.js";
+import { recoverDrafts } from "../../src/app/recover-drafts.js";
 import { ConflictError } from "../../src/ports/storage.js";
 import { UserError } from "../../src/domain/errors.js";
 import { createFakeStorage } from "../fakes/fake-storage.js";
@@ -13,7 +14,10 @@ function setup() {
   const network = { up: true };
   const remote = Object.fromEntries(Object.entries(fake.storage).map(([name, run]) => [name, async (...args) => {
     if (!network.up) throw new UserError("error.offline");
-    return run(...args);
+    const answer = await run(...args);
+    // `deaf`: the storage takes the write, the reply never comes back.
+    if (network.deaf && name === "write") throw new UserError("error.offline");
+    return answer;
   }]));
   const kept = new Map();
   const store = {
@@ -24,7 +28,8 @@ function setup() {
   };
   const storage = createOfflineStorage({ remote, store });
   const shaOf = async (path) => (await storage.list()).entries.find((e) => e.path === path)?.sha;
-  return { fake, network, storage, shaOf };
+  const tab = () => createOfflineStorage({ remote, store }); // another tab of this device
+  return { fake, network, storage, shaOf, tab };
 }
 
 test("a drawing read once opens offline, with its latest saved content", async () => {
@@ -97,4 +102,53 @@ test("every listed drawing can be opened offline, even never opened before", asy
   await storage.keepAll((await storage.list()).entries);
   network.up = false;
   assert.equal(await storage.read(sha), "A1");
+});
+
+test("a write whose reply was lost is recognised, and the next save goes through", async () => {
+  const { fake, network, storage, shaOf } = setup();
+  const first = await shaOf("a.excalidraw");
+  network.deaf = true;
+  const local = await storage.write("a.excalidraw", "A2", first);
+  network.deaf = false;
+  assert.deepEqual(await storage.sync(), { saved: 0, conflicts: 0 });
+  await storage.write("a.excalidraw", "A3", local);
+  assert.equal(fake.textAt("a.excalidraw"), "A3");
+});
+
+test("what another tab sent is known to this one", async () => {
+  const { fake, network, storage, shaOf, tab } = setup();
+  const first = await shaOf("a.excalidraw");
+  network.up = false;
+  const local = await storage.write("a.excalidraw", "A2", first);
+  network.up = true;
+  await tab().sync();
+  await storage.write("a.excalidraw", "A3", local);
+  assert.equal(fake.textAt("a.excalidraw"), "A3");
+});
+
+test("a draft built on a write since sent is saved over it, not beside it", async () => {
+  const { fake, network, storage, shaOf } = setup();
+  const first = await shaOf("a.excalidraw");
+  network.up = false;
+  const local = await storage.write("a.excalidraw", "A2", first);
+  network.up = true;
+  await storage.sync();
+  const left = [{ id: "d", path: "a.excalidraw", sha: local, json: "A3", at: new Date() }];
+  const result = await recoverDrafts({ drafts: { orphans: async () => left, discard: async () => {} }, storage });
+  assert.deepEqual(result, { saved: 1, conflicts: 0 });
+  assert.equal(fake.textAt("a.excalidraw"), "A3");
+});
+
+test("after a write found already sent, the next one can still wait offline", async () => {
+  const { network, storage, shaOf } = setup();
+  const first = await shaOf("a.excalidraw");
+  network.deaf = true;
+  const local = await storage.write("a.excalidraw", "A2", first);
+  network.deaf = false;
+  await storage.sync();
+  network.up = false;
+  assert.equal(await storage.read(await shaOf("a.excalidraw")), "A2");
+  const next = await storage.write("a.excalidraw", "A3", local);
+  assert.equal(await shaOf("a.excalidraw"), next);
+  assert.equal(await storage.read(next), "A3");
 });

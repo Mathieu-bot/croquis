@@ -107,7 +107,7 @@ editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
 let github = null;
-const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt"].map((op) => [op, (...args) => github[op](...args)]));
+const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt", "resolve"].map((op) => [op, (...args) => github[op](...args)]));
 
 // Page views counted by Cloudflare, without a cookie, unless the browser asks not to be tracked (TRUST.md).
 startWebAnalytics({ doNotTrack: navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true });
@@ -286,6 +286,10 @@ const workspace = createWorkspace({
   engine,
   editor,
   savedDates: JSON.parse(localStorage.getItem(DATES_STORE) || "[]"),
+  onRestored: async (paths) => {
+    await sharing.restored(paths).catch(showShareError);
+    paths.forEach((path) => folders.saved(path));
+  },
   onMoved: (from, to) => sharing.moved(from, to).then(() => folders.moved(from, to)).catch(showShareError),
   onDeleted: (path) => sharing.deleted(path).then(() => folders.deleted(path)).catch(showShareError),
   saveDates: (dates) => localStorage.setItem(DATES_STORE, JSON.stringify(dates)),

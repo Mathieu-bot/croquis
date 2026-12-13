@@ -22,7 +22,8 @@ export function createRepo({ repo, token, fetchFn = fetch }) {
       throw new Error("Could not reach GitHub."); // never the underlying message: it may quote the request
     }
     if (response.status === 401 || response.status === 403) throw new Error("GitHub refused the token: check that it can read and write the contents of this repository.");
-    if (response.status === 404 || (response.status === 409 && method === "GET")) return null; // a missing file, or an empty repository
+    if (method === "GET" && (response.status === 404 || response.status === 409)) return null; // a missing file, or an empty repository
+    if (response.status === 404) throw new Error("GitHub did not accept the write: check that the token may write to this repository.");
     if (method === "PUT" && (response.status === 409 || response.status === 422)) throw Object.assign(new Error("The drawing changed meanwhile: read it again before writing."), { conflict: true });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
     return raw ? response.text() : response.json();
