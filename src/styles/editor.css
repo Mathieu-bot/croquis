@@ -53,3 +53,8 @@
 @media (prefers-reduced-motion: reduce) { #callBar .icon-button { transition: none; } }
 #callCount { padding: 0 6px; font-size: 13px; font-weight: 600; }
 #callCount:empty { display: none; }
+/* The microphone and speaker of this device, and a word for whoever is speaking. */
+#callBar select { max-width: 126px; height: 28px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--hover); font-size: 12px; }
+#callVoices { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+#callVoices:empty { display: none; }
+#callStage video.speaking { outline: 2px solid var(--accent); outline-offset: 2px; }

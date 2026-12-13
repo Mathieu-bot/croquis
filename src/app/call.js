@@ -13,20 +13,25 @@ const wellFormed = (m) =>
  * @param {object} deps
  * @param {import("../ports/live.js").Live} deps.live
  * @param {import("../ports/cipher.js").Cipher} deps.cipher
- * @param {{ mic: () => Promise<MediaStream>, screen: () => Promise<MediaStream> }} deps.media
+ * @param {{ mic: (deviceId?: string) => Promise<MediaStream>, screen: () => Promise<MediaStream>, enumerate?: () => Promise<object[]>, canChooseSpeaker?: () => boolean }} deps.media
+ * @param {{ watch: (stream: MediaStream, onLevel: (speaking: boolean) => void) => () => void }} [deps.meter]
  * @param {(config: { iceServers: object[] }) => RTCPeerConnection} deps.newPeer
  * @param {(room: string, token: string) => Promise<object[]>} deps.iceServers
  * @param {(view: object) => void} deps.onChange
  */
-export function createCall({ live, cipher, media, newPeer, iceServers, onChange = () => {} }) {
+export function createCall({ live, cipher, media, meter = { watch: () => () => {} }, newPeer, iceServers, onChange = () => {} }) {
   let call = null;
+  let micId = null; // what this device last chose; applied at the next call and to the current one
+  let speakerId = null;
 
   const view = () => ({
     active: Boolean(call),
     muted: call?.muted ?? false,
     sharing: Boolean(call?.screen),
     listening: Boolean(call) && !call.mic,
-    peers: call ? [...call.peers].map(([id, p]) => ({ id, stream: p.stream })) : [],
+    micId,
+    speakerId,
+    peers: call ? [...call.peers].map(([id, p]) => ({ id, stream: p.stream, speaking: Boolean(p.speaking) })) : [],
   });
   const emit = () => onChange(view());
 
@@ -34,6 +39,23 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
 
   function addTracks(c, p, stream) {
     for (const track of stream.getTracks()) p.senders.push(p.pc.addTrack(track, stream));
+  }
+
+  // How loud this voice is right now; a browser without the means to measure simply says nothing.
+  function listenForVoice(p) {
+    p.stopMeter?.();
+    p.stopMeter = null;
+    p.speaking = false;
+    if (!p.stream) return;
+    try {
+      p.stopMeter = meter.watch(p.stream, (speaking) => {
+        if (p.speaking === speaking) return;
+        p.speaking = speaking;
+        emit();
+      });
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   function peer(c, id) {
@@ -55,6 +77,7 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
     pc.ontrack = ({ streams }) => {
       p.stream = streams[0] ?? p.stream;
       if (p.stream) p.stream.onremovetrack = emit;
+      listenForVoice(p);
       emit();
     };
     pc.onconnectionstatechange = () => c.peers.get(id) === p && ["failed", "closed"].includes(pc.connectionState) && drop(c, id);
@@ -69,6 +92,7 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
     const p = c.peers.get(id);
     if (!p) return;
     c.peers.delete(id);
+    p.stopMeter?.();
     p.pc.close();
     if (call === c) emit();
   }
@@ -104,7 +128,10 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
     if (!c) return;
     call = null;
     for (const stream of [c.mic, c.screen]) stream?.getTracks().forEach((track) => track.stop());
-    for (const id of [...c.peers.keys()]) c.peers.get(id).pc.close();
+    for (const id of [...c.peers.keys()]) {
+      c.peers.get(id).stopMeter?.();
+      c.peers.get(id).pc.close();
+    }
     c.peers.clear();
     c.connection?.close();
     c.connection = null;
@@ -145,13 +172,17 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
       call = c;
       emit();
       try {
-        c.mic = await media.mic().catch(() => null);
+        // A device kept from another day may be gone: one retry on the default keeps the voice working.
+        c.mic = await media.mic(micId ?? undefined)
+          .catch(() => (micId ? media.mic() : null))
+          .catch(() => null);
         c.ice = await iceServers(room, token).catch(() => [{ urls: "stun:stun.l.google.com:19302" }]);
       } catch (err) {
         leave();
         throw err;
       }
       if (call !== c) return c.mic?.getTracks().forEach((track) => track.stop()); // left while the microphone was being asked for
+      emit(); // the microphone is settled: listening or talking
       let queue = Promise.resolve();
       c.connection = live.join(room, token, (event) => {
         queue = queue.then(async () => {
@@ -185,6 +216,55 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
       if (!call) return;
       call.muted = on;
       call.mic?.getAudioTracks().forEach((track) => (track.enabled = !on));
+      emit();
+    },
+
+    /** The microphones and speakers of this device; speakers only where the browser can pick one. */
+    async devices() {
+      const canChooseSpeaker = Boolean(media.canChooseSpeaker?.());
+      try {
+        const found = (await media.enumerate?.()) ?? [];
+        const audio = (kind) => found.filter((d) => d.kind === kind).map((d) => ({ id: d.deviceId, label: d.label }));
+        return { inputs: audio("audioinput"), outputs: canChooseSpeaker ? audio("audiooutput") : [], canChooseSpeaker };
+      } catch (err) {
+        console.error(err);
+        return { inputs: [], outputs: [], canChooseSpeaker };
+      }
+    },
+
+    /** Uses this microphone at the next call, or now: the links keep their senders, only the track changes. */
+    async chooseMic(deviceId) {
+      const previous = micId;
+      micId = deviceId || null;
+      const c = call;
+      if (!c?.mic) return; // listening only, or nobody in a call yet: it applies when joining
+      const stream = await media.mic(micId ?? undefined).catch((err) => {
+        micId = previous; // a device already taken: the next call must not start without a microphone
+        throw err;
+      });
+      if (call !== c) return stream.getTracks().forEach((track) => track.stop());
+      const track = stream.getAudioTracks()[0] ?? null;
+      const old = c.mic;
+      if (track) {
+        track.enabled = !c.muted;
+        try {
+          for (const p of c.peers.values()) {
+            for (const sender of p.senders.filter((s) => s.track?.kind === "audio")) await sender.replaceTrack(track);
+          }
+        } catch (err) {
+          micId = previous;
+          stream.getTracks().forEach((t) => t.stop()); // the new microphone is useless; the old one stays live
+          throw err;
+        }
+      }
+      c.mic = stream;
+      old.getTracks().forEach((t) => t.stop());
+      emit();
+    },
+
+    /** The speaker to play the others on; the bar applies it to its players. */
+    chooseSpeaker(deviceId) {
+      speakerId = deviceId || null;
       emit();
     },
 

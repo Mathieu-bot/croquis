@@ -55,7 +55,13 @@ export function installFakeDom() {
   });
   globalThis.document = document;
   globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
-  globalThis.window = { innerWidth: 1280, innerHeight: 720 };
+  const windowListeners = {};
+  globalThis.window = {
+    innerWidth: 1280, innerHeight: 720,
+    addEventListener: (type, run) => (windowListeners[type] ??= []).push(run),
+    removeEventListener() {},
+    fire: (type, event = {}) => (windowListeners[type] ?? []).forEach((run) => run(event)),
+  };
   globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   return { $: (id) => document.getElementById(id), document };
 }
