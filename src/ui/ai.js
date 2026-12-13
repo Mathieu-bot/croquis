@@ -6,14 +6,15 @@ import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
 import { t } from "./i18n.js";
 import { secretIn } from "../domain/secrets.js";
+import { UserError } from "../domain/errors.js";
 
 export const AI_STORE = "skizz-ai"; // { provider, model, key? }: the key is stored only when asked
 
-const TASKS = ["diagram", "slides", "board", "summary"];
+const TASKS = ["diagram", "slides", "board", "summary", "edit"];
 const FROM_DRAWING = ["board", "summary"]; // what is typed only says how
 // Whole keys, so the dictionaries can be checked against the code.
-const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", board: "ai.task.board", summary: "ai.task.summary" };
-const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.board", summary: "ai.go.summary" };
+const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", board: "ai.task.board", summary: "ai.task.summary", edit: "ai.task.edit" };
+const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.board", summary: "ai.go.summary", edit: "ai.go.edit" };
 
 /**
  * @param {object} deps
@@ -26,6 +27,9 @@ const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.b
 export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }) {
   let memoryKey = ""; // lives until the page closes
   let web = false;
+  let editScope = null;
+  let clarification = null;
+  let opening = 0;
   const saved = () => {
     try {
       return JSON.parse(localStorage.getItem(AI_STORE)) ?? {};
@@ -47,12 +51,24 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   /** What the model is given: the sentence, or the drawing's own words with the sentence as a wish about them. */
   const subject = () => {
     const typed = $("aiPrompt").value.trim();
+    if (task() === "edit") {
+      if (!typed || !editScope?.elements.length) return "";
+      return clarification ? `${clarification.prompt}\n\nClarification:\nQuestion: ${clarification.question}\nAnswer: ${typed}` : `Request: ${typed}\n\nDrawing:\n${JSON.stringify(editScope.elements)}`;
+    }
     if (!reads()) return typed;
     // The "Notes:" mark is what makes the model keep to them: there with or without a request.
     return notes.text ? `${typed ? `Request: ${typed}\n\n` : ""}Notes:\n${notes.text}` : "";
   };
   // Says in so many words what the model will read, before anything is sent.
   function showScope() {
+    if (task() === "edit") {
+      $("aiNotesRow").hidden = false;
+      $("aiNotes").disabled = true;
+      $("aiNotes").checked = true;
+      $("aiNotesLabel").textContent = t(editScope?.selected ? "ai.editSelected" : "ai.editScope", { count: editScope?.elements.length ?? 0 });
+      $("aiPrompt").placeholder = t("ai.wishHint");
+      return;
+    }
     const forced = FROM_DRAWING.includes(task());
     // A selection with no text in it is said too: it is why nothing of the drawing will be read.
     $("aiNotesRow").hidden = !notes.count && !notes.selected && !forced;
@@ -69,11 +85,15 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiKeyBlock").hidden = web;
     $("aiWebBlock").hidden = !web;
     $("aiForget").hidden = web;
+    $("aiReview").disabled = task() === "edit";
+    if (task() === "edit") $("aiReview").checked = false;
     showScope();
     $("aiGo").textContent = t(web ? "ai.useAnswer" : GOES[task()]);
     $("aiError").textContent = "";
   }
   $("aiTask").addEventListener("change", () => {
+    clarification = null;
+    $("aiQuestion").hidden = true;
     $("aiNotes").checked = true;
     layout();
   });
@@ -107,6 +127,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     if (event?.detail > 1) return; // a double click is not a second thought
     $("aiError").textContent = "";
     try {
+      if (task() === "edit" && !editScope?.elements.length) throw new UserError("error.ai.noEdits");
       if (lacksNotes()) throw Object.assign(new Error("no notes"), { key: "error.ai.noNotes" });
       if (!subject()) throw Object.assign(new Error("no prompt"), { key: "error.ai.noPrompt" });
       if (held(subject())) return;
@@ -118,9 +139,10 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     }
   });
 
-  async function apply(kind, result) {
+  async function apply(kind, result, scope) {
     if (kind === "diagram") await editor.insertMermaid(result);
     else if (kind === "slides" || kind === "board") await editor.insertSlides(result);
+    else if (kind === "edit") editor.applyEdits(result.ops, scope);
     else editor.insertNote(result);
   }
 
@@ -128,28 +150,47 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   const lacksNotes = () => FROM_DRAWING.includes(task()) && !notes.text;
   // Where the result comes from, in so many words.
   const origin = () => {
+    if (task() === "edit") return t("ai.editDone", { count: editScope.elements.length });
     if (!reads()) return t("ai.doneKnowledge");
     return notes.selected ? t("ai.doneSelected", { count: notes.count }) : t("ai.doneAll", { count: notes.count });
   };
 
   $("aiGo").addEventListener("click", (event) => event?.detail > 1 || runBusy($("aiGo"), t("ai.working"), async () => {
     $("aiError").textContent = "";
+    if (task() === "edit" && !editScope?.elements.length) return void ($("aiError").textContent = t("error.ai.noEdits"));
+    if (task() === "edit" && !subject()) return void ($("aiError").textContent = t("error.ai.noPrompt"));
     if (lacksNotes()) return void ($("aiError").textContent = t("error.ai.noNotes"));
     if (!web && held(subject())) return;
     let unreviewed = false;
     // As asked at the click: the form may be changed, or reopened, while the model answers.
     const kind = task();
+    const scope = editScope;
+    const opened = opening;
+    const prompt = subject();
+    const followUp = clarification;
     const from = origin();
-    const checked = !web && $("aiReview").checked;
+    const checked = kind !== "edit" && !web && $("aiReview").checked;
     try {
+      let result;
       if (web) {
-        await apply(kind, readAnswer(kind, $("aiAnswer").value));
+        result = readAnswer(kind, $("aiAnswer").value, scope?.ids);
         $("aiAnswer").value = "";
       } else {
-        const request = { task: kind, provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt: subject(), review: $("aiReview").checked, onUnreviewed: () => (unreviewed = true) };
-        await apply(kind, await ask(request));
+        const request = { task: kind, provider: $("aiProvider").value, key: $("aiKey").value || memoryKey, model: $("aiModel").value, prompt, ids: scope?.ids, review: checked, onUnreviewed: () => (unreviewed = true) };
+        result = await ask(request);
         keep(request);
       }
+      if (opened !== opening || !$("aiDialog").open) return;
+      if (kind === "edit" && result.question) {
+        if (followUp || task() !== kind) throw new UserError("error.ai.edits");
+        clarification = { prompt, question: result.question };
+        $("aiQuestion").textContent = result.question;
+        $("aiQuestion").hidden = false;
+        $("aiPrompt").value = "";
+        $("aiPrompt").focus();
+        return;
+      }
+      await apply(kind, result, scope);
       editor.notify(checked && !unreviewed ? `${from} ${t("ai.checked")}` : from);
       $("aiPrompt").value = "";
       // Drawn all the same: the dialog stays to say the check did not happen.
@@ -163,6 +204,10 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   return {
     open() {
+      opening++;
+      clarification = null;
+      $("aiQuestion").hidden = true;
+      editScope = editor.readForEdit?.() ?? { elements: [], ids: {} };
       const { provider, model, key, review = true } = saved();
       $("aiReview").checked = review;
       memoryKey ||= key ?? "";

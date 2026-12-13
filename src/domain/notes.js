@@ -9,7 +9,14 @@ const wordsOf = (e) => (isFrame(e) ? `${e.name ?? ""}\n${spoken(e)}` : (e.origin
 const made = (e) => Boolean(e.customData?.ai) && (e.customData.said === undefined || e.customData.said === wordsOf(e));
 
 /** An element marked as drawn by the assistant, with the words it was given. */
-export const byAssistant = (e) => ({ ...e, customData: { ...e.customData, ai: true, said: wordsOf(e) } });
+export const byAssistant = (e) => ({ ...e, customData: { ...e.customData, ai: true, said: wordsOf(e), aiState: assistantState(e) } });
+// History metadata may change on restore/undo without changing the drawing itself.
+const HISTORY = new Set(["version", "versionNonce", "updated", "index", "ai", "said", "aiState"]);
+const assistantState = (e) => JSON.stringify({ ...e, customData: e.customData ?? {} }, (key, value) => {
+  if (HISTORY.has(key)) return undefined;
+  return value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value;
+});
+export const unchangedAssistant = (e) => Boolean(e.customData?.ai) && e.customData.aiState === assistantState(e);
 const written = (e) => (e.type === "text" && e.text?.trim()) || (isFrame(e) && e.name?.trim()) || spoken(e);
 
 const NEAR = 24; // an arrow ending this close to something is taken to point at it

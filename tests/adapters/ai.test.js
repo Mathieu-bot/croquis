@@ -1,6 +1,19 @@
 // The AI call: the key goes to the provider's own host and nowhere else, and only in the header meant for it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+
+test("edit requests validate ids locally, demand safe JSON and never send the real-id table", async () => {
+  const { askAi, readAnswer, TASKS } = await import("../../src/adapters/ai.js");
+  assert.match(TASKS.edit.system, /Never delete[\s\S]*50 operations[\s\S]*one question/);
+  const ids = { e1: "private-real-id" };
+  const answer = '{"ops":[{"op":"text","id":"e1","text":"new"}]}';
+  assert.deepEqual(readAnswer("edit", answer, ids), { ops: [{ op: "text", id: "private-real-id", text: "new" }] });
+  const result = await askAi({ task: "edit", provider: "openai", key: "test", model: "m", prompt: "change e1", ids, fetchFn: async (_, options) => {
+    assert.doesNotMatch(options.body, /private-real-id/);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: answer } }] }) };
+  } });
+  assert.deepEqual(result.ops[0], { op: "text", id: "private-real-id", text: "new" });
+});
 import { PROVIDERS, askForDiagram, mermaidIn } from "../../src/adapters/ai.js";
 
 const KEY = "sk-test-SECRET-123";
@@ -70,7 +83,7 @@ test("a key-less chat answer is read the same way, and an empty one is refused",
   assert.equal(readAnswer("diagram", "```mermaid\nflowchart TD\n A-->B\n```"), "flowchart TD\n A-->B");
   assert.equal(readAnswer("summary", "- one\n- two"), "- one\n- two");
   assert.throws(() => readAnswer("diagram", "sorry, I cannot"), /error\.ai\.empty/);
-  assert.deepEqual(Object.keys(TASKS), ["diagram", "slides", "board", "summary"]);
+  assert.deepEqual(Object.keys(TASKS), ["diagram", "slides", "board", "summary", "edit"]);
   assert.match(webPrompt("board", "Notes:\nx"), /revision sheets[\s\S]*Keep EVERY idea/);
 });
 
