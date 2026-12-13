@@ -138,3 +138,17 @@ test("a draft built on a write since sent is saved over it, not beside it", asyn
   assert.deepEqual(result, { saved: 1, conflicts: 0 });
   assert.equal(fake.textAt("a.excalidraw"), "A3");
 });
+
+test("after a write found already sent, the next one can still wait offline", async () => {
+  const { network, storage, shaOf } = setup();
+  const first = await shaOf("a.excalidraw");
+  network.deaf = true;
+  const local = await storage.write("a.excalidraw", "A2", first);
+  network.deaf = false;
+  await storage.sync();
+  network.up = false;
+  assert.equal(await storage.read(await shaOf("a.excalidraw")), "A2");
+  const next = await storage.write("a.excalidraw", "A3", local);
+  assert.equal(await shaOf("a.excalidraw"), next);
+  assert.equal(await storage.read(next), "A3");
+});

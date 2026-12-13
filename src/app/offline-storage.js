@@ -55,7 +55,11 @@ export function createOfflineStorage({ remote, store, newId = () => crypto.rando
           const at = (await remote.list()).entries.find((e) => e.path === path)?.sha;
           if (at && (await remote.read(at)) === json) stored = at;
         }
-        if (stored) await store.put(sentKey(local), stored);
+        if (stored) {
+          await store.put(sentKey(local), stored);
+          // What this device knows of the file must say so too, or the next save offline looks like a conflict.
+          await store.put(`blob/${stored}`, json).then(() => record(path, stored)).catch(log);
+        }
         const now = await pendingAt(path);
         if (now?.local === local) await store.delete(pendingKey(path));
         // Written again meanwhile (another tab): that version now builds on the one just sent.
