@@ -57,7 +57,7 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
       if (p.stream) p.stream.onremovetrack = emit;
       emit();
     };
-    pc.onconnectionstatechange = () => ["failed", "closed"].includes(pc.connectionState) && drop(c, id);
+    pc.onconnectionstatechange = () => c.peers.get(id) === p && ["failed", "closed"].includes(pc.connectionState) && drop(c, id);
     if (c.mic) addTracks(c, p, c.mic);
     else pc.addTransceiver("audio", { direction: "recvonly" }); // listening only: still something to negotiate
     if (c.screen) addTracks(c, p, c.screen);
@@ -163,6 +163,7 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
               onChange({ ...view(), error: new UserError("error.call.full") });
               return;
             }
+            for (const id of [...c.peers.keys()]) drop(c, id); // back after a cut: the others dropped these links
             for (const id of event.peers) peer(c, id); // the newcomer calls those already there
           } else if (event.type === "leave") drop(c, event.id);
           else if (event.type === "closed" || event.type === "offline") {
