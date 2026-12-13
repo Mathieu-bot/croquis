@@ -66,3 +66,14 @@ test("choosing another task while the model answers changes nothing of where the
   assert.deepEqual(drawn, ["slides"]);
   assert.match(said.at(-1), /dessin|drawing/);
 });
+
+test("what looks like a secret is pointed out, and leaves only when asked a second time", async () => {
+  notes = { text: "mot de passe : azerty", count: 1, selected: false };
+  assert.equal(await go("diagram", "draw it"), null);
+  assert.match($("aiError").textContent, /mot d….*(nouveau|again)/is);
+  const before = sent.length;
+  $("aiGo").click(); // the same text, asked again
+  for (let i = 0; i < 100 && $("aiDialog").open; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(sent.length, before + 1);
+  assert.equal(await go("diagram", "draw it"), null, "a new opening warns again");
+});

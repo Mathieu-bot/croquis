@@ -5,6 +5,7 @@ import { $, runBusy } from "./dom.js";
 import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
 import { t } from "./i18n.js";
+import { secretIn } from "../domain/secrets.js";
 
 export const AI_STORE = "skizz-ai"; // { provider, model, key? }: the key is stored only when asked
 
@@ -92,11 +93,23 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     $("aiRemember").checked = false;
   });
 
-  $("aiCopyPrompt").addEventListener("click", async () => {
+  // A text holding what looks like a secret leaves only on the second click for that same text.
+  let accepted = null;
+  function held(text) {
+    const found = secretIn(text);
+    if (!found || accepted === text) return false;
+    accepted = text;
+    $("aiError").textContent = t("ai.secret", { found });
+    return true;
+  }
+
+  $("aiCopyPrompt").addEventListener("click", async (event) => {
+    if (event?.detail > 1) return; // a double click is not a second thought
     $("aiError").textContent = "";
     try {
       if (lacksNotes()) throw Object.assign(new Error("no notes"), { key: "error.ai.noNotes" });
       if (!subject()) throw Object.assign(new Error("no prompt"), { key: "error.ai.noPrompt" });
+      if (held(subject())) return;
       await navigator.clipboard.writeText(webPrompt(task(), subject()));
       $("aiCopyPrompt").textContent = t("ai.copied");
       setTimeout(() => ($("aiCopyPrompt").textContent = t("ai.copy")), 2000);
@@ -119,9 +132,10 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
     return notes.selected ? t("ai.doneSelected", { count: notes.count }) : t("ai.doneAll", { count: notes.count });
   };
 
-  $("aiGo").addEventListener("click", () => runBusy($("aiGo"), t("ai.working"), async () => {
+  $("aiGo").addEventListener("click", (event) => event?.detail > 1 || runBusy($("aiGo"), t("ai.working"), async () => {
     $("aiError").textContent = "";
     if (lacksNotes()) return void ($("aiError").textContent = t("error.ai.noNotes"));
+    if (!web && held(subject())) return;
     let unreviewed = false;
     // As asked at the click: the form may be changed, or reopened, while the model answers.
     const kind = task();
@@ -160,6 +174,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
       $("aiRemember").checked = Boolean(key);
       web = !memoryKey; // without a key, the chat way is the one that works
       notes = editor.readNotes();
+      accepted = null;
       $("aiNotes").checked = true;
       $("aiCopyPrompt").textContent = t("ai.copy");
       layout();

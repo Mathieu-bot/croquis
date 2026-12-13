@@ -222,6 +222,7 @@ export default {
   "error.ai.limit": "The provider says you asked too many times. Wait a little, or use another model.",
   "error.ai.failed": "The provider answered with an error ({status}). Try again, or pick another model.",
   "error.ai.scope": "I work on your drawings: I can make a diagram, slides, sheets or a summary.",
+  "ai.secret": "This text holds what looks like a password or a key ({found}). Remove it, or click again to send it anyway.",
   "error.ai.noNotes": "There is no text to read: write your notes in the drawing, or select the ones to use.",
   "error.emptyExport": "This drawing is empty: there is nothing to export.",
   "error.ai.empty": "The answer held nothing to draw. Try rephrasing, or another model.",
