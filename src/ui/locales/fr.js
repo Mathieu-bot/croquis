@@ -222,6 +222,7 @@ export default {
   "error.ai.limit": "Le fournisseur dit que tu as demandé trop de fois. Attends un peu, ou prends un autre modèle.",
   "error.ai.failed": "Le fournisseur a répondu par une erreur ({status}). Réessaie, ou choisis un autre modèle.",
   "error.ai.scope": "Je travaille sur tes dessins : je peux faire un schéma, des diapos, des fiches ou un résumé.",
+  "ai.secret": "Ce texte contient ce qui ressemble à un mot de passe ou à un jeton ({found}). Retire-le, ou clique de nouveau pour l’envoyer quand même.",
   "error.ai.noNotes": "Il n’y a aucun texte à lire : écris tes notes dans le dessin, ou sélectionne celles à utiliser.",
   "error.emptyExport": "Ce dessin est vide : rien à exporter.",
   "error.ai.empty": "La réponse ne contenait rien à dessiner. Reformule, ou essaie un autre modèle.",
