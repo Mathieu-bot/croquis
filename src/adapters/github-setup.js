@@ -24,8 +24,12 @@ export async function findDrawingsRepo(request, remembered) {
   if (!installations.length) return { needsInstall: true };
 
   // Installed on all of the user's repositories: look up the known names directly, a user may own
-  // hundreds of repositories.
-  const own = installations.find((i) => i.repository_selection === "all" && i.account.type === "User");
+  // hundreds of repositories. Only an installation on the signed-in user's own account counts: the list
+  // also holds installations reached as a collaborator, and the repository Skizz creates below lands on
+  // the token's account, not there.
+  const me = (await request(`${GITHUB_API}/user`)).login;
+  const own = installations.find((i) =>
+    i.repository_selection === "all" && i.account.type === "User" && i.account.login === me);
   if (own) {
     const owner = own.account.login;
     const found = (await Promise.all(KNOWN_NAMES.map((name) => existing(request, owner, name)))).filter(Boolean);

@@ -10,11 +10,12 @@ function github({ installations = [], owned = [], canCreate = true, createdIsRea
   const request = async (url, { method = "GET", body } = {}) => {
     calls.push(`${method} ${url.replace("https://api.github.com", "")}`);
     if (url.endsWith("/user/installations?per_page=100")) {
-      return { installations: installations.map((i, id) => ({ id, account: { login: i.org ?? "me", type: i.org ? "Organization" : "User" }, repository_selection: i.all ? "all" : "selected" })) };
+      return { installations: installations.map((i, id) => ({ id, account: { login: i.login ?? i.org ?? "me", type: i.org ? "Organization" : "User" }, repository_selection: i.all ? "all" : "selected" })) };
     }
-    const one = url.match(/\/repos\/me\/([^/?]+)$/);
+    if (url.endsWith("/user")) return { login: "me" };
+    const one = url.match(/\/repos\/([^/?]+)\/([^/?]+)$/);
     if (one) {
-      if (owned.includes(one[1]) && installations.some((i) => i.all && !i.org)) return { name: one[1], owner: { login: "me" } };
+      if (one[1] === "me" && owned.includes(one[2]) && installations.some((i) => i.all && !i.org && !i.login)) return { name: one[2], owner: { login: "me" } };
       throw Object.assign(new Error("GitHub 404"), { status: 404 });
     }
     const m = url.match(/installations\/(\d+)\/repositories/);
@@ -86,6 +87,13 @@ test("installed on no repository: the new one is used only if the installation r
 test("an installation on all of an organization's repositories does not count for the user's new repository", async () => {
   const { request } = github({ installations: [{ all: true, org: "school" }], owned: [], createdIsReached: false });
   assert.deepEqual(await findDrawingsRepo(request, null), { needsInstall: true, installed: true });
+});
+
+test("an installation on another account's repositories is not taken for the user's own", async () => {
+  // Seen for real: the probes went to another account's repositories (404) while the creation landed on
+  // the signed-in account, where the name was taken (422) — an endless "install Skizz" loop.
+  const { request } = github({ installations: [{ all: true, login: "friend" }, { all: true }], owned: ["skizz-drawings"] });
+  assert.deepEqual(await findDrawingsRepo(request, null), repo("skizz-drawings"));
 });
 
 test("a public, archived or read-only repository is not taken for the drawings on Skizz's own say", async () => {
