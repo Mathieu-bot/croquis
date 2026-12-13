@@ -126,3 +126,10 @@ test("a fifth person is refused, and a message sealed with another key does noth
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.equal(people[0].made.length, MAX_PEOPLE - 1);
 });
+
+test("the call meets in its own room, never in the drawing's", async () => {
+  const channels = [];
+  const live = { join: (name, token, onEvent, channel) => (channels.push(channel), { send() {}, close() {} }) };
+  await person(live).call.join({ room: "r", token: "t", key });
+  assert.deepEqual(channels, ["call"]);
+});

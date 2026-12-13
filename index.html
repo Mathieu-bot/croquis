@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-5Q7iMpC+eYEil5Y9NagS0dDnAjd91smupxIpgj2WXik='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh https://static.cloudflareinsights.com 'sha256-IdXROREvVEsTsrkZhbSWe6i/TolOh71qjNDkp8UM1p4='; style-src 'self' 'unsafe-inline' https://esm.sh; font-src 'self' data: https://esm.sh; img-src 'self' data: blob: https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://esm.sh https://libraries.excalidraw.com https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://cloudflareinsights.com wss://skizz-live.hei-tafita-2.workers.dev; worker-src 'self' blob:">
   <title>Skizz</title>
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -30,7 +30,7 @@
     "/src/adapters/github-storage.js": "/src/adapters/github-storage.js?v=4fbc735be498",
     "/src/adapters/indexeddb-drafts.js": "/src/adapters/indexeddb-drafts.js?v=fbdc591331fd",
     "/src/adapters/library-catalog.js": "/src/adapters/library-catalog.js?v=a70a946d6e15",
-    "/src/adapters/live-socket.js": "/src/adapters/live-socket.js?v=39d094f684b0",
+    "/src/adapters/live-socket.js": "/src/adapters/live-socket.js?v=dff7364496b7",
     "/src/adapters/pdf.js": "/src/adapters/pdf.js?v=c719678d9bc7",
     "/src/adapters/pptx.js": "/src/adapters/pptx.js?v=302df09e7a56",
     "/src/adapters/preview-cache.js": "/src/adapters/preview-cache.js?v=cb64dfac6cef",
@@ -40,7 +40,7 @@
     "/src/adapters/web-analytics.js": "/src/adapters/web-analytics.js?v=773e745bcdc1",
     "/src/adapters/webrtc.js": "/src/adapters/webrtc.js?v=9aa41a9c665f",
     "/src/adapters/zip.js": "/src/adapters/zip.js?v=e48d5d67b5de",
-    "/src/app/call.js": "/src/app/call.js?v=4a1f6b9abc5a",
+    "/src/app/call.js": "/src/app/call.js?v=7a87414eef85",
     "/src/app/comments.js": "/src/app/comments.js?v=dadda95eeaea",
     "/src/app/library.js": "/src/app/library.js?v=39237083fc40",
     "/src/app/live.js": "/src/app/live.js?v=01e6d9122928",
@@ -74,7 +74,7 @@
     "/src/ports/device-store.js": "/src/ports/device-store.js?v=64968760881e",
     "/src/ports/drafts.js": "/src/ports/drafts.js?v=58a0c740de4a",
     "/src/ports/editor.js": "/src/ports/editor.js?v=4bef28cd415e",
-    "/src/ports/live.js": "/src/ports/live.js?v=f2131abbf316",
+    "/src/ports/live.js": "/src/ports/live.js?v=38e62edf35ac",
     "/src/ports/session.js": "/src/ports/session.js?v=e4c4d6fd853d",
     "/src/ports/spaces.js": "/src/ports/spaces.js?v=f4ef07a77298",
     "/src/ports/storage.js": "/src/ports/storage.js?v=2fd7e37360b1",
@@ -120,7 +120,7 @@
   <link rel="modulepreload" href="/src/adapters/github-storage.js?v=4fbc735be498">
   <link rel="modulepreload" href="/src/adapters/indexeddb-drafts.js?v=fbdc591331fd">
   <link rel="modulepreload" href="/src/adapters/library-catalog.js?v=a70a946d6e15">
-  <link rel="modulepreload" href="/src/adapters/live-socket.js?v=39d094f684b0">
+  <link rel="modulepreload" href="/src/adapters/live-socket.js?v=dff7364496b7">
   <link rel="modulepreload" href="/src/adapters/pdf.js?v=c719678d9bc7">
   <link rel="modulepreload" href="/src/adapters/pptx.js?v=302df09e7a56">
   <link rel="modulepreload" href="/src/adapters/preview-cache.js?v=cb64dfac6cef">
@@ -130,7 +130,7 @@
   <link rel="modulepreload" href="/src/adapters/web-analytics.js?v=773e745bcdc1">
   <link rel="modulepreload" href="/src/adapters/webrtc.js?v=9aa41a9c665f">
   <link rel="modulepreload" href="/src/adapters/zip.js?v=e48d5d67b5de">
-  <link rel="modulepreload" href="/src/app/call.js?v=4a1f6b9abc5a">
+  <link rel="modulepreload" href="/src/app/call.js?v=7a87414eef85">
   <link rel="modulepreload" href="/src/app/comments.js?v=dadda95eeaea">
   <link rel="modulepreload" href="/src/app/library.js?v=39237083fc40">
   <link rel="modulepreload" href="/src/app/live.js?v=01e6d9122928">
@@ -164,7 +164,7 @@
   <link rel="modulepreload" href="/src/ports/device-store.js?v=64968760881e">
   <link rel="modulepreload" href="/src/ports/drafts.js?v=58a0c740de4a">
   <link rel="modulepreload" href="/src/ports/editor.js?v=4bef28cd415e">
-  <link rel="modulepreload" href="/src/ports/live.js?v=f2131abbf316">
+  <link rel="modulepreload" href="/src/ports/live.js?v=38e62edf35ac">
   <link rel="modulepreload" href="/src/ports/session.js?v=e4c4d6fd853d">
   <link rel="modulepreload" href="/src/ports/spaces.js?v=f4ef07a77298">
   <link rel="modulepreload" href="/src/ports/storage.js?v=2fd7e37360b1">

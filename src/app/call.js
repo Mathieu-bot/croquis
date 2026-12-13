@@ -177,7 +177,7 @@ export function createCall({ live, cipher, media, newPeer, iceServers, onChange 
             await signal(c, event.from, message);
           }
         }).catch((err) => console.error(err));
-      });
+      }, "call");
     },
 
     mute(on) {
