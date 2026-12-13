@@ -62,6 +62,11 @@ export async function mirror({ space, storage, view, base, deletes = true, now =
     const mine = await storage.read(files.get(path));
     const theirs = await readDoc(docId);
     if (mine === theirs) return track(docId, path, docs.get(docId).version, files.get(path));
+    // The version moved and the content did not (a new key seals everything again): only this side changed.
+    const seen = base[docId]?.sha;
+    if (seen && (await storage.read(seen).catch(() => null)) === theirs) {
+      return writeDoc(view.toDoc(path) ?? docs.get(docId).path, mine, docSha(docId), path, files.get(path));
+    }
     const copy = conflictPath(path, now());
     const copySha = await writeFile(copy, mine, undefined);
     track(docId, path, docs.get(docId).version, await writeFile(path, theirs, files.get(path)));
