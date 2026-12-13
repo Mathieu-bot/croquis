@@ -33,8 +33,18 @@ test("a moved drawing keeps its history", async () => {
 
 test("a restored version is announced, so that shared copies follow it", async () => {
   const announced = [];
-  const { workspace, run } = await setup({ onRestored: (path) => announced.push(path) });
+  const { workspace, run } = await setup({ onRestored: (paths) => announced.push(...paths) });
   const [, oldest] = await run(() => workspace.versionsOf("a.excalidraw"));
   await run(() => workspace.restoreVersion("a.excalidraw", oldest));
+  assert.deepEqual(announced, ["a.excalidraw"]);
+});
+
+test("drawings brought back from the trash are announced too", async () => {
+  const announced = [];
+  const { workspace, run } = await setup({ onRestored: (paths) => announced.push(...paths) });
+  await run(() => workspace.fetchListing());
+  await run(() => workspace.deleteItem("a.excalidraw"));
+  const [deleted] = await run(() => workspace.deletedItems());
+  await run(() => workspace.restoreDeleted(deleted));
   assert.deepEqual(announced, ["a.excalidraw"]);
 });

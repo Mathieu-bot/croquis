@@ -19,7 +19,7 @@ const dateKey = (path, sha) => `${path}\n${sha}`;
  * @param {(from: string, to: string) => Promise<void>} [deps.onMoved]   part of a move: shares follow the drawing
  * @param {(path: string) => Promise<void>} [deps.onDeleted]   part of a deletion: its shares end
  */
-export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {}, saveListing = () => {}, onMoved = async () => {}, onDeleted = async () => {}, onRestored = () => {} }) {
+export function createWorkspace({ storage, engine, editor, savedDates = [], saveDates = () => {}, saveListing = () => {}, onMoved = async () => {}, onDeleted = async () => {}, onRestored = async () => {} }) {
   let entries = [];
   let base = null; // commit + tree the current `entries` were listed from
   let complete = true; // false when the storage could not list everything
@@ -174,7 +174,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     if (!entry) throw new UserError("error.missing", { name: drawingName(path) });
     const sha = await storage.write(path, await storage.readAt(version), entry.sha, `restore ${path}`);
     recordModified(path, sha, new Date());
-    onRestored(path); // written without the editor: shared copies must be told
+    await onRestored([path]); // written without the editor: shared copies must be told
     await fetchListing();
   }
 
@@ -191,6 +191,7 @@ export function createWorkspace({ storage, engine, editor, savedDates = [], save
     const taken = files.find((f) => pathExists(f.path));
     if (taken || pathExists(path)) throw new UserError("error.exists", { name: taken?.path ?? path });
     await storage.apply(files, base, `restore ${path}`);
+    await onRestored(files.map((f) => f.path));
     await fetchListing();
   }
 

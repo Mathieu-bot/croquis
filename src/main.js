@@ -286,9 +286,9 @@ const workspace = createWorkspace({
   engine,
   editor,
   savedDates: JSON.parse(localStorage.getItem(DATES_STORE) || "[]"),
-  onRestored: (path) => {
-    sharing.saved(path);
-    folders.saved(path);
+  onRestored: async (paths) => {
+    await sharing.restored(paths).catch(showShareError);
+    paths.forEach((path) => folders.saved(path));
   },
   onMoved: (from, to) => sharing.moved(from, to).then(() => folders.moved(from, to)).catch(showShareError),
   onDeleted: (path) => sharing.deleted(path).then(() => folders.deleted(path)).catch(showShareError),

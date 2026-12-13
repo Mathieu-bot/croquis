@@ -49,7 +49,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     bases.drop(id);
   };
 
-  // Before a move or a deletion: another device may have made a link since this one last looked.
+  // Before a move, a deletion or a restore: another device may have made a link since this one last looked.
   const latest = () => records.refresh().catch(() => records.known());
 
   // Only call inside the queue.
@@ -168,6 +168,12 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
     /** The drawing at `path` was stored: its shared copies follow. */
     saved(path) {
       for (const record of shares()) if (record.path === path) schedule(record);
+    },
+
+    /** These drawings were written without the editor: a link made elsewhere since must follow too. */
+    async restored(paths) {
+      await latest();
+      paths.forEach((path) => this.saved(path));
     },
 
     // Brings in what happened elsewhere. `all`: every link (at start-up); else only those guests may write to.

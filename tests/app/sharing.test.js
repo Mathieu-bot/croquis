@@ -213,3 +213,14 @@ test("a view-only copy another device published since is written over, never pul
     assert.deepEqual(await s.read(record), { "plan.excalidraw": latest });
   }
 });
+
+test("a drawing restored on a device that had not seen its link updates the link", async () => {
+  const s = setup();
+  const other = s.device();
+  await other.load();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  s.fake.externalWrite(PLAN, "restored");
+  await other.restored([PLAN]);
+  await s.settle();
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "restored" });
+});
