@@ -257,8 +257,10 @@ async function join({ db, request, space, user, now }) {
 }
 
 async function removeMember({ db, space, user, rights }, userId) {
-  const id = userId === "me" ? user?.id : Number(userId); // "me": a member leaving
-  if (!rights.owner && user?.id !== id) refuse(403, "forbidden"); // the owner removes anyone; a member leaves
+  if (!user) refuse(401, "forbidden"); // only a signed-in member or owner removes anyone
+  const id = userId === "me" ? user.id : Number(userId); // "me": a member leaving
+  if (!Number.isInteger(id)) refuse(404, "not_found");
+  if (!rights.owner && user.id !== id) refuse(403, "forbidden"); // the owner removes anyone; a member leaves
   if (id === space.owner_id) refuse(400, "bad_request");
   const removal = [db.prepare("DELETE FROM members WHERE space_id = ? AND user_id = ?").bind(space.id, id)];
   // A removed member still holds the invitation: it stays closed until the key change opens a new one.

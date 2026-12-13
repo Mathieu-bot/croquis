@@ -36,6 +36,9 @@ export function createGitHubSession({
   withLock = (fn) => (globalThis.navigator?.locks ? navigator.locks.request("skizz-renew", fn) : fn()),
 } = {}) {
   let renewing = null;
+  // Bumped when a sign-in starts and when the session ends: an exchange begun before must not save its
+  // tokens afterwards, which would bring back a signed-out session or the previous account.
+  let generation = 0;
 
   const load = () => JSON.parse(store.getItem(SESSION_STORE) || "null");
   const save = (tokens) => {
@@ -51,6 +54,7 @@ export function createGitHubSession({
 
   // Exchanges a code or a renewal token through our server, which holds the app secret.
   async function exchange(body) {
+    const at = generation;
     let res;
     try {
       res = await fetchFn("/api/github/token", {
@@ -63,7 +67,8 @@ export function createGitHubSession({
     }
     if (res.status === 401) throw new AuthError("GitHub refused the sign-in code or the renewal.");
     if (!res.ok) throw new UserError("error.serverFailed", { status: res.status });
-    save(await res.json());
+    const tokens = await res.json();
+    if (at === generation) save(tokens); // the session may have been signed out or replaced while waiting
   }
 
   const callbackUrl = () => {
@@ -136,6 +141,7 @@ export function createGitHubSession({
   // once this page holds a session. Must run inside the click: browsers block popups opened later.
   // If popups are blocked anyway, the whole page goes to GitHub and comes back.
   async function signIn({ install = false } = {}) {
+    generation++; // a new sign-in supersedes any renewal still waiting on GitHub
     const state = newState({ install });
     const code = codeFor(state);
     const url = install ? installUrl(state) : authorizeUrl(state);
@@ -151,6 +157,7 @@ export function createGitHubSession({
   // GitHub's install screen, and resolves once this page holds the session that comes back.
   // Returns false when no GitHub window answers (closed, or the page went to GitHub itself).
   async function continueWithInstall() {
+    generation++;
     const state = newState({ install: true, popup: true });
     const code = codeFor(state);
     if (!(await askWindow({ next: installUrl(state), state }, "following"))) return false;
@@ -288,6 +295,9 @@ export function createGitHubSession({
     receiveCallback,
     accessToken,
     renew,
-    signOut: () => store.removeItem(SESSION_STORE),
+    signOut: () => {
+      generation++; // an exchange in flight must not save its tokens after this
+      store.removeItem(SESSION_STORE);
+    },
   };
 }

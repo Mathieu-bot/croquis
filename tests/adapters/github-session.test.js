@@ -168,6 +168,28 @@ test("a token close to expiry is renewed once, even when asked for twice at the 
   assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c" }, { refresh_token: "r1" }]);
 });
 
+test("signing out while a renewal is in flight does not bring the session back", async () => {
+  const w = world();
+  const env = w.env({ openPopup: () => null, goTo: w.leavePage });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const session = createGitHubSession({ ...env, fetchFn: async (url, init) => {
+    if (String(init.body).includes("refresh_token")) await gate;
+    return env.fetchFn(url, init);
+  } });
+  session.signIn();
+  w.goToCallback("c", JSON.parse(w.store.getItem("skizz-signin-state")).state);
+  await session.receiveCallback();
+  w.advance(8 * 3600 * 1000); // the token has expired
+  const renewal = session.renew();
+  await new Promise((r) => setTimeout(r, 10)); // it now waits on GitHub
+  session.signOut();
+  release();
+  await renewal;
+  assert.equal(session.signedIn, false, "a signed-out session stays gone");
+  assert.equal(w.store.getItem("skizz-github-session"), null);
+});
+
 test("a refused renewal ends the session with AuthError, a network failure keeps it", async () => {
   const w = world();
   const session = createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage }));

@@ -4,7 +4,7 @@ import { findDrawingsRepo } from "../../src/adapters/github-setup.js";
 
 // A fake GitHub: installations (all repositories or selected ones), the user's repositories, and
 // whether this user may create one.
-function github({ installations = [], owned = [], canCreate = true, createdIsReached = true, traits = {} }) {
+function github({ installations = [], owned = [], canCreate = true, createdIsReached = true, traits = {}, absentStatus = 404 }) {
   const calls = [];
   const reach = (i) => (i.all ? (i.org ? [] : owned) : i.repos); // an organization sees none of the user's own repositories
   const request = async (url, { method = "GET", body } = {}) => {
@@ -16,7 +16,7 @@ function github({ installations = [], owned = [], canCreate = true, createdIsRea
     const one = url.match(/\/repos\/([^/?]+)\/([^/?]+)$/);
     if (one) {
       if (one[1] === "me" && owned.includes(one[2]) && installations.some((i) => i.all && !i.org && !i.login)) return { name: one[2], owner: { login: "me" } };
-      throw Object.assign(new Error("GitHub 404"), { status: 404 });
+      throw Object.assign(new Error(`GitHub ${absentStatus}`), { status: absentStatus });
     }
     const m = url.match(/installations\/(\d+)\/repositories/);
     if (m) {
@@ -108,4 +108,10 @@ test("a public, archived or read-only repository is not taken for the drawings o
 test("skizz-drawings exists but was not given to Skizz: the user is sent to the settings, not to an error", async () => {
   const gh = github({ installations: [{ repos: [] }], owned: ["skizz-drawings"] });
   assert.deepEqual(await findDrawingsRepo(gh.request, null), { needsInstall: true, installed: true });
+});
+
+test("a refused lookup (a rate limit) is not taken for a missing repository", async () => {
+  const gh = github({ installations: [{ all: true }], owned: [], absentStatus: 403 });
+  await assert.rejects(findDrawingsRepo(gh.request, null), (err) => err.status === 403);
+  assert.ok(!gh.calls.includes("POST /user/repos"), "nothing is created on a guess");
 });

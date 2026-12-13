@@ -60,8 +60,8 @@ async function existing(request, owner, name) {
     const r = await request(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
     return { owner: r.owner.login, name: r.name };
   } catch (err) {
-    if (err.status === 404 || err.status === 403) return null;
-    throw err;
+    if (err.status === 404) return null; // not there, or not given to Skizz: GitHub does not say which
+    throw err; // a rate limit or a refusal is not "no repository": never guess from it
   }
 }
 

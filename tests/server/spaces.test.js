@@ -167,6 +167,16 @@ test("comments follow the link's policy", async () => {
   assert.equal((await call("GET", `/${signed}/comments`)).data.comments[0].resolved, true);
 });
 
+test("removing a member needs a signed-in account and a member's id", async () => {
+  const { call, create } = await server();
+  const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
+  await call("POST", `/${id}/members`, { as: "bob", headers: { "X-Invite": INVITE }, body: { publicKey: "pb", proof: PROOF } });
+  assert.equal((await call("DELETE", `/${id}/members/me`)).status, 401, "no account: nothing to leave");
+  assert.equal((await call("DELETE", `/${id}/members/abc`, { as: "alice" })).status, 404, "not a user id");
+  assert.equal((await call("GET", `/${id}`, { as: "alice" })).data.members.length, 1, "bob is still there");
+  assert.equal((await call("DELETE", `/${id}/members/me`, { as: "bob" })).status, 204, "a member still leaves");
+});
+
 test("a folder is for its members: invited in, removed out", async () => {
   const { call, create } = await server();
   const id = await create({ kind: "folder", mode: "edit", inviteToken: INVITE });
