@@ -31,7 +31,10 @@ test("the owner starts a session on the open drawing only, in a new room every t
   const session = { active: false, start: (options) => { started = options; session.active = true; }, stop: () => (session.active = false), rename() {} };
   let open = "a.excalidraw";
   let signers = 0;
-  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, newSigner: async () => (++signers % 2 ? { publicKey: PUB, privateKey: PRIV } : { publicKey: PRESENT, privateKey: "host-only" }), openPath: () => open, available: true, onChange() {} });
+  const SHARE = "s".repeat(22);
+  const NOTES = "n".repeat(22);
+  const OFF = "o".repeat(22);
+  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, newSigner: async () => (++signers % 2 ? { publicKey: PUB, privateKey: PRIV } : { publicKey: PRESENT, privateKey: "host-only" }), openPath: () => open, commentSpaces: () => [{ id: SHARE, key: KEY, comments: "anyone", kind: "share" }, { id: NOTES, key: KEY, comments: "anyone", kind: "notes" }, { id: OFF, key: KEY, comments: "off", kind: "share" }], available: true, onChange() {} });
   const settle = () => new Promise(setImmediate);
 
   panel.show("b.excalidraw");
@@ -39,8 +42,10 @@ test("the owner starts a session on the open drawing only, in a new room every t
   panel.show("a.excalidraw");
   $("liveStart").click();
   await settle();
-  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB},${PRIV}&present=${PRESENT}`); // may edit
-  assert.equal($("liveViewLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB}&present=${PRESENT}`); // may only look: no private key
+  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB},${PRIV}&present=${PRESENT}&comments=${SHARE}.${KEY}.anyone`); // may edit
+  assert.equal($("liveViewLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB}&present=${PRESENT}&comments=${SHARE}.${KEY}.anyone`); // may only look: no private key
+  assert.equal($("liveLink").value.includes(NOTES), false); // private notes never travel
+  assert.equal($("liveLink").value.includes(OFF), false); // a link that takes no comments is not offered
   assert.equal(started.presentPriv, "host-only");
   assert.equal(started.presentPub, PRESENT);
   assert.equal($("liveLink").value.includes("host-only"), false);
@@ -66,5 +71,7 @@ test("a live link names its room, and the signing keys when there are any", asyn
   assert.deepEqual(at(`#live=${base},${PUB}&present=${PRESENT}`), { room: ROOM, token: TOKEN, key: KEY, pub: PUB, presentPub: PRESENT });
   assert.equal(at(`#live=${base},${PUB}&present=bad`), null);
   assert.equal(at(`#live=${base}&present=${PRESENT}`), null);
+  assert.deepEqual(at(`#live=${base}&comments=${"s".repeat(22)}.${KEY}.anyone`), { room: ROOM, token: TOKEN, key: KEY, comments: [{ id: "s".repeat(22), key: KEY, comments: "anyone" }] });
+  assert.equal(at(`#live=${base}&comments=bad`).comments, undefined);
   delete globalThis.location;
 });
