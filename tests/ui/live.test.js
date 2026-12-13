@@ -14,6 +14,7 @@ const TOKEN = `9999999999999.${"s".repeat(43)}`;
 const KEY = "k".repeat(43);
 const PUB = "p".repeat(87);
 const PRIV = "q".repeat(184);
+const PRESENT = "h".repeat(87);
 
 test("a live link is read from the address, a broken one is not", () => {
   const read = (hash) => ((globalThis.location = { hash }), liveLink());
@@ -26,9 +27,11 @@ test("the owner starts a session on the open drawing only, in a new room every t
   const { $ } = installFakeDom();
   globalThis.location = { origin: "https://skizz.pages.dev" };
   let rooms = 0;
-  const session = { active: false, start: () => (session.active = true), stop: () => (session.active = false), rename() {} };
+  let started;
+  const session = { active: false, start: (options) => { started = options; session.active = true; }, stop: () => (session.active = false), rename() {} };
   let open = "a.excalidraw";
-  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, newSigner: async () => ({ publicKey: PUB, privateKey: PRIV }), openPath: () => open, available: true, onChange() {} });
+  let signers = 0;
+  const panel = createLivePanel({ session, openRoom: async () => (rooms++, { room: ROOM, token: TOKEN }), newKey: () => KEY, newSigner: async () => (++signers % 2 ? { publicKey: PUB, privateKey: PRIV } : { publicKey: PRESENT, privateKey: "host-only" }), openPath: () => open, available: true, onChange() {} });
   const settle = () => new Promise(setImmediate);
 
   panel.show("b.excalidraw");
@@ -36,8 +39,11 @@ test("the owner starts a session on the open drawing only, in a new room every t
   panel.show("a.excalidraw");
   $("liveStart").click();
   await settle();
-  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB},${PRIV}`); // may edit
-  assert.equal($("liveViewLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB}`); // may only look: no private key
+  assert.equal($("liveLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB},${PRIV}&present=${PRESENT}`); // may edit
+  assert.equal($("liveViewLink").value, `https://skizz.pages.dev/#live=${ROOM},${TOKEN},${KEY},${PUB}&present=${PRESENT}`); // may only look: no private key
+  assert.equal(started.presentPriv, "host-only");
+  assert.equal(started.presentPub, PRESENT);
+  assert.equal($("liveLink").value.includes("host-only"), false);
   panel.leave();
   assert.equal(session.active, false);
   $("liveStart").click();
@@ -57,5 +63,8 @@ test("a live link names its room, and the signing keys when there are any", asyn
   assert.deepEqual(at(`#live=${base},${PUB},${PRIV}`), { room: ROOM, token: TOKEN, key: KEY, pub: PUB, priv: PRIV });
   assert.equal(at(`#live=${base},short`), null);
   assert.equal(at(`#live=${base},${PUB},x`), null);
+  assert.deepEqual(at(`#live=${base},${PUB}&present=${PRESENT}`), { room: ROOM, token: TOKEN, key: KEY, pub: PUB, presentPub: PRESENT });
+  assert.equal(at(`#live=${base},${PUB}&present=bad`), null);
+  assert.equal(at(`#live=${base}&present=${PRESENT}`), null);
   delete globalThis.location;
 });
