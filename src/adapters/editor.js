@@ -4,6 +4,7 @@ import { UserError } from "../domain/errors.js";
 import { slidesOf, moveSlide } from "../domain/slides.js";
 import { themeOf } from "../domain/slide-themes.js";
 import { byAssistant, notesOf } from "../domain/notes.js";
+import { editableElements, describeForEdit, readEdits } from "../domain/edits.js";
 import { layoutSlide, paginate, SLIDE } from "../domain/slide-layout.js";
 import { buildPdf } from "./pdf.js";
 import { buildPptx } from "./pptx.js";
@@ -108,6 +109,9 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
   let viewListener = () => {};
   let render = () => {};
   let before = null; // what presenting changed, to put back
+  let editScene = null;
+  let lastEditScope = null;
+  let mountedReadOnly = false;
 
   async function parse(json) {
     loaded = await libraries;
@@ -174,6 +178,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     parse,
 
     mount(path, scene, { readOnly = false } = {}) {
+      editScene = {};
+      mountedReadOnly = readOnly;
       const { React, createRoot, Excalidraw, CommandPalette } = loaded;
       root ??= createRoot(container);
       // Changes count only once the stored library has arrived: an empty one reported before would erase it.
@@ -256,6 +262,80 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
 
     /** What the assistant reads of the drawing: see domain/notes.js. */
     readNotes: () => notesOf(api.getSceneElements(), api.getAppState().selectedElementIds),
+
+    readForEdit() {
+      const elements = api.getSceneElements();
+      const selected = api.getAppState().selectedElementIds;
+      const eligible = editableElements(elements, selected);
+      lastEditScope = {
+        elements: describeForEdit(elements, selected),
+        ids: Object.fromEntries(eligible.map((e, i) => [`e${i + 1}`, e.id])),
+        originals: new Map(eligible.map((e) => [e.id, JSON.stringify(e)])),
+        scene: editScene, selected: Object.values(selected ?? {}).some(Boolean),
+      };
+      return lastEditScope;
+    },
+
+    /** Validate everything before the single undoable update; never restore unrelated elements. */
+    applyEdits(ops, scope = lastEditScope) {
+      const refuse = () => { throw new UserError("error.ai.edits"); };
+      if (!api || mountedReadOnly || api.getAppState().viewModeEnabled || !scope || scope.scene !== editScene) refuse();
+      const elements = api.getSceneElementsIncludingDeleted();
+      const allowed = new Map(editableElements(elements).filter((e) => scope.originals.get(e.id) === JSON.stringify(e)).map((e) => [e.id, e]));
+      const ids = Object.fromEntries([...allowed.keys()].map((id) => [id, id]));
+      const checked = readEdits(JSON.stringify({ ops }), ids).ops;
+      const changed = new Map();
+      const change = (id) => {
+        if (!allowed.has(id)) refuse();
+        if (!changed.has(id)) changed.set(id, structuredClone(allowed.get(id)));
+        return changed.get(id);
+      };
+      for (const op of checked) {
+        if (op.op === "add") continue;
+        const e = change(op.id);
+        if (op.op === "text") {
+          if (e.type === "text") e.text = e.originalText = op.text;
+          else if (e.type === "frame") e.name = op.text;
+          else refuse();
+        } else if (op.op === "color") e.strokeColor = op.color;
+        else {
+          e.width *= op.factor;
+          e.height *= op.factor;
+          if (e.type === "text") e.fontSize *= op.factor;
+          if (e.points) e.points = e.points.map((p) => p.map((n) => n * op.factor));
+          for (const bound of e.boundElements ?? []) if (bound.type === "text") change(bound.id).fontSize *= op.factor;
+        }
+        if (e.containerId) change(e.containerId);
+        for (const bound of e.boundElements ?? []) if (bound.type === "text") change(bound.id);
+      }
+      // Restoration needs every relationship's context, but only the changed ids are merged back.
+      const context = elements.map((e) => structuredClone(changed.get(e.id) ?? e));
+      const restored = loaded.restoreElements(context, null, { refreshDimensions: true, repairBindings: true }).filter((e) => changed.has(e.id));
+      if (restored.length !== changed.size || restored.some((e) => e.isDeleted)) refuse();
+      // restoreElements remeasures bound text; keep it centred inside its restored container.
+      const restoredById = new Map(restored.map((e) => [e.id, e]));
+      for (const e of restored) if (e.type === "text" && e.containerId) {
+        const box = restoredById.get(e.containerId);
+        if (!box || box.type === "arrow") refuse();
+        const room = box.type === "diamond" ? 2 : box.type === "ellipse" ? Math.SQRT2 : 1;
+        box.width = Math.max(box.width, e.width * room + 10);
+        box.height = Math.max(box.height, e.height * room + 10);
+        e.x = box.x + (box.width - e.width) / 2;
+        e.y = box.y + (box.height - e.height) / 2;
+      }
+      const next = elements.map((e) => {
+        const edited = restoredById.get(e.id);
+        return edited ? byAssistant({ ...edited, version: e.version + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }) : e;
+      });
+      for (const op of checked) if (op.op === "add") {
+        const anchor = allowed.get(op.after);
+        // A circumscribed circle also bounds rotated shapes, unlike x + width.
+        const x = Math.max(...next.filter((e) => !e.isDeleted).map((e) => e.x + (e.width ?? 0) / 2 + Math.hypot(e.width ?? 0, e.height ?? 0) / 2)) + 80;
+        const made = loaded.convertToExcalidrawElements([{ type: "text", text: op.text, x, y: anchor.y, fontSize: 20 }]);
+        next.push(...made.map(byAssistant));
+      }
+      if (checked.length) api.updateScene({ elements: next, captureUpdate: loaded.CaptureUpdateAction.IMMEDIATELY });
+    },
 
     /** Text in the middle of the view, selected, as one undo step. */
     insertNote(text) {
@@ -434,6 +514,8 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     setLibrary: (items) => api?.updateLibrary({ libraryItems: items }),
 
     unmount() {
+      editScene = null;
+      lastEditScope = null;
       api = null;
       view = null;
       root?.render(null);

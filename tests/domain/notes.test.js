@@ -103,3 +103,20 @@ test("a sheet text the reader rewrote is theirs again", () => {
   const frame = byAssistant(shape("f", "frame", 0, 0, 400, 300, { name: "Sheet", customData: { notes: "say" } }));
   assert.match(notesOf([{ ...frame, customData: { ...frame.customData, notes: "say this" } }, text("m", "my note", 900)]).text, /say this/);
 });
+
+test("a frame's name and speaker notes are counted separately, including nested frames", () => {
+  const outer = shape("outer", "frame", 0, 0, 500, 500, { name: "Outer", customData: { notes: "say" } });
+  const inner = shape("inner", "frame", 20, 20, 200, 200, { name: "Inner", frameId: "outer" });
+  assert.deepEqual(notesOf([outer, inner]), { text: "[Outer]\n  (notes) say\n  [Inner]", count: 3, selected: false });
+});
+
+test("missing font sizes do not change the usual size, and a wider vertical gap sets reading order", () => {
+  assert.equal(notesOf([word("a", "Title", 0, 0, { fontSize: 40 }), word("b", "Body", 0, 100), word("c", "Legacy", 0, 200, { fontSize: undefined })]).text, "# Title\nBody\nLegacy");
+  assert.equal(notesOf([word("right", "First", 120, 0), word("left", "Second", 0, 100)]).text, "First\nSecond");
+});
+
+test("a plain line between two boxes is not described as an arrow", () => {
+  const parts = [...boxed("a", "Start", 0, 0), ...boxed("b", "End", 0, 300)];
+  const line = { ...arrow("line", [80, 60], [80, 300]), type: "line" };
+  assert.equal(notesOf([...parts, line]).text, "Start\nEnd");
+});

@@ -14,8 +14,13 @@ const sent = [];
 const said = [];
 const drawn = [];
 let slow = null; // an answer the test gives when it likes
-const editor = { readNotes: () => notes, insertMermaid: async () => {}, insertSlides: async () => drawn.push("slides"), insertNote: () => drawn.push("note"), notify: (message) => said.push(message) };
-const dialog = createAiDialog({ providers: [{ id: "p", name: "P", model: "m" }], ask: async (request) => (sent.push(request.prompt), slow ? await slow : "flowchart TD"), webPrompt: () => "", readAnswer: () => "", editor });
+let scope = { elements: [{ id: "e1", kind: "text", text: "assistant words" }], ids: { e1: "real" }, selected: true };
+let editAnswer = { ops: [{ op: "text", id: "real", text: "new" }] };
+let copied = "";
+Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: async (text) => { copied = text; } } } });
+const applied = [];
+const editor = { readForEdit: () => scope, applyEdits: (ops, original) => applied.push({ ops, scope: original }), readNotes: () => notes, insertMermaid: async () => {}, insertSlides: async () => drawn.push("slides"), insertNote: () => drawn.push("note"), notify: (message) => said.push(message) };
+const dialog = createAiDialog({ providers: [{ id: "p", name: "P", model: "m" }], ask: async (request) => (sent.push(request.prompt), slow ? await slow : request.task === "edit" ? editAnswer : "flowchart TD"), webPrompt: (_, prompt) => prompt, readAnswer: () => editAnswer, editor });
 
 async function go(task, typed, ticked = true) {
   dialog.open();
@@ -76,4 +81,73 @@ test("what looks like a secret is pointed out, and leaves only when asked a seco
   for (let i = 0; i < 100 && $("aiDialog").open; i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(sent.length, before + 1);
   assert.equal(await go("diagram", "draw it"), null, "a new opening warns again");
+});
+
+test("retouch announces its own scope and never sends the user's notes or real ids", async () => {
+  notes = { text: "user private text", count: 1, selected: false };
+  const prompt = await go("edit", "make it blue");
+  assert.match(prompt, /make it blue/); assert.match(prompt, /assistant words/);
+  assert.doesNotMatch(prompt, /user private text|real/);
+  assert.match($("aiNotesLabel").textContent, /sélection|selection/i);
+  assert.equal(applied.at(-1).scope, scope);
+  assert.match(said.at(-1), /Ctrl\+Z/);
+  scope = { elements: [], ids: {}, selected: true };
+  assert.equal(await go("edit", "blue"), null);
+  assert.match($("aiError").textContent, /assistant/i);
+});
+
+test("one question stays in the dialog, and the clarification includes the original request and secret warning", async () => {
+  scope = { elements: [{ id: "e1", kind: "text", text: "assistant words" }], ids: { e1: "real" }, selected: false };
+  editAnswer = { question: "Which colour?" };
+  const before = applied.length;
+  await go("edit", "change colour");
+  assert.equal(applied.length, before);
+  assert.equal($("aiDialog").open, true);
+  assert.equal($("aiQuestion").textContent, "Which colour?");
+  $("aiPrompt").value = "mot de passe : azerty";
+  const count = sent.length;
+  $("aiGo").click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(sent.length, count);
+  assert.match($("aiError").textContent, /mot d…/);
+  $("aiPrompt").value = "blue";
+  editAnswer = { ops: [{ op: "color", id: "real", color: "#1971c2" }] };
+  $("aiGo").click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(sent.at(-1), /change colour[\s\S]*Which colour\?[\s\S]*blue/);
+  assert.equal(applied.length, before + 1);
+});
+
+test("web retouch uses the same scope and secret guard, and a second question is refused", async () => {
+  dialog.open(); $("aiTask").value = "edit"; $("aiTask").fire("change"); $("aiModeWeb").click();
+  $("aiPrompt").value = "mot de passe : azerty";
+  copied = ""; $("aiCopyPrompt").click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(copied, "");
+  $("aiCopyPrompt").click(); await new Promise((r) => setTimeout(r, 10));
+  assert.match(copied, /assistant words/);
+  editAnswer = { question: "Which colour?" };
+  $("aiGo").click(); await new Promise((r) => setTimeout(r, 10));
+  $("aiPrompt").value = "blue";
+  const before = applied.length;
+  $("aiGo").click(); await new Promise((r) => setTimeout(r, 10));
+  assert.equal(applied.length, before);
+  assert.match($("aiError").textContent, /refus|refused/i);
+  editAnswer = { ops: [] };
+});
+
+test("an answer from an earlier opening never edits the newly opened drawing", async () => {
+  let resolve;
+  slow = new Promise((done) => { resolve = done; });
+  dialog.open(); $("aiTask").value = "edit"; $("aiTask").fire("change"); $("aiModeKey").click();
+  $("aiPrompt").value = "blue";
+  const before = applied.length;
+  $("aiGo").click();
+  $("aiDialog").close();
+  dialog.open();
+  resolve({ ops: [{ op: "color", id: "real", color: "#1971c2" }] });
+  await new Promise((r) => setTimeout(r, 20));
+  slow = null;
+  assert.equal(applied.length, before);
+  assert.equal($("aiDialog").open, true);
 });

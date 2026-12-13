@@ -19,4 +19,6 @@
  * @property {(id: string, notes: string) => void} setSlideNotes
  * @property {(id: string, name: string) => void} renameSlide
  * @property {(id: string, by: number) => void} moveSlide
+ * @property {() => object} readForEdit   Short public descriptors plus the private scope needed to validate the answer.
+ * @property {(ops: object[], scope?: object) => void} applyEdits   An atomic, undoable retouch of unchanged assistant elements.
  */
