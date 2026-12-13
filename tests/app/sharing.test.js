@@ -33,7 +33,12 @@ function setup() {
     await sharing.refresh({ all: true });
     await settle();
   };
-  return { server, fake, sharing, guest, read, sync, settle, errors };
+  // The same person on another device: the same repository, nothing remembered of the links.
+  const device = () => createSharing({
+    storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
+    bases: { load: () => ({}), save: () => {}, drop: () => {} }, onPulled: () => {}, onError: (err) => errors.push(err),
+  });
+  return { server, fake, sharing, guest, read, sync, settle, errors, bases, device };
 }
 
 test("a link shows the drawing, then each save of it", async () => {
@@ -148,4 +153,26 @@ test("private notes: made once on the first call, listed with the links, carried
   await s.sharing.deleted("work/new.excalidraw");
   assert.equal(s.sharing.notes("work/new.excalidraw"), undefined);
   await assert.rejects(s.server.client("alice").describe(first.id), /error\.shareGone/);
+});
+
+test("a device that does not remember a view-only link publishes its drawing, never takes the older copy back", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  s.bases.clear();
+  s.fake.externalWrite(PLAN, "v2");
+  await s.sync();
+  assert.equal(s.fake.textAt(PLAN), "v2");
+  assert.deepEqual(s.fake.paths().filter((p) => p.includes("conflit")), []);
+  assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
+});
+
+test("deleting a drawing ends a link made on another device since this one last looked", async () => {
+  const s = setup();
+  const other = s.device();
+  await other.load();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  await s.settle();
+  await other.deleted(PLAN);
+  await assert.rejects(s.read(record), { key: "error.shareGone" });
 });
