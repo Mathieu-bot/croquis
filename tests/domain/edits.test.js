@@ -22,6 +22,12 @@ test("only unchanged assistant elements in the selection, with short ids and no 
   assert.equal(editableElements([{ ...b, version: 2, versionNonce: 3, updated: 9, index: "a1" }]).length, 1);
 });
 
+test("an assistant element stays retouchable after the editor emptied its bindings on load", () => {
+  // Excalidraw rewrites the empty bindings it saved as null into an empty list; the drawing itself is unchanged.
+  const arrow = byAssistant({ id: "arrow", type: "arrow", points: [[0, 0], [10, 0]], x: 0, y: 0, width: 10, height: 0, boundElements: null });
+  assert.deepEqual(editableElements([{ ...arrow, boundElements: [] }, text("label")]).map((e) => e.id), ["arrow", "label"]);
+});
+
 test("bound text follows selected shapes, but a protected bound element protects its whole pair", () => {
   const box = byAssistant({ id: "box", type: "rectangle", boundElements: [{ id: "label", type: "text" }] });
   const label = text("label", { containerId: "box" });
