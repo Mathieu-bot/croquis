@@ -12,6 +12,7 @@ import { createSocketLive } from "./adapters/live-socket.js";
 import { createLiveSession } from "./app/live.js";
 import { createCall } from "./app/call.js";
 import { browserMedia, newPeer, fetchIceServers } from "./adapters/webrtc.js";
+import { createMeter } from "./adapters/meter.js";
 import { createCallBar } from "./ui/call.js";
 import { createChime } from "./adapters/chime.js";
 import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
@@ -214,8 +215,8 @@ let presentOnOpen = null; // a drawing opened from its card to be presented at o
 const cipher = createCipher();
 // Voice and screen on top of the live room; the bar shows only while a session runs.
 let callBar = null;
-const call = createCall({ live: relaySocket, cipher, media: browserMedia, newPeer, iceServers: fetchIceServers, onChange: (view) => callBar?.setView(view) });
-callBar = createCallBar({ call, chime: createChime(), session: { get active() { return Boolean(liveSession?.active); }, get room() { return liveSession?.room; } } });
+const call = createCall({ live: relaySocket, cipher, media: browserMedia, meter: createMeter(), newPeer, iceServers: fetchIceServers, onChange: (view) => callBar?.setView(view) });
+callBar = createCallBar({ call, chime: createChime(), store: localStorage, session: { get active() { return Boolean(liveSession?.active); }, get room() { return liveSession?.room; } } });
 setInterval(() => callBar.sync(), 1000); // a session ends in many places (stop, closed, leaving the drawing): the call follows
 const spaces = createServerClient({ getTicket: () => session.ticket() });
 const shared = {

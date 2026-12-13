@@ -3,8 +3,10 @@
 const FALLBACK = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export const browserMedia = {
-  mic: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }),
+  mic: (deviceId) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } }),
   screen: () => navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }),
+  enumerate: () => navigator.mediaDevices.enumerateDevices(),
+  canChooseSpeaker: () => typeof HTMLMediaElement !== "undefined" && typeof HTMLMediaElement.prototype.setSinkId === "function",
 };
 
 export const newPeer = (config) => new RTCPeerConnection(config);
