@@ -24,7 +24,7 @@ const GROUP_LABELS = { pinned: "home.pinned", today: "home.today", week: "home.t
  * @param {(path: string) => Promise<number>} [deps.openThreads]   open comment threads of a drawing; 0 without a request when it takes no comments
  * @returns {{ render: () => void, countComments: () => void }}   render: redraws the sidebar and the grid from the workspace
  */
-export function createHome({ enhance = enhanceSelect, importFiles = async () => {}, workspace, renderPreview, renderPicture, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {}, sort: () => "recent", setSort() {} }, startPresentation = () => {}, onError = console.error }) {
+export function createHome({ enhance = enhanceSelect, importFiles = async () => {}, workspace, search, renderPreview, renderPicture, dialog, showHistory, showShare, showMembers, isSharedFolder = () => false, openThreads = async () => 0, prefs = { isPinned: () => false, setPinned() {}, sort: () => "recent", setSort() {} }, startPresentation = () => {}, onError = console.error }) {
   const { askNewDrawing, askNewFolder, askRename, askDuplicate, askDelete } = dialog;
   let menuItem = null; // { kind: "drawing" | "folder", path } the menu was opened for
   const thumbnails = new Map(); // blob sha -> Promise<SVGSVGElement | null>; a blob never changes, so neither does its preview
@@ -32,6 +32,7 @@ export function createHome({ enhance = enhanceSelect, importFiles = async () => 
   const openCounts = new Map(); // drawing path -> its open comment threads, as last counted
   const badges = new Map(); // drawing path -> the badge on its card, for the cards shown
   let counting = 0; // the latest count asked, so an older answer never overwrites it
+  let searching = 0;
 
   $("allDrawings").addEventListener("click", () => selectFolder(""));
   $("search").addEventListener("input", render);
@@ -145,13 +146,22 @@ export function createHome({ enhance = enhanceSelect, importFiles = async () => 
   // ---------- drawings grid ----------
 
   function render() {
-    thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
-    badges.clear();
+    const asked = ++searching;
     const selectedFolder = workspace.selectedFolder;
     const drawings = workspace.visibleDrawings();
     renderSidebar(drawings.length);
     const query = $("search").value;
-    const shown = drawings.filter((d) => (!selectedFolder || isInside(d.folder, selectedFolder)) && matchesSearch(d, query));
+    const withinFolder = drawings.filter((d) => !selectedFolder || isInside(d.folder, selectedFolder));
+    renderDrawings(withinFolder.filter((d) => matchesSearch(d, query)), query);
+    if (search && query.trim()) search(withinFolder, query).then((found) => {
+      if (asked === searching) renderDrawings(found, query);
+    }, onError);
+  }
+
+  function renderDrawings(shown, query) {
+    thumbnailObserver.disconnect(); // the cards are rebuilt below; drop the ones being replaced
+    badges.clear();
+    const selectedFolder = workspace.selectedFolder;
     $("viewTitle").textContent = selectedFolder ? baseName(selectedFolder) : t("home.all");
     $("drawingCount").textContent = plural("count.drawings", shown.length);
     const now = new Date();
@@ -160,7 +170,8 @@ export function createHome({ enhance = enhanceSelect, importFiles = async () => 
     const byName = prefs.sort() === "name";
     $("sortSelect").value = prefs.sort(); // loaded after the screen was first drawn
     const sorted = byName ? [{ key: "all", drawings: [...rest].sort((a, b) => a.name.localeCompare(b.name, uiLanguage())) }] : groupByRecency(rest, now);
-    const groups = [...(pinned.length ? [{ key: "pinned", drawings: pinned }] : []), ...sorted].map(({ key, drawings: list }) => {
+    const ranked = query.trim() ? [{ key: "all", drawings: shown }] : [...(pinned.length ? [{ key: "pinned", drawings: pinned }] : []), ...sorted];
+    const groups = ranked.filter((group) => group.drawings.length).map(({ key, drawings: list }) => {
       const heading = document.createElement("h2");
       heading.textContent = key === "all" ? "" : t(GROUP_LABELS[key]);
       heading.hidden = key === "all";

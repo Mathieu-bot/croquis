@@ -26,6 +26,7 @@ import { createLibrary } from "./app/library.js";
 import { createPrefs } from "./app/prefs.js";
 import { createQuickOpen } from "./ui/quick-open.js";
 import { createOfflineStorage } from "./app/offline-storage.js";
+import { createContentSearch } from "./app/content-search.js";
 import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
 import { installOffline } from "./ui/install-offline.js";
 import { createWorkspace } from "./app/workspace.js";
@@ -268,6 +269,8 @@ function showShareError(err) {
 }
 
 let openRepo = null; // "owner/name" of the repository in use
+let contentSearch = null;
+const searchDrawings = (drawings, query) => contentSearch.search(drawings, query);
 let libraryLink = takeLibraryLink(); // a library picked in the catalog, added once the repository is known
 
 async function addLinkedLibrary() {
@@ -403,7 +406,9 @@ async function followHash() {
 
 function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
-  github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store: createCacheStore(openRepo) });
+  const store = createCacheStore(openRepo);
+  contentSearch = createContentSearch({ store });
+  github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store });
   library.forget();
   prefs.forget();
   folders.forget();
@@ -501,6 +506,7 @@ const history = createHistory({
 });
 createTrash({ workspace, engine, onChanged: () => home.render() });
 const home = createHome({
+  search: searchDrawings,
   openThreads: (path) => commentThreads.openThreads(sharing.commentSpaces(path)),
   workspace,
   dialog,
@@ -533,6 +539,7 @@ const home = createHome({
 });
 setupEditorChrome({ engine, askRename: dialog.askRename });
 const quickOpen = createQuickOpen({
+  search: searchDrawings,
   drawings: () => workspace.visibleDrawings(),
   actions: () => [{ label: () => t("home.newDrawing"), run: dialog.askNewDrawing }],
 });
