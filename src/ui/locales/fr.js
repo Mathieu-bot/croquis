@@ -144,6 +144,8 @@ export default {
   "pseudonym.animals": "Loutre,Panda,Renard,Hibou,Koala,Lynx,Dauphin,Colibri,Hérisson,Pingouin,Caméléon,Écureuil",
   "comments.title": "Commentaires",
   "slides.title": "Présentation",
+  "slides.follow": "Suivre / Libre",
+  "slides.laser": "Laser (L)",
   "slides.hint": "Chaque cadre du dessin est une diapo. Dessine des cadres avec la touche F ; écris sous chacun ce qu’il faut dire.",
   "slides.empty": "Aucun cadre pour l’instant. Appuie sur F et dessine-en un autour de ce que tu veux montrer.",
   "slides.present": "Présenter",

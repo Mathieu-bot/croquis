@@ -8,7 +8,7 @@ import { showDrawingTitle } from "./editor-chrome.js";
 import { showView, showLoading } from "./screens.js";
 import { t } from "./i18n.js";
 
-export const liveAddress = ({ room, token, key, pub, priv }) => `${location.origin}/#live=${[room, token, key, pub, priv].filter(Boolean).join(",")}`;
+export const liveAddress = ({ room, token, key, pub, priv, presentPub }) => `${location.origin}/#live=${[room, token, key, pub, priv].filter(Boolean).join(",")}${presentPub ? `&present=${presentPub}` : ""}`;
 /** The same room, for someone who may only look: the private key stays out. */
 export const liveViewAddress = ({ priv, ...room }) => liveAddress(room);
 
@@ -73,7 +73,8 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
     try {
       // A new room every time: an old one may still hold another drawing's guests, whose scene would merge in here.
       const { publicKey, privateKey } = await newSigner();
-      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey };
+      const presenter = await newSigner(); // its private key stays here, never in either invitation
+      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey, presentPub: presenter.publicKey, presentPriv: presenter.privateKey };
       if (openPath() !== asked) return; // another drawing by now: it is not the one to share
       room = next;
       const name = nameToWear();

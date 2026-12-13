@@ -27,11 +27,14 @@ export function viewLink() {
 
 /** The live session this page was opened with ("#live=<room>,<pass>,<key>[,<public>[,<private>]]"), or null. Kept in the address: a reload rejoins. */
 export function liveLink() {
-  const [room, token, key, pub, priv] = (new URLSearchParams(location.hash.slice(1)).get("live") ?? "").split(",");
+  const params = new URLSearchParams(location.hash.slice(1));
+  const [room, token, key, pub, priv] = (params.get("live") ?? "").split(",");
+  const presentPub = params.get("present");
   const signed = pub !== undefined; // a link with the public key is of a signed room: with the private one too, it may edit
   const sound = /^[\w-]{22}$/.test(room) && /^\d+\.[\w-]{43}$/.test(token ?? "") && /^[\w-]{20,128}$/.test(key ?? "")
-    && (!signed || /^[\w-]{86,90}$/.test(pub)) && (priv === undefined || /^[\w-]{100,300}$/.test(priv));
-  return sound ? { room, token, key, ...(signed && { pub }), ...(priv !== undefined && { priv }) } : null;
+    && (!signed || /^[\w-]{86,90}$/.test(pub)) && (priv === undefined || /^[\w-]{100,300}$/.test(priv))
+    && (presentPub === null || (signed && /^[\w-]{86,90}$/.test(presentPub)));
+  return sound ? { room, token, key, ...(signed && { pub }), ...(priv !== undefined && { priv }), ...(presentPub !== null && { presentPub }) } : null;
 }
 
 /** The remote this page was opened with ("#remote=<room>,<pass>,<key>"), or null. */

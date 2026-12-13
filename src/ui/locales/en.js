@@ -144,6 +144,8 @@ export default {
   "pseudonym.animals": "Otter,Panda,Fox,Owl,Koala,Lynx,Dolphin,Hummingbird,Hedgehog,Penguin,Chameleon,Squirrel",
   "comments.title": "Comments",
   "slides.title": "Presentation",
+  "slides.follow": "Follow / Free",
+  "slides.laser": "Laser (L)",
   "slides.hint": "Each frame of the drawing is a slide. Draw frames with the F key; write what to say under each one.",
   "slides.empty": "No frame yet. Press F and draw one around what you want to show.",
   "slides.present": "Present",

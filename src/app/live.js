@@ -6,11 +6,14 @@ const MAX_SEALED = 1_000_000; // under the relay's 1 MiB a message
 const BATCH = 300_000; // characters of elements, or of one image, a message: under the limit even uncompressed
 const MAX_PARTS = 30; // about 9 MB of image, above what the editor accepts
 const MAX_ARRIVING = 20; // images half received at once
-const SIGNED = ["scene", "file", "end"]; // what changes the drawing or ends the session: only those who hold the private key may say it
+const SIGNED = ["scene", "file", "end", "slide", "laser"]; // only holders of the private key may edit, end or present
+const PRESENTATION = ["slide", "laser"];
 const stamp = (element) => `${element.version}:${element.versionNonce}`;
 // What others send is theirs to forge: only well-formed values reach the editor.
 const finite = (...values) => values.every(Number.isFinite);
 const plain = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : undefined);
+const slideNumber = (n) => Number.isInteger(n) && n >= 0 && n < 100_000;
+const point = (x, y) => finite(x, y) && x >= 0 && x <= 1 && y >= 0 && y <= 1;
 
 /**
  * @param {object} deps
@@ -21,7 +24,7 @@ const plain = (value) => (value && typeof value === "object" && !Array.isArray(v
  * @param {(state: { online: boolean, hostHere: boolean }) => void} [deps.onState]   the connection, and whether who saves is there
  * @param {(reason: string) => void} [deps.onClosed]   the session ended by itself
  */
-export function createLiveSession({ live, cipher, editor, onState = () => {}, onClosed = () => {}, every = (run) => {
+export function createLiveSession({ live, cipher, editor, onPresentation = () => {}, onState = () => {}, onClosed = () => {}, every = (run) => {
   const timer = setInterval(run, TICK);
   return () => clearInterval(timer);
 } }) {
@@ -32,8 +35,11 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
   // Sent in the order asked, whatever each one takes to seal.
   // The sealed bytes of a message; the ones that change the drawing carry a signature when the room has a signer.
   async function pack(s, message) {
-    const bytes = new TextEncoder().encode(JSON.stringify(message));
-    const signed = SIGNED.includes(message.type) && s.priv ? new TextEncoder().encode(JSON.stringify({ ...message, sig: await cipher.sign(s.priv, context(s), bytes) })) : bytes;
+    const presenting = PRESENTATION.includes(message.type);
+    const body = presenting ? { ...message, me: s.me } : message; // bound to its sender: a copied frame replayed by someone else is refused
+    const bytes = new TextEncoder().encode(JSON.stringify(body));
+    const priv = presenting ? s.presentPriv : s.priv;
+    const signed = SIGNED.includes(message.type) && priv ? new TextEncoder().encode(JSON.stringify({ ...body, sig: await cipher.sign(priv, context(s), bytes) })) : bytes;
     return cipher.seal(s.key, context(s), signed);
   }
 
@@ -81,6 +87,17 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
   }
 
   const handlers = {
+    slide: (s, peer, { n }, from) => {
+      if (!peer.host || !(n === null || slideNumber(n))) return;
+      s.presenter = from;
+      s.slide = n;
+      onPresentation(n === null ? { type: "reset" } : { type: "slide", n });
+    },
+    laser: (s, peer, { x, y }, from) => {
+      if (!peer.host || !point(x, y)) return;
+      s.presenter = from;
+      onPresentation({ type: "laser", x, y });
+    },
     hello: (s, peer, { name, host, write }) => {
       peer.name = String(name).slice(0, 40);
       peer.host = host === true;
@@ -93,6 +110,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       const sound = elements.filter((element) => typeof element?.id === "string");
       for (const element of sound) s.known.set(element.id, stamp(element));
       editor.applyRemote(sound);
+      onPresentation({ type: "refresh" }); // a slide may have arrived before its frame
       s.dirty = true; // what is newer here goes back
     },
     file: (s, peer, { file, part, parts }, from) => {
@@ -134,11 +152,15 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     } catch {
       return; // not sealed for this room: never applied
     }
-    if (s.pub && SIGNED.includes(message?.type)) { // in a signed room, a change nobody with the private key made is not applied
+    const presenting = PRESENTATION.includes(message?.type);
+    if (presenting && !s.presentPub) return; // older rooms have no separately authenticated presenter
+    const pub = presenting ? s.presentPub : s.pub;
+    if (pub && SIGNED.includes(message?.type)) {
       const { sig, ...unsigned } = message;
-      if (typeof sig !== "string" || !(await cipher.verify(s.pub, context(s), new TextEncoder().encode(JSON.stringify(unsigned)), sig))) return;
+      if (typeof sig !== "string" || !(await cipher.verify(pub, context(s), new TextEncoder().encode(JSON.stringify(unsigned)), sig))) return;
       message = unsigned;
     }
+    if (presenting && message.me !== from) return; // a genuine frame copied to another member's socket is refused
     const peer = s.peers.get(from);
     if (current === s && peer) handlers[message?.type]?.(s, peer, message, from);
   }
@@ -151,6 +173,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       s.known.clear(); // whatever was drawn while away is sent again, and merged
       s.dirty = true;
       hello(s);
+      if (s.slide !== null) send(s, { type: "slide", n: s.slide });
       publish(s);
       tellState(s);
     },
@@ -158,6 +181,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       s.order.push(id);
       s.peers.set(id, {});
       hello(s, id);
+      if (s.slide !== null) send(s, { type: "slide", n: s.slide }, id);
       // The oldest of those who can write gives the newcomer the drawing, so it is sent once.
       const writers = s.order.filter((other) => (other === s.me ? s.write : s.peers.get(other)?.write !== false));
       if (s.write && writers[0] === s.me) {
@@ -173,6 +197,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       publish(s);
     },
     leave(s, { id }) {
+      if (s.presenter === id) onPresentation({ type: "reset" });
       s.order = s.order.filter((other) => other !== id);
       s.peers.delete(id);
       s.followers.delete(id);
@@ -181,6 +206,8 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       tellState(s);
     },
     offline(s) {
+      s.presentation = null;
+      onPresentation({ type: "reset" });
       // An image cut off half way starts over.
       for (const { message } of s.backlog) if (message.type === "file") s.sentFiles.delete(message.file.id);
       s.backlog = s.backlog.filter(({ message }) => message.type !== "file");
@@ -215,7 +242,11 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
       const { message, to } = s.backlog.shift();
       send(s, message, to);
     }
-    if (s.pointer) {
+    if (s.presentation) {
+      send(s, s.presentation);
+      s.presentation = null;
+      s.pointer = null; // a laser replaces the ordinary pointer's slot
+    } else if (s.pointer) {
       send(s, { type: "pointer", ...s.pointer });
       s.pointer = null;
     }
@@ -233,6 +264,7 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     if (!s) return;
     current = null;
     s.stopTicking();
+    onPresentation({ type: "reset" });
     editor.setCollaborators(new Map());
     const close = () => s.connection.close();
     if (!s.host || !s.peers.size) return close();
@@ -262,9 +294,9 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
     /** Whether a link lets its holder change the drawing: a signed room needs the private key; an older link had none. */
     canWrite: ({ pub, priv }) => !pub || Boolean(priv),
 
-    start({ room, token, key, pub, priv, name, host = false }) {
+    start({ room, token, key, pub, priv, presentPub, presentPriv, name, host = false }) {
       stop();
-      const s = { room, token, key, pub, priv, write: !pub || Boolean(priv), name, host, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
+      const s = { room, token, key, pub, priv, presentPub, presentPriv, write: !pub || Boolean(priv), name, host, slide: null, presentation: null, me: null, order: [], peers: new Map(), known: new Map(), sentFiles: new Set(), arriving: new Map(), backlog: [], followers: new Set(), following: null, view: "", pointer: null, dirty: false, ticks: 0, outgoing: Promise.resolve(), incoming: Promise.resolve() };
       current = s;
       s.connection = live.join(room, token, (event) => {
         s.incoming = s.incoming.then(() => current === s && events[event.type]?.(s, event)).catch((err) => console.error(err));
@@ -285,6 +317,21 @@ export function createLiveSession({ live, cipher, editor, onState = () => {}, on
 
     pointer({ pointer, button, selected }) {
       if (current) current.pointer = { pointer, button, selected };
+    },
+
+    /** The host's slide (null ends the presentation) and laser share one paced slot; a slide is never displaced by a laser. */
+    slide(n) {
+      const s = current;
+      if (n !== null && !slideNumber(n)) return;
+      if (!s?.host || !s.write || !s.presentPriv) return;
+      s.slide = n;
+      s.presentation = { type: "slide", n };
+    },
+
+    laser(x, y) {
+      const s = current;
+      if (!s?.host || !s.write || !s.presentPriv || s.slide === null || !point(x, y) || s.presentation?.type === "slide") return;
+      s.presentation = { type: "laser", x, y };
     },
 
     /** The editor's follow: their view becomes ours, until the editor says otherwise. */

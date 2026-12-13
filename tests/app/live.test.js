@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createLiveSession } from "../../src/app/live.js";
+import { createLivePresentation } from "../../src/app/live-presentation.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { relay } from "../../live/room.js";
 
@@ -16,6 +17,7 @@ async function settle() {
 function room() {
   const sockets = new Map();
   const seen = [];
+  const ids = [];
   let next = 0;
   const live = {
     // A tab closed without a word.
@@ -26,6 +28,7 @@ function room() {
     available: true,
     join(name, token, onEvent) {
       const id = `peer000${next++}`;
+      ids.push(id);
       onEvent({ type: "welcome", you: id, peers: [...sockets.keys()] });
       for (const other of sockets.values()) other({ type: "join", id });
       sockets.set(id, onEvent);
@@ -46,7 +49,7 @@ function room() {
       };
     },
   };
-  return { live, seen };
+  return { live, seen, ids, reconnect: (id) => sockets.get(id)({ type: "welcome", you: id, peers: [...sockets.keys()].filter((other) => other !== id) }) };
 }
 
 // An editor holding elements: the higher version wins, as the real merge does.
@@ -57,6 +60,7 @@ function person(live, name, elements = [], key, host = false, signer = {}) {
     view: { scrollX: 0, scrollY: 0, zoom: 1 },
     shown: null,
     state: null,
+    presentations: [],
     liveElements: () => [...scene.values()],
     applyRemote: (remote) => remote.forEach((e) => (scene.get(e.id)?.version >= e.version ? null : scene.set(e.id, e))),
     setCollaborators: (people) => (editor.people = people),
@@ -66,7 +70,7 @@ function person(live, name, elements = [], key, host = false, signer = {}) {
     showViewport: (view) => (editor.shown = view),
   };
   let tick;
-  const session = createLiveSession({ live, cipher, editor, onState: (state) => (editor.state = state), onClosed: (reason) => (editor.closed = reason), every: (run) => ((tick = run), () => {}) });
+  const session = createLiveSession({ live, cipher, editor, onPresentation: (message) => { editor.presentations.push(message); editor.onPresentation?.(message); }, onState: (state) => (editor.state = state), onClosed: (reason) => (editor.closed = reason), every: (run) => ((tick = run), () => {}) });
   sessions.push(session);
   return {
     editor,
@@ -242,7 +246,8 @@ test("a large image arrives whole, and a host who stops takes the guests out", a
 // A room where only holders of the private key may change the drawing: editors have both halves, viewers the public one.
 async function signedRoom() {
   const { publicKey, privateKey } = await cipher.newSigner();
-  return { key: cipher.newKey(), editor: { pub: publicKey, priv: privateKey }, viewer: { pub: publicKey } };
+  const presenter = await cipher.newSigner();
+  return { key: cipher.newKey(), editor: { pub: publicKey, priv: privateKey }, viewer: { pub: publicKey }, presentation: { presentPub: presenter.publicKey, presentPriv: presenter.privateKey } };
 }
 
 test("a viewer sees the drawing and its changes, but what it draws or ends reaches nobody", async () => {
@@ -312,4 +317,206 @@ test("a viewer's editor is told it may not edit", async () => {
   assert.equal(person(live, "a", [], key, false, editor).session.canWrite({ pub: editor.pub, priv: editor.priv }), true);
   assert.equal(person(live, "b", [], key, false, viewer).session.canWrite({ pub: viewer.pub }), false);
   assert.equal(person(live, "c", [], key).session.canWrite({}), true); // an older link: no signatures, everyone edits
+});
+
+test("only the host sends sealed slides and a laser, paced with the pointer, including to newcomers", async () => {
+  const { live, seen } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const guest = person(live, "guest", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  host.start();
+  guest.start();
+  await settle();
+  host.session.slide(2);
+  await host.tick();
+  assert.deepEqual(guest.editor.presentations, [{ type: "slide", n: 2 }]);
+  const before = seen.length;
+  for (let i = 0; i < 50; i++) {
+    host.session.laser(i / 50, 1);
+    host.session.pointer({ pointer: { x: i, y: 0 } });
+  }
+  await host.tick();
+  assert.equal(seen.length - before, 1);
+  assert.deepEqual(guest.editor.presentations.at(-1), { type: "laser", x: 0.98, y: 1 });
+  await host.tick();
+  assert.equal(guest.editor.presentations.length, 2); // no repeated laser without a movement
+  const quiet = seen.length;
+  host.session.laser(1.5, 0);
+  host.session.laser(0, -1);
+  await host.tick();
+  assert.equal(seen.length, quiet); // outside the frame: nothing leaves
+  host.session.slide(3);
+  host.session.laser(0.5, 0.5); // a laser never displaces a slide waiting for the next tick
+  await host.tick();
+  assert.deepEqual(guest.editor.presentations.at(-1), { type: "slide", n: 3 });
+  guest.session.slide(3);
+  guest.session.laser(0, 0);
+  await guest.tick();
+  assert.deepEqual(host.editor.presentations, []);
+  const late = person(live, "late", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  late.start();
+  await settle();
+  assert.deepEqual(late.editor.presentations, [{ type: "slide", n: 3 }]);
+  const wire = seen.map((f) => Buffer.from(f).toString("latin1")).join("");
+  assert.equal(wire.includes('"type":"slide"'), false);
+  assert.equal(wire.includes('"type":"laser"'), false);
+});
+
+test("malformed, unsigned and non-host presentation messages are ignored; old clients ignore new kinds", async () => {
+  const { live } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const eye = person(live, "eye", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  eye.start();
+  let rawId;
+  const raw = live.join("r", "t", (event) => { if (event.type === "welcome") rawId = event.you; });
+  const send = async (message, signed = true, priv = presentation.presentPriv) => {
+    const body = signed && ["slide", "laser"].includes(message.type) ? { ...message, me: rawId } : message;
+    const bytes = new TextEncoder().encode(JSON.stringify(body));
+    const packed = signed ? { ...body, sig: await cipher.sign(priv, "live/r", bytes) } : body;
+    raw.send(null, await cipher.seal(key, "live/r", new TextEncoder().encode(JSON.stringify(packed))));
+    await settle();
+  };
+  await send({ type: "hello", host: false, name: "writer" }, false);
+  await send({ type: "slide", n: 0 });
+  await send({ type: "laser", x: 0, y: 1 });
+  assert.deepEqual(eye.editor.presentations, []);
+  await send({ type: "hello", host: true, name: "host" }, false);
+  await send({ type: "slide", n: 0 }, true, editor.priv);
+  await send({ type: "laser", x: 0, y: 0 }, true, editor.priv);
+  assert.deepEqual(eye.editor.presentations, [], "the editing key does not grant the right to present, even with a forged host flag");
+  for (const n of [-1, 0.5, "0", 100000]) await send({ type: "slide", n });
+  for (const [x, y] of [[-0.1, 0], [0, 1.1], ["0", 1], [null, 0]]) await send({ type: "laser", x, y });
+  await send({ type: "slide", n: 0 }, false);
+  await send({ type: "laser", x: 0, y: 0 }, false);
+  assert.deepEqual(eye.editor.presentations, []);
+  await send({ type: "slide", n: 0 });
+  await send({ type: "laser", x: 0, y: 1 });
+  assert.deepEqual(eye.editor.presentations, [{ type: "slide", n: 0 }, { type: "laser", x: 0, y: 1 }]);
+  await send({ type: "laser", x: 1, y: 0 }); // the other two edges of the frame count too
+  assert.deepEqual(eye.editor.presentations.at(-1), { type: "laser", x: 1, y: 0 });
+  await send({ type: "future-presentation", n: 0 });
+  assert.equal(eye.editor.presentations.length, 3);
+  const pretender = live.join("r", "t", () => {});
+  pretender.send(null, await cipher.seal(key, "live/r", new TextEncoder().encode(JSON.stringify({ type: "hello", host: true }))));
+  await settle();
+  pretender.close();
+  await settle();
+  assert.equal(eye.editor.presentations.length, 3, "leaving after a forged hello cannot clear the authenticated presenter's state");
+  raw.close();
+  await settle();
+  assert.deepEqual(eye.editor.presentations.at(-1), { type: "reset" });
+});
+
+test("a late viewer follows the current slide once the sealed drawing arrives", async () => {
+  const { live } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [el("frame", "slide", 1, { type: "frame" })], key, true, { ...editor, ...presentation });
+  host.start();
+  await settle();
+  const first = person(live, "first", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  first.start();
+  await settle();
+  host.session.slide(0);
+  await host.tick();
+  const late = person(live, "late", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  const shown = [];
+  late.editor.slides = () => late.editor.liveElements().filter((e) => e.type === "frame");
+  late.editor.showSlide = (id) => shown.push(id);
+  const following = createLivePresentation({ editor: late.editor, onState() {}, onLaser() {} });
+  late.editor.onPresentation = following.receive;
+  late.start();
+  await settle();
+  assert.deepEqual(shown, []);
+  await host.tick();
+  assert.deepEqual(shown, ["frame"]);
+});
+
+test("a host reconnecting sends the slide it is showing to the guests still there", async () => {
+  const { live, ids, reconnect } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const guest = person(live, "guest", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  host.start();
+  guest.start();
+  await settle();
+  host.session.slide(1);
+  await host.tick();
+  assert.deepEqual(guest.editor.presentations, [{ type: "slide", n: 1 }]);
+  reconnect(ids[0]); // the socket returns: a new welcome, with the guests still in the room
+  await settle();
+  assert.deepEqual(guest.editor.presentations.at(-1), { type: "slide", n: 1 });
+  assert.equal(guest.editor.presentations.length, 2);
+});
+
+test("a presentation can end: guests stop following and late joiners get no stale slide", async () => {
+  const { live, seen } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const guest = person(live, "guest", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  host.start();
+  guest.start();
+  await settle();
+  host.session.slide(1);
+  await host.tick();
+  assert.deepEqual(guest.editor.presentations, [{ type: "slide", n: 1 }]);
+  host.session.slide(null);
+  await host.tick();
+  assert.deepEqual(guest.editor.presentations.at(-1), { type: "reset" });
+  const late = person(live, "late", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  late.start();
+  await settle();
+  assert.deepEqual(late.editor.presentations, []);
+  host.session.laser(0.5, 0.5);
+  const quiet = seen.length;
+  await host.tick();
+  assert.equal(seen.length, quiet);
+});
+
+test("a guest replaying the host's sealed slide cannot move the viewers", async () => {
+  const { live, seen } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const guest = person(live, "guest", [], key, false, { ...viewer, presentPub: presentation.presentPub });
+  host.start();
+  guest.start();
+  await settle();
+  host.session.slide(0);
+  await host.tick();
+  const sealed = await (async () => {
+    for (const frame of seen) {
+      try {
+        if (JSON.parse(new TextDecoder().decode(await cipher.open(key, "live/r", frame.slice(8)))).type === "slide") return frame.slice(8);
+      } catch {}
+    }
+    return null;
+  })();
+  assert.ok(sealed);
+  const replayer = live.join("r", "t", () => {});
+  await settle();
+  const before = guest.editor.presentations.length;
+  replayer.send(null, sealed); // the bytes are genuine, but they come from another member now
+  await settle();
+  assert.equal(guest.editor.presentations.length, before);
+  replayer.close();
+});
+
+test("legacy rooms cannot impersonate a presenter, and a host without its presentation key sends nothing", async () => {
+  const { live, seen } = room();
+  const { key, editor, viewer, presentation } = await signedRoom();
+  const host = person(live, "host", [], key, true, { ...editor, ...presentation });
+  const legacy = person(live, "legacy", [], key, false, viewer);
+  host.start();
+  legacy.start();
+  await settle();
+  host.session.slide(0);
+  await host.tick();
+  assert.deepEqual(legacy.editor.presentations, []);
+  const forger = person(live, "forger", [], key, true, { ...editor, presentPub: presentation.presentPub });
+  forger.start();
+  await settle();
+  const before = seen.length;
+  forger.session.slide(0);
+  forger.session.laser(0.5, 0.5);
+  await forger.tick();
+  assert.equal(seen.length, before);
 });

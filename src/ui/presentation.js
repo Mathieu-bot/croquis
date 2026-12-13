@@ -14,7 +14,7 @@ const PLAY = "M8 5l11 7-11 7z";
  * @param {import("../ports/editor.js").Editor} deps.editor
  * @param {{ available: boolean, open: () => Promise<{ room: string, token: string, key: string }>, host: Function, address: (link: object) => string, qr: (text: string) => Promise<SVGElement>, copy: (text: string) => HTMLElement }} [deps.phone]   the phone remote: absent when there is no relay
  */
-export function createPresentationPanel({ presentation, editor, phone }) {
+export function createPresentationPanel({ presentation, editor, phone, onSlide = () => {}, laser = () => false, onStop = () => {} }) {
   const pictures = new Map(); // slide id → { version, svg }
   let shown = ""; // what the list on screen is made from
   let sleep = 0;
@@ -159,6 +159,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   function showCount() {
     const { number, count } = presentation.position();
     $("presentCount").textContent = `${number} / ${count}`;
+    if (presentation.active) onSlide(number - 1);
     remote?.changed();
   }
 
@@ -195,6 +196,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   function stop() {
     if (!presentation.active) return;
     presentation.stop();
+    onStop();
     delete $("editorView").dataset.presenting;
     $("presenter").hidden = true;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -221,6 +223,7 @@ export function createPresentationPanel({ presentation, editor, phone }) {
   let pressedAt = null;
   $("presentCatcher").addEventListener("pointerdown", (e) => (pressedAt = e.clientX));
   $("presentCatcher").addEventListener("pointerup", (e) => {
+    if (laser()) return;
     const moved = e.clientX - (pressedAt ?? e.clientX);
     if (Math.abs(moved) > SWIPE) (moved < 0 ? next : previous)();
     else (e.clientX < window.innerWidth / 3 ? previous : next)(); // the left third goes back, the rest forward

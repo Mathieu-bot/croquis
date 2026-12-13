@@ -10,6 +10,8 @@ import { createUsageStats } from "./adapters/usage-stats.js";
 import { startWebAnalytics } from "./adapters/web-analytics.js";
 import { createSocketLive } from "./adapters/live-socket.js";
 import { createLiveSession } from "./app/live.js";
+import { createLivePresentation } from "./app/live-presentation.js";
+import { createLivePresentationControls } from "./ui/live-presentation.js";
 import { createCall } from "./app/call.js";
 import { browserMedia, newPeer, fetchIceServers } from "./adapters/webrtc.js";
 import { createMeter } from "./adapters/meter.js";
@@ -146,6 +148,8 @@ function counted(target, method, feature) {
 // Drawing together, hidden until a relay is deployed. `liveSession` is the one of the editor on screen.
 const relaySocket = createSocketLive();
 let liveSession = null;
+let livePresentation = null;
+let liveControls = null;
 const liveButton = (open) => (relaySocket.available ? { active: () => Boolean(liveSession?.active), open, pointer: (p) => liveSession?.pointer(p), follow: (p) => liveSession?.follow(p) } : undefined);
 
 // The comments page of the side panel, once the open drawing takes comments (`panel` is looked up late: it is made after the editor).
@@ -315,8 +319,12 @@ const remoteInvite = relaySocket.available ? remoteLink() : null; // opened as a
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
 aiDialog = createAiDialog({ providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, model: p.model })), ask: askAi, webPrompt, readAnswer, editor });
 const phoneRemote = createRemote({ live: relaySocket, cipher });
+const presentation = createPresentation({ editor });
 slidesPanel = createPresentationPanel({
-  presentation: createPresentation({ editor }),
+  presentation,
+  onSlide: (n) => { liveControls?.stop(); liveSession?.slide(n); },
+  laser: () => liveControls?.active,
+  onStop: () => { liveControls?.stop(); liveSession?.slide(null); },
   editor,
   phone: {
     available: relaySocket.available && !visit && !liveInvite && !remoteInvite,
@@ -493,11 +501,19 @@ const dialog = createDialog({
   },
 });
 const members = createMembers({ folders, onChanged: () => home.render() });
-liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onState: (state) => showLiveState(state, false), onClosed: (reason) => {
+function wireLivePresentation(liveEditor) {
+  liveControls = createLivePresentationControls({ editor: liveEditor, current: () => presentation.active ? presentation.current() : null, sendLaser: (x, y) => liveSession?.laser(x, y), onFollow: (on) => livePresentation.follow(on) });
+  livePresentation = createLivePresentation({ editor: liveEditor, onLaser: liveControls.setLaser, onState: liveControls.setState });
+}
+liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket, cipher, editor, onPresentation: (message) => livePresentation?.receive(message), onState: (state) => showLiveState(state, false), onClosed: (reason) => {
   showLiveEnd(reason);
   editor.redraw();
 } });
-const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => editor.redraw() });
+if (liveSession) wireLivePresentation(editor);
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => {
+  editor.redraw();
+  if (presentation.active) liveSession?.slide(presentation.position().number - 1); // sharing while presenting starts the guests on the slide on screen
+} });
 const share = createShare({ sharing, onChanged: (path) => engine.current?.path === path && showComments(path), onOpen: (path) => livePanel?.show(path) });
 const history = createHistory({
   workspace,
@@ -596,7 +612,8 @@ if (remoteInvite) {
     onSceneChange: () => liveSession.changed(),
       live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
   });
-  liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onState: (state) => showLiveState(state, true), onClosed: showLiveEnd });
+  wireLivePresentation(guestEditor);
+  liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onPresentation: (message) => livePresentation.receive(message), onState: (state) => showLiveState(state, true), onClosed: showLiveEnd });
   joinLive({ link: liveInvite, editor: guestEditor, session: liveSession });
   usage.note("live_join");
 } else if (visit) {
