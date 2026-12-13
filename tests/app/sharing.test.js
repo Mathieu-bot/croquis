@@ -1,6 +1,7 @@
 // The owner's side of share links: what a guest does reaches the drawing, and only where it should.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fc from "fast-check";
 import { createSharing } from "../../src/app/sharing.js";
 import { createSpaceRecords } from "../../src/app/space-records.js";
 import { createSpaceStorage } from "../../src/app/space-storage.js";
@@ -34,9 +35,9 @@ function setup() {
     await settle();
   };
   // The same person on another device: the same repository, nothing remembered of the links.
-  const device = () => createSharing({
+  const device = (kept = { load: () => ({}), save: () => {}, drop: () => {} }) => createSharing({
     storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
-    bases: { load: () => ({}), save: () => {}, drop: () => {} }, onPulled: () => {}, onError: (err) => errors.push(err),
+    bases: kept, onPulled: () => {}, onError: (err) => errors.push(err),
   });
   return { server, fake, sharing, guest, read, sync, settle, errors, bases, device };
 }
@@ -233,4 +234,32 @@ test("a drawing that went missing is still brought back from its view-only link"
   await s.sync();
   assert.deepEqual(s.errors, []);
   assert.equal(s.fake.textAt(PLAN), "v1");
+});
+
+test("whatever two devices do, a view-only link never writes the drawing", async () => {
+  const step = fc.record({
+    device: fc.nat(1),
+    op: fc.constantFrom("save", "write", "sync", "forget"), // save publishes; write is an assistant or a closed tab
+    text: fc.constantFrom("v1", "v2", "v3"),
+  });
+  await fc.assert(fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
+    const s = setup();
+    const memory = new Map();
+    const second = s.device({ load: (id) => structuredClone(memory.get(id) ?? {}), save: (id, base) => memory.set(id, base), drop: (id) => memory.delete(id) });
+    const record = await s.sharing.create(PLAN, { mode: "read" });
+    await second.load();
+    let written = "v1";
+    for (const { device, op, text } of steps) {
+      const sharing = [s.sharing, second][device];
+      if (op === "save" || op === "write") s.fake.externalWrite(PLAN, (written = text));
+      if (op === "save") sharing.saved(PLAN);
+      if (op === "sync") await sharing.refresh({ all: true });
+      if (op === "forget") [s.bases, memory][device].clear();
+      await s.settle();
+      assert.equal(s.fake.textAt(PLAN), written);
+    }
+    await s.sync();
+    assert.deepEqual(await s.read(record), { "plan.excalidraw": written });
+    assert.deepEqual([s.errors, s.fake.paths().filter((p) => p.includes("conflit"))], [[], []]);
+  }), { numRuns: 100 });
 });
