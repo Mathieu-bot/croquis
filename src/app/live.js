@@ -6,7 +6,7 @@ const MAX_SEALED = 1_000_000; // under the relay's 1 MiB a message
 const BATCH = 300_000; // characters of elements, or of one image, a message: under the limit even uncompressed
 const MAX_PARTS = 30; // about 9 MB of image, above what the editor accepts
 const MAX_ARRIVING = 20; // images half received at once
-const SIGNED = ["scene", "file", "end", "slide", "laser"]; // only holders of the private key may edit, end or present
+const SIGNED = ["scene", "file", "end", "slide", "laser"]; // only holders of the private key may edit; the host's presenter key presents and ends
 const PRESENTATION = ["slide", "laser"];
 const stamp = (element) => `${element.version}:${element.versionNonce}`;
 // What others send is theirs to forge: only well-formed values reach the editor.
@@ -31,12 +31,29 @@ export function createLiveSession({ live, cipher, editor, onPresentation = () =>
   let current = null; // a session that stopped never touches the editor again: it may show another drawing
 
   const context = (s) => `live/${s.room}`;
+  const helloContext = (s) => `${context(s)}/hello`;
+
+  // A hello's write and host claims decide who gives the drawing and who may end the session: each is bound to
+  // its sender and the room by the key that grants it, so a viewer cannot claim either. An older room has no
+  // keys to check against: its hello stays unsigned and trusted as before.
+  async function helloProofs(s) {
+    if (!s.pub || !s.me) return undefined;
+    const claims = new TextEncoder().encode(`${s.me}:${s.write === true}:${s.host === true}`);
+    const sign = (key) => cipher.sign(key, helloContext(s), claims);
+    const host = s.presentPriv ?? s.priv; // an older room has no presenter key: its editing key stood for the host
+    return {
+      ...(s.write && s.priv && { write: await sign(s.priv) }),
+      ...(s.host && host && { host: await sign(host) }),
+    };
+  }
 
   // Sent in the order asked, whatever each one takes to seal.
   // The sealed bytes of a message; the ones that change the drawing carry a signature when the room has a signer.
   async function pack(s, message) {
     const presenting = PRESENTATION.includes(message.type);
-    const body = presenting ? { ...message, me: s.me } : message; // bound to its sender: a copied frame replayed by someone else is refused
+    const body = message.type === "hello"
+      ? { ...message, write: s.write === true, host: s.host === true, proofs: await helloProofs(s) }
+      : presenting ? { ...message, me: s.me } : message; // bound to its sender: a copied frame replayed by someone else is refused
     const bytes = new TextEncoder().encode(JSON.stringify(body));
     const priv = presenting ? s.presentPriv : s.priv;
     const signed = SIGNED.includes(message.type) && priv ? new TextEncoder().encode(JSON.stringify({ ...body, sig: await cipher.sign(priv, context(s), bytes) })) : bytes;
@@ -98,10 +115,17 @@ export function createLiveSession({ live, cipher, editor, onPresentation = () =>
       s.presenter = from;
       onPresentation({ type: "laser", x, y });
     },
-    hello: (s, peer, { name, host, write }) => {
+    hello: async (s, peer, { name, host, write, proofs }, from) => {
       peer.name = String(name).slice(0, 40);
-      peer.host = host === true;
-      peer.write = write !== false;
+      if (!s.pub) {
+        peer.host = host === true;
+        peer.write = write !== false;
+      } else {
+        const claims = new TextEncoder().encode(`${from}:${write === true}:${host === true}`);
+        const proven = async (pub, signature) => Boolean(pub && typeof signature === "string" && (await cipher.verify(pub, helloContext(s), claims, signature)));
+        peer.write = write === true && await proven(s.pub, proofs?.write);
+        peer.host = host === true && await proven(s.presentPub ?? s.pub, proofs?.host);
+      }
       publish(s);
       tellState(s);
     },
@@ -162,7 +186,7 @@ export function createLiveSession({ live, cipher, editor, onPresentation = () =>
     }
     if (presenting && message.me !== from) return; // a genuine frame copied to another member's socket is refused
     const peer = s.peers.get(from);
-    if (current === s && peer) handlers[message?.type]?.(s, peer, message, from);
+    if (current === s && peer) await handlers[message?.type]?.(s, peer, message, from);
   }
 
   const events = {
@@ -183,7 +207,8 @@ export function createLiveSession({ live, cipher, editor, onPresentation = () =>
       hello(s, id);
       if (s.slide !== null) send(s, { type: "slide", n: s.slide }, id);
       // The oldest of those who can write gives the newcomer the drawing, so it is sent once.
-      const writers = s.order.filter((other) => (other === s.me ? s.write : s.peers.get(other)?.write !== false));
+      // In a signed room only a proven writer counts: one not heard from yet is not taken for one.
+      const writers = s.order.filter((other) => (other === s.me ? s.write : s.pub ? s.peers.get(other)?.write === true : s.peers.get(other)?.write !== false));
       if (s.write && writers[0] === s.me) {
         const elements = editor.liveElements();
         queueScene(s, elements, id);
