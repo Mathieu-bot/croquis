@@ -451,6 +451,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     async exportPicture(json, type) {
       const scene = await parse(json);
       const elements = scene.elements.filter((el) => !el.isDeleted);
+      if (!elements.length) throw new UserError("error.emptyExport");
       const config = { padding: 8, canvasBackgroundColor: scene.appState.viewBackgroundColor, ...(type === "png" && { scale: 2 }) }; // sharper than the screen
       const picture = await loaded.exportScene({ type, data: { elements, appState: scene.appState, files: scene.files }, config });
       if (type === "png") return picture;

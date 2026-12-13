@@ -26,3 +26,8 @@ test("an exported picture carries the drawing's fonts and its background", async
   }
   assert.equal(asked[1].config.scale, 2);
 });
+
+test("a drawing with nothing on it says so instead of saving a blank file", async () => {
+  const libraries = Promise.resolve({ loadFromBlob: async (blob) => JSON.parse(await blob.text()), exportScene: async () => assert.fail("nothing to draw") });
+  await assert.rejects(createEditor({ libraries }).exportPicture(scene([{ id: "b", isDeleted: true }]), "png"), /error\.emptyExport/);
+});
