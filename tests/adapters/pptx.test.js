@@ -62,3 +62,11 @@ test("notes are escaped, and the pictures are intact", () => {
   assert.ok(notes.includes("a &lt; b &amp; &quot;c&quot;") && notes.includes("second line"));
   assert.deepEqual([...files.get("ppt/media/image1.jpg")], [0xff, 0xd8, 7, 0xff, 0xd9]);
 });
+
+test("a slide of another shape keeps it, centred, instead of being stretched", () => {
+  const files = readZip(buildPptx([{ ...picture(1), width: 1600, height: 900 }, { ...picture(2), width: 900, height: 900 }, { ...picture(3), width: 3200, height: 900 }]));
+  const placed = (n) => text(files.get(`ppt/slides/slide${n}.xml`)).match(/<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/).slice(1).map(Number);
+  assert.deepEqual(placed(1), [0, 0, 12192000, 6858000]);
+  assert.deepEqual(placed(2), [2667000, 0, 6858000, 6858000]);
+  assert.deepEqual(placed(3), [0, 1714500, 12192000, 3429000]);
+});

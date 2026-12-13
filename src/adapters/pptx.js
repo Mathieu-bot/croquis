@@ -1,4 +1,4 @@
-// A PowerPoint file: one full-size picture a slide, with the speaker's notes. Written by hand on top of zip.js.
+// A PowerPoint file: one picture a slide, with the speaker's notes. Written by hand on top of zip.js.
 import { buildZip } from "./zip.js";
 
 const WIDTH = 12192000; // EMU: a 13.33 inch wide slide
@@ -48,7 +48,10 @@ export function buildPptx(slides) {
 
   slides.forEach((slide, i) => {
     const n = i + 1;
-    const picture = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${WIDTH}" cy="${height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    // As large as the page allows, centred: the page takes the first slide's shape, the others keep theirs.
+    const scale = Math.min(WIDTH / slide.width, height / slide.height);
+    const [cx, cy] = [Math.round(slide.width * scale), Math.round(slide.height * scale)];
+    const picture = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round((WIDTH - cx) / 2)}" y="${Math.round((height - cy) / 2)}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
     add(`ppt/slides/slide${n}.xml`, `${XML}<p:sld ${NS}>${tree(picture)}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     add(`ppt/slides/_rels/slide${n}.xml.rels`, relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "image", `../media/image${n}.jpg`], ...(withNotes[i] ? [["rId3", "notesSlide", `../notesSlides/notesSlide${n}.xml`]] : [])]));
     add(`ppt/media/image${n}.jpg`, slide.jpeg);
