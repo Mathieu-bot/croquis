@@ -73,7 +73,10 @@ export async function mirror({ space, storage, view, base, deletes = true, oneWa
     const copySha = await writeFile(copy, mine, undefined);
     track(docId, path, docs.get(docId).version, await writeFile(path, theirs, files.get(path)));
     result.conflicts++;
+    // Noted until the space has it: a sending that fails is taken up by the next run, even for a file the view hides.
+    track(`new:${copy}`, copy, 0, copySha);
     await writeDoc(view.toDoc(copy) ?? copy.slice(copy.lastIndexOf("/") + 1), mine, undefined, copy, copySha);
+    delete base[`new:${copy}`];
   }
 
   // A document this storage does not know yet.
@@ -100,9 +103,13 @@ export async function mirror({ space, storage, view, base, deletes = true, oneWa
       writeDoc(view.toDoc(path) ?? docs.get(docId)?.path, await storage.read(files.get(path)), docSha(docId), path, files.get(path)),
     both: ({ docId, path }) => keepBoth(docId, path),
     async recreate({ docId, path }) {
+      const name = view.toDoc(path) ?? path.slice(path.lastIndexOf("/") + 1);
+      const waiting = docId.startsWith("new:"); // a conflict copy still to be sent
+      if (waiting && [...docs.values()].some((d) => d.path === name)) return void delete base[docId]; // only the reply was lost
       if (base[docId].version) retire(docId, versionOf(docId));
-      else delete base[docId];
-      await writeDoc(view.toDoc(path) ?? path.slice(path.lastIndexOf("/") + 1), await storage.read(files.get(path)), undefined, path, files.get(path));
+      else if (!waiting) delete base[docId];
+      await writeDoc(name, await storage.read(files.get(path)), undefined, path, files.get(path));
+      if (waiting) delete base[docId];
     },
     async deleteDoc({ docId, path }) {
       const removed = await space.remove(path, docSha(docId));
