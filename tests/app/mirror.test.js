@@ -51,7 +51,7 @@ async function setup(files = {}) {
     },
     files: () => Object.fromEntries(fake.paths().map((p) => [p.slice(DIR.length), fake.textAt(p)])),
   };
-  return { server, id, fake, base, sync, them, mine };
+  return { server, id, key, fake, base, sync, them, mine };
 }
 
 const sameOnBothSides = async ({ mine, them }, expected) => {
@@ -279,4 +279,24 @@ test("a conflict copy whose sending failed reaches the guests later, whatever th
     assert.deepEqual(texts.sort(), ["mine", "theirs"], lost);
     assert.equal(fake.paths().length, 3, lost); // the drawing, the new copy, the old one
   }
+});
+
+test("a copy the server keeps refusing holds nothing else back, and is forgotten once its file is gone", async () => {
+  const s = await setup({ a: "a1" });
+  await s.sync();
+  const gone = `${DIR}a (conflit 2020-01-01 00h00m00s).excalidraw`;
+  const stuck = `${DIR}refused.excalidraw`;
+  s.fake.externalWrite(stuck, "too big");
+  s.base[`new:${stuck}`] = { path: stuck, version: 0, sha: "x" };
+  s.base[`new:${gone}`] = { path: gone, version: 0, sha: "x" };
+  await s.them.set("theirs", "t1");
+  const real = createSpaceStorage;
+  const space = () => {
+    const inner = real({ spaces: s.server.client("alice"), cipher, space: { id: s.id, key: s.key } });
+    return { ...inner, write: async (path, ...args) => { if (path === at("refused")) throw new Error("quota_full"); return inner.write(path, ...args); } };
+  };
+  await assert.rejects(mirror({ space: space(), storage: s.fake.storage, view, base: s.base }), /quota_full/);
+  assert.equal(s.mine.files()[at("theirs")], "t1");
+  assert.ok(!(`new:${gone}` in s.base));
+  assert.ok(`new:${stuck}` in s.base);
 });

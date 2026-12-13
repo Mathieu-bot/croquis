@@ -130,12 +130,19 @@ export async function mirror({ space, storage, view, base, deletes = true, oneWa
     },
   };
 
+  // A copy still to be sent whose file is gone is forgotten: a file restored later is not sent on its own.
+  for (const id of Object.keys(base)) if (id.startsWith("new:") && !files.has(base[id].path)) delete base[id];
+
+  let refused = null; // a waiting copy the space will not take (full, too large) must not hold back the rest
   for (const action of planSync(base, docs, gone, files, (path) => view.toDoc(path) !== null, deletes)) {
     try {
       await steps[action.type](action);
     } catch (err) {
-      if (!(err instanceof ConflictError)) throw err; // changed under us: the next run sees it
+      if (err instanceof ConflictError) continue; // changed under us: the next run sees it
+      if (!action.docId?.startsWith("new:")) throw err;
+      refused = err;
     }
   }
+  if (refused) throw refused;
   return result;
 }
