@@ -18,7 +18,7 @@ import { createMeter } from "./adapters/meter.js";
 import { createCallBar } from "./ui/call.js";
 import { createChime } from "./adapters/chime.js";
 import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
-import { askName } from "./ui/guest.js";
+import { askName, guestName } from "./ui/guest.js";
 import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
 import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
@@ -314,13 +314,14 @@ const workspace = createWorkspace({
 const previews = createPreviewCache();
 
 let visitorPanel = null; // the comments of a share link
+let visitorSlides = null; // the read-only slides of a share link
 const visit = viewLink(); // opened through a share link: only that drawing, with no account
 const remoteInvite = relaySocket.available ? remoteLink() : null; // opened as a presentation remote: a phone's screen, no account
 const liveInvite = relaySocket.available ? liveLink() : null; // opened to draw together: the room's drawing, with no account
 aiDialog = createAiDialog({ providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, model: p.model })), ask: askAi, webPrompt, readAnswer, editor });
 const phoneRemote = createRemote({ live: relaySocket, cipher });
 const presentation = createPresentation({ editor });
-slidesPanel = createPresentationPanel({
+slidesPanel = visit || liveInvite || remoteInvite ? null : createPresentationPanel({
   presentation,
   onSlide: (n) => { liveControls?.stop(); liveSession?.slide(n); },
   laser: () => liveControls?.active,
@@ -339,7 +340,7 @@ slidesPanel = createPresentationPanel({
 // This one shows only links this account created (app/sharing.js), so signed in it may delete; the server checks again.
 const commentThreads = createComments({ spaces, cipher });
 counted(commentThreads, "add", "comment");
-const comments = visit ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true, me: () => openRepo?.split("/")[0] ?? "" });
+const comments = visit || liveInvite ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true, me: () => openRepo?.split("/")[0] ?? "" });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
 function showHome() {
@@ -510,7 +511,7 @@ liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket
   editor.redraw();
 } });
 if (liveSession) wireLivePresentation(editor);
-const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, available: relaySocket.available, onChange: () => {
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, commentSpaces: (path) => sharing.commentSpaces(path), available: relaySocket.available, onChange: () => {
   editor.redraw();
   if (presentation.active) liveSession?.slide(presentation.position().number - 1); // sharing while presenting starts the guests on the slide on screen
 } });
@@ -610,8 +611,22 @@ if (remoteInvite) {
     getTheme: currentTheme,
     onThemeChange: saveAndApplyTheme,
     onSceneChange: () => liveSession.changed(),
+    tabs: sideTabs(() => visitorPanel, () => null),
       live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
   });
+  // The share links of the drawing travel with the room: a guest reads and adds comments where the link allows.
+  if (liveInvite.comments?.length) {
+    const guestSpaces = createServerClient({ getTicket: () => session.ticket().catch(() => null) });
+    let guestLogin = "";
+    guestSpaces.me().then(({ login }) => {
+      guestLogin = login;
+      visitorPanel?.refresh();
+    }).catch(() => {});
+    const guestComments = createComments({ spaces: guestSpaces, cipher });
+    counted(guestComments, "add", "comment");
+    visitorPanel = createCommentsPanel({ comments: guestComments, editor: guestEditor, signedIn: () => session.signedIn, me: () => guestLogin || guestName() });
+    visitorPanel.show(liveInvite.comments);
+  }
   wireLivePresentation(guestEditor);
   liveSession = createLiveSession({ live: relaySocket, cipher, editor: guestEditor, onPresentation: (message) => livePresentation.receive(message), onState: (state) => showLiveState(state, true), onClosed: showLiveEnd });
   joinLive({ link: liveInvite, editor: guestEditor, session: liveSession });
@@ -636,7 +651,11 @@ if (remoteInvite) {
     },
     cipher,
     clock: systemClock,
-    makeEditor: (onSceneChange) => createEditor({ tabs: sideTabs(() => visitorPanel, () => null), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange }),
+    makeEditor: (onSceneChange) => {
+      const visitorEditor = createEditor({ tabs: sideTabs(() => visitorPanel, () => visitorSlides), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange });
+      visitorSlides = createPresentationPanel({ presentation: createPresentation({ editor: visitorEditor }), editor: visitorEditor, readOnly: true });
+      return visitorEditor;
+    },
   });
 } else {
   setupSignIn(() => signIn.signIn());

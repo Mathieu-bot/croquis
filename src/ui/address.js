@@ -30,11 +30,16 @@ export function liveLink() {
   const params = new URLSearchParams(location.hash.slice(1));
   const [room, token, key, pub, priv] = (params.get("live") ?? "").split(",");
   const presentPub = params.get("present");
+  // The share links that take comments travel with the room, so a guest can read and add them too.
+  const comments = (params.get("comments") ?? "").split(";").filter(Boolean).map((entry) => {
+    const [id, key, policy] = entry.split(".");
+    return { id, key, comments: policy };
+  }).filter((space) => /^[\w-]{1,64}$/.test(space.id) && /^[\w-]{20,128}$/.test(space.key ?? "") && ["anyone", "signed-in"].includes(space.comments));
   const signed = pub !== undefined; // a link with the public key is of a signed room: with the private one too, it may edit
   const sound = /^[\w-]{22}$/.test(room) && /^\d+\.[\w-]{43}$/.test(token ?? "") && /^[\w-]{20,128}$/.test(key ?? "")
     && (!signed || /^[\w-]{86,90}$/.test(pub)) && (priv === undefined || /^[\w-]{100,300}$/.test(priv))
     && (presentPub === null || (signed && /^[\w-]{86,90}$/.test(presentPub)));
-  return sound ? { room, token, key, ...(signed && { pub }), ...(priv !== undefined && { priv }), ...(presentPub !== null && { presentPub }) } : null;
+  return sound ? { room, token, key, ...(signed && { pub }), ...(priv !== undefined && { priv }), ...(presentPub !== null && { presentPub }), ...(comments.length && { comments }) } : null;
 }
 
 /** The remote this page was opened with ("#remote=<room>,<pass>,<key>"), or null. */

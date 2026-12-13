@@ -14,7 +14,7 @@ const PLAY = "M8 5l11 7-11 7z";
  * @param {import("../ports/editor.js").Editor} deps.editor
  * @param {{ available: boolean, open: () => Promise<{ room: string, token: string, key: string }>, host: Function, address: (link: object) => string, qr: (text: string) => Promise<SVGElement>, copy: (text: string) => HTMLElement }} [deps.phone]   the phone remote: absent when there is no relay
  */
-export function createPresentationPanel({ presentation, editor, phone, onSlide = () => {}, laser = () => false, onStop = () => {} }) {
+export function createPresentationPanel({ presentation, editor, phone, onSlide = () => {}, laser = () => false, onStop = () => {}, readOnly = false }) {
   const pictures = new Map(); // slide id → { version, svg }
   let shown = ""; // what the list on screen is made from
   let sleep = 0;
@@ -70,40 +70,45 @@ export function createPresentationPanel({ presentation, editor, phone, onSlide =
     number.textContent = String(slide.number);
     open.append(thumb, number);
     open.addEventListener("click", () => editor.showSlide(slide.id));
-    open.draggable = true; // by its picture, so that the text fields below can still be selected
-    open.addEventListener("dragstart", (e) => {
-      e.dataTransfer.setData("text/plain", String(index));
-      e.dataTransfer.effectAllowed = "move";
-      dragged = { id: slide.id, index };
-    });
-    open.addEventListener("dragend", () => (dragged = null));
-    item.addEventListener("dragover", (e) => {
-      if (!dragged || dragged.id === slide.id) return;
-      e.preventDefault();
-      item.dataset.drop = dragged.index < index ? "after" : "before";
-    });
-    item.addEventListener("dragleave", () => delete item.dataset.drop);
-    item.addEventListener("drop", (e) => {
-      e.preventDefault();
-      e.stopPropagation(); // the editor would try to open what is dropped
-      delete item.dataset.drop;
-      if (!dragged) return;
-      const { id, index: from } = dragged;
-      dragged = null;
-      editor.moveSlide(id, index - from);
-      renderList();
-    });
+    open.draggable = !readOnly; // by its picture, so that the text fields below can still be selected
+    if (!readOnly) {
+      open.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/plain", String(index));
+        e.dataTransfer.effectAllowed = "move";
+        dragged = { id: slide.id, index };
+      });
+      open.addEventListener("dragend", () => (dragged = null));
+      item.addEventListener("dragover", (e) => {
+        if (!dragged || dragged.id === slide.id) return;
+        e.preventDefault();
+        item.dataset.drop = dragged.index < index ? "after" : "before";
+      });
+      item.addEventListener("dragleave", () => delete item.dataset.drop);
+      item.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // the editor would try to open what is dropped
+        delete item.dataset.drop;
+        if (!dragged) return;
+        const { id, index: from } = dragged;
+        dragged = null;
+        editor.moveSlide(id, index - from);
+        renderList();
+      });
+    }
     const name = document.createElement("input");
     name.className = "slide-name";
     name.value = slide.name ?? "";
     name.placeholder = t("slides.default", { number: slide.number });
     name.maxLength = 100;
+    name.readOnly = readOnly;
     name.setAttribute("aria-label", t("slides.name"));
     name.addEventListener("blur", () => name.value.trim() !== (slide.name ?? "") && editor.renameSlide(slide.id, name.value.trim()));
     const up = action("slide-up", "slides.moveUp", "M6 15l6-6 6 6", () => move(slide, -1, "slide-up"));
     up.disabled = index === 0;
+    up.hidden = readOnly;
     const down = action("slide-down", "slides.moveDown", "M6 9l6 6 6-6", () => move(slide, 1, "slide-down"));
     down.disabled = index === all.length - 1;
+    down.hidden = readOnly;
     const row = document.createElement("div");
     row.className = "slide-row";
     row.append(name, up, down, action("slide-play", "slides.fromHere", PLAY, () => start(index)));
@@ -112,6 +117,7 @@ export function createPresentationPanel({ presentation, editor, phone, onSlide =
     notes.rows = 2;
     notes.value = slide.notes;
     notes.placeholder = t("slides.notesHint");
+    notes.readOnly = readOnly;
     notes.setAttribute("aria-label", t("slides.notes"));
     let kept = slide.notes;
     let pause = 0;
@@ -137,6 +143,7 @@ export function createPresentationPanel({ presentation, editor, phone, onSlide =
     const slides = editor.slides();
     $("slideEmpty").hidden = slides.length > 0;
     $("slideActions").hidden = slides.length === 0;
+    $("slideCreate").hidden = readOnly;
     $("slideMore").disabled = slides.length === 0; // kept in place, so that "Create slide" does not move
     const signature = JSON.stringify(slides.map((s) => [s.id, s.name, s.version, s.notes]));
     if (signature === shown) return;
@@ -234,7 +241,8 @@ export function createPresentationPanel({ presentation, editor, phone, onSlide =
   $("presentExit").addEventListener("click", stop);
   $("presentStart").addEventListener("click", () => start(0));
 
-  $("slideCreate").addEventListener("click", () => {
+  $("slideCreate").hidden = readOnly;
+  if (!readOnly) $("slideCreate").addEventListener("click", () => {
     $("slideError").textContent = "";
     try {
       editor.addSlide(t("slides.default", { number: editor.slides().length + 1 }));

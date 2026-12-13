@@ -8,7 +8,10 @@ import { showDrawingTitle } from "./editor-chrome.js";
 import { showView, showLoading } from "./screens.js";
 import { t } from "./i18n.js";
 
-export const liveAddress = ({ room, token, key, pub, priv, presentPub }) => `${location.origin}/#live=${[room, token, key, pub, priv].filter(Boolean).join(",")}${presentPub ? `&present=${presentPub}` : ""}`;
+export const liveAddress = ({ room, token, key, pub, priv, presentPub, comments }) => {
+  const shared = (comments ?? []).map((space) => `${space.id}.${space.key}.${space.comments}`).join(";"); // the links that take comments, so a guest can add them too
+  return `${location.origin}/#live=${[room, token, key, pub, priv].filter(Boolean).join(",")}${presentPub ? `&present=${presentPub}` : ""}${shared ? `&comments=${shared}` : ""}`;
+};
 /** The same room, for someone who may only look: the private key stays out. */
 export const liveViewAddress = ({ priv, ...room }) => liveAddress(room);
 
@@ -33,7 +36,7 @@ export function showLiveState({ online, hostHere }, guest) {
  * @param {boolean} deps.available
  * @param {() => void} deps.onChange   the session started or stopped
  */
-export function createLivePanel({ session, openRoom, newKey, newSigner, openPath, available, onChange }) {
+export function createLivePanel({ session, openRoom, newKey, newSigner, openPath, commentSpaces, available, onChange }) {
   let path = null; // the drawing the dialog is about
   let room = null; // the one being drawn in
 
@@ -67,6 +70,14 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
   $("tabLink").addEventListener("click", () => showTab(false));
   $("tabLive").addEventListener("click", () => showTab(true));
 
+  // One comment space travels with the room: the most open link of the drawing. Attaching every link would hand
+  // the live guests the keys of share links meant for someone else.
+  const commentSpace = (drawing) => {
+    const spaces = (commentSpaces?.(drawing) ?? []).filter((space) => space.kind === "share" && space.comments !== "off");
+    const chosen = spaces.find((space) => space.comments === "anyone") ?? spaces.find((space) => space.comments === "signed-in");
+    return chosen ? [{ id: chosen.id, key: chosen.key, comments: chosen.comments }] : [];
+  };
+
   $("liveStart").addEventListener("click", () => runBusy($("liveStart"), t("live.starting"), async () => {
     const asked = path;
     $("liveError").textContent = "";
@@ -74,7 +85,7 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
       // A new room every time: an old one may still hold another drawing's guests, whose scene would merge in here.
       const { publicKey, privateKey } = await newSigner();
       const presenter = await newSigner(); // its private key stays here, never in either invitation
-      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey, presentPub: presenter.publicKey, presentPriv: presenter.privateKey };
+      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey, presentPub: presenter.publicKey, presentPriv: presenter.privateKey, comments: commentSpace(asked) };
       if (openPath() !== asked) return; // another drawing by now: it is not the one to share
       room = next;
       const name = nameToWear();
