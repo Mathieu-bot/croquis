@@ -76,3 +76,14 @@ test("opening a room needs a signed-in account, thirty a day at most", async () 
   for (let i = 1; i < 30; i++) assert.equal((await open(ours)).status, 201);
   assert.equal((await open(ours)).status, 429);
 });
+
+test("the voice call has a room of its own, opened with the same pass", async () => {
+  const reached = [];
+  const env = { LIVE_SECRET: SECRET, ROOMS: { idFromName: (name) => name, get: (name) => ({ fetch: async () => (reached.push(name), new Response(null)) }) } };
+  const token = await signRoom(SECRET, ID);
+  const call = (path) => worker.fetch(new Request(`https://relay.example${path}`, { headers: { Upgrade: "websocket", Origin: "https://skizz.pages.dev", "Sec-WebSocket-Protocol": `skizz, ${token}` } }), env);
+  await call(`/room/${ID}`);
+  await call(`/room/${ID}/call`);
+  assert.equal((await call(`/room/${ID}/other`)).status, 404);
+  assert.deepEqual(reached, [ID, `${ID}/call`]);
+});
