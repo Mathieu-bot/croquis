@@ -107,7 +107,7 @@ editorLibraries.then(({ languages }) => showLanguages(languages), () => {});
 // The GitHub storage is created at sign-in; everything else keeps this stable handle to it,
 // so a new sign-in (after an ended session) keeps the open drawing and its unsaved edits.
 let github = null;
-const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt"].map((op) => [op, (...args) => github[op](...args)]));
+const storage = Object.fromEntries(["list", "lastModified", "read", "write", "apply", "history", "readAt", "deletions", "filesAt", "resolve"].map((op) => [op, (...args) => github[op](...args)]));
 
 // Page views counted by Cloudflare, without a cookie, unless the browser asks not to be tracked (TRUST.md).
 startWebAnalytics({ doNotTrack: navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true });
