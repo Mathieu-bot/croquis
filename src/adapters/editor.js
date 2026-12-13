@@ -159,7 +159,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     if (type === "svg") return ownIds(await loaded.exportScene({ type: "svg", data, config: { exportingFrame: frame, padding: 0, skipInliningFonts: true, maxWidthOrHeight: width } }), id);
     const blob = await loaded.exportScene({ type: "jpeg", data, config: { exportingFrame: frame, padding: 0, maxWidthOrHeight: width, canvasBackgroundColor: appState.viewBackgroundColor, quality: 0.9 } });
     const picture = await createImageBitmap(blob);
-    return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height };
+    return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height, background: appState.viewBackgroundColor };
   }
 
   // Where something new of this size goes: under what the drawing holds, or in the middle of the view when empty.

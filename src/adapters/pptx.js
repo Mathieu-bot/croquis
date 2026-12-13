@@ -15,7 +15,7 @@ const line = '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFil
 const theme = (name) => `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${name}"><a:themeElements><a:clrScheme name="Skizz"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1E1E2E"/></a:dk2><a:lt2><a:srgbClr val="F1F3F5"/></a:lt2><a:accent1><a:srgbClr val="6965DB"/></a:accent1><a:accent2><a:srgbClr val="FF8787"/></a:accent2><a:accent3><a:srgbClr val="69DB7C"/></a:accent3><a:accent4><a:srgbClr val="FCC419"/></a:accent4><a:accent5><a:srgbClr val="4DABF7"/></a:accent5><a:accent6><a:srgbClr val="FFA94D"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="Skizz"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Skizz"><a:fillStyleLst>${fill}${fill}${fill}</a:fillStyleLst><a:lnStyleLst>${line}${line}${line}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>${fill}${fill}${fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
 
 /**
- * @param {{ jpeg: Uint8Array, width: number, height: number, notes?: string }[]} slides
+ * @param {{ jpeg: Uint8Array, width: number, height: number, background?: string, notes?: string }[]} slides
  * @returns {Uint8Array}
  */
 export function buildPptx(slides) {
@@ -52,7 +52,9 @@ export function buildPptx(slides) {
     const scale = Math.min(WIDTH / slide.width, height / slide.height);
     const [cx, cy] = [Math.round(slide.width * scale), Math.round(slide.height * scale)];
     const picture = `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${Math.round((WIDTH - cx) / 2)}" y="${Math.round((height - cy) / 2)}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
-    add(`ppt/slides/slide${n}.xml`, `${XML}<p:sld ${NS}>${tree(picture)}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+    const [, colour] = slide.background?.match(/^#([0-9a-f]{6})$/i) ?? []; // behind the picture, where it does not reach
+    const page = colour ? tree(picture).replace("<p:cSld>", `<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${colour}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`) : tree(picture);
+    add(`ppt/slides/slide${n}.xml`, `${XML}<p:sld ${NS}>${page}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     add(`ppt/slides/_rels/slide${n}.xml.rels`, relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "image", `../media/image${n}.jpg`], ...(withNotes[i] ? [["rId3", "notesSlide", `../notesSlides/notesSlide${n}.xml`]] : [])]));
     add(`ppt/media/image${n}.jpg`, slide.jpeg);
     if (!withNotes[i]) return;
