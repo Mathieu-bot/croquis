@@ -17,7 +17,10 @@ export function createLibrary({ storage, engine, onError }) {
   let loading = null; // the items as stored, once asked for
   let sha; // the version they came from
   let stored = ""; // their signature
-  let known = []; // their ids, to tell a shape removed here from one added elsewhere
+  let kept = []; // the items as last read or written
+  let held = new Set(); // the ids this editor was given or reported: one missing next time was removed here
+  const removed = new Set(); // removed here and not written yet
+  let latest = null; // the editor's last word
 
   async function read() {
     const { entries } = await storage.list();
@@ -34,24 +37,33 @@ export function createLibrary({ storage, engine, onError }) {
 
   function remember(items) {
     stored = signature(items);
-    known = items.map((i) => i.id);
+    kept = items;
   }
 
-  // Another device changed the library meanwhile: its new shapes are kept, and what was removed here stays removed.
+  // What is stored and was never removed here stays, even unknown to this editor: another device added it.
   async function save(items) {
+    const mine = new Set(items.map((i) => i.id));
+    const gone = [...removed];
+    const merged = () => [...items, ...kept.filter((i) => !mine.has(i.id) && !gone.includes(i.id))];
     try {
-      await write(items);
+      if (signature(merged()) !== stored) await write(merged());
     } catch (err) {
       if (!(err instanceof ConflictError)) throw err;
-      const mine = new Set(items.map((i) => i.id));
-      const removed = new Set(known.filter((id) => !mine.has(id)));
-      await write([...items, ...(await read()).filter((i) => !mine.has(i.id) && !removed.has(i.id))]);
+      await read();
+      await write(merged());
     }
+    for (const id of gone) if (!mine.has(id)) removed.delete(id);
+    if (latest === items) loading = Promise.resolve(kept); // the next drawing opens with all of them
   }
 
   /** The editor's library now holds `items`. */
   function changed(items) {
-    if (signature(items) === stored) return;
+    const now = new Set(items.map((i) => i.id));
+    for (const id of held) if (!now.has(id)) removed.add(id);
+    for (const id of now) removed.delete(id);
+    held = now;
+    latest = items;
+    if (!removed.size && signature(items) === stored) return;
     loading = Promise.resolve(items); // the next drawing opens with them
     engine.exclusive(() => save(items)).catch(onError);
   }
@@ -74,14 +86,20 @@ export function createLibrary({ storage, engine, onError }) {
         else console.error(err);
         return [];
       });
-      return loading;
+      return loading.then((items) => {
+        held = new Set(items.map((i) => i.id));
+        return items;
+      });
     },
     /** Another repository is in use. */
     forget() {
       loading = null;
       sha = undefined;
       stored = "";
-      known = [];
+      kept = [];
+      held = new Set();
+      removed.clear();
+      latest = null;
     },
   };
 }
