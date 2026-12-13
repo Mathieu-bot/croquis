@@ -96,3 +96,15 @@ test("a shape removed before it was written stays removed", async () => {
   await d.settle();
   assert.deepEqual(idsOf(await device(fake).library.load()), ["a"]);
 });
+
+test("a shape removed stays removed while earlier changes still wait to be written", async () => {
+  const fake = createFakeStorage();
+  const d = device(fake);
+  d.library.changed([shape("a"), shape("x")]);
+  await d.settle();
+  d.library.changed([shape("a")]);
+  d.library.changed([shape("a"), shape("x"), shape("y")]); // put back for a moment
+  d.library.changed([shape("a"), shape("y")]);
+  await d.settle();
+  assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "y"]);
+});

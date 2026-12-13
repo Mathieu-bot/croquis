@@ -52,8 +52,9 @@ export function createLibrary({ storage, engine, onError }) {
       await read();
       await write(merged());
     }
-    for (const id of gone) if (!mine.has(id)) removed.delete(id);
-    if (latest === items) loading = Promise.resolve(kept); // the next drawing opens with all of them
+    if (latest !== items) return; // a later save still needs to know what was removed
+    for (const id of gone) removed.delete(id);
+    loading = Promise.resolve(kept); // the next drawing opens with all of them
   }
 
   /** The editor's library now holds `items`. */
