@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 import { createSpaceStorage } from "../../src/app/space-storage.js";
 import { mirror } from "../../src/app/mirror.js";
+import { shareView } from "../../src/app/sharing.js";
 import { createCipher } from "../../src/adapters/crypto.js";
 import { createFakeStorage } from "../fakes/fake-storage.js";
 import { createSpaceServer, lying } from "./space-server.js";
@@ -50,7 +51,7 @@ async function setup(files = {}) {
     },
     files: () => Object.fromEntries(fake.paths().map((p) => [p.slice(DIR.length), fake.textAt(p)])),
   };
-  return { server, id, fake, base, sync, them, mine };
+  return { server, id, key, fake, base, sync, them, mine };
 }
 
 const sameOnBothSides = async ({ mine, them }, expected) => {
@@ -239,4 +240,63 @@ test("a version number that moved with the same content is not a conflict", asyn
   const { conflicts } = await s.sync();
   assert.equal(conflicts, 0);
   await sameOnBothSides(s, { [at("a")]: "a2" });
+});
+
+test("a conflict copy whose sending failed reaches the guests later, whatever the view shows; no other file does", async () => {
+  for (const lost of ["request", "reply"]) {
+    const server = createSpaceServer();
+    const spaces = server.client("alice");
+    const key = cipher.newKey();
+    const id = await spaces.create({ kind: "share", mode: "edit", writeToken: "w".repeat(43), comments: "off" });
+    const space = () => createSpaceStorage({ spaces, cipher, space: { id, key } });
+    const fake = createFakeStorage({ "w/plan.excalidraw": "v1", "w/plan (conflit 2020-01-01 00h00m00s).excalidraw": "private" });
+    const base = {};
+    let cut = false;
+    const run = () => {
+      const real = space();
+      const write = async (path, ...args) => {
+        const failing = cut && path.includes("conflit");
+        if (failing && lost === "request") throw new Error("offline");
+        const sha = await real.write(path, ...args);
+        if (failing) throw new Error("offline");
+        return sha;
+      };
+      return mirror({ space: { ...real, write }, storage: fake.storage, view: shareView("w/plan.excalidraw"), base, deletes: false, now: () => new Date(2026, 11, 1) });
+    };
+    await run();
+    const guest = space();
+    const [shared] = (await guest.list()).entries;
+    await guest.write(shared.path, "theirs", shared.sha);
+    fake.externalWrite("w/plan.excalidraw", "mine");
+    cut = true;
+    await assert.rejects(run(), /offline/);
+    cut = false;
+    await run();
+    await run();
+    const seen = space();
+    const { entries } = await seen.list();
+    const texts = await Promise.all(entries.map((e) => seen.read(e.sha)));
+    assert.deepEqual(texts.sort(), ["mine", "theirs"], lost);
+    assert.equal(fake.paths().length, 3, lost); // the drawing, the new copy, the old one
+  }
+});
+
+test("a copy the server keeps refusing holds nothing else back, and is forgotten once its file is gone", async () => {
+  const s = await setup({ a: "a1" });
+  await s.sync();
+  const gone = `${DIR}a (conflit 2020-01-01 00h00m00s).excalidraw`;
+  const stuck = `${DIR}refused.excalidraw`;
+  s.fake.externalWrite(stuck, "too big");
+  s.base[`new:${stuck}`] = { path: stuck, version: 0, sha: "x" };
+  s.base[`new:${gone}`] = { path: gone, version: 0, sha: "x" };
+  await s.them.set("theirs", "t1");
+  const real = createSpaceStorage;
+  const space = () => {
+    const inner = real({ spaces: s.server.client("alice"), cipher, space: { id: s.id, key: s.key } });
+    return { ...inner, write: async (path, ...args) => { if (path === at("refused")) throw new Error("quota_full"); return inner.write(path, ...args); } };
+  };
+  await assert.rejects(mirror({ space: space(), storage: s.fake.storage, view, base: s.base }), /quota_full/);
+  assert.equal(s.mine.files()[at("theirs")], "t1");
+  assert.ok(!(`new:${gone}` in s.base));
+  assert.ok(`new:${stuck}` in s.base);
 });

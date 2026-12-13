@@ -159,7 +159,7 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     if (type === "svg") return ownIds(await loaded.exportScene({ type: "svg", data, config: { exportingFrame: frame, padding: 0, skipInliningFonts: true, maxWidthOrHeight: width } }), id);
     const blob = await loaded.exportScene({ type: "jpeg", data, config: { exportingFrame: frame, padding: 0, maxWidthOrHeight: width, canvasBackgroundColor: appState.viewBackgroundColor, quality: 0.9 } });
     const picture = await createImageBitmap(blob);
-    return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height };
+    return { jpeg: new Uint8Array(await blob.arrayBuffer()), width: picture.width, height: picture.height, background: appState.viewBackgroundColor };
   }
 
   // Where something new of this size goes: under what the drawing holds, or in the middle of the view when empty.
@@ -446,6 +446,18 @@ export function createEditor({ libraries, container, getLanguage, getTheme, onTh
     serialize: () => loaded.serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local"),
 
     emptyDrawing: async () => (await libraries).serializeAsJSON([], {}, {}, "local"),
+
+    // A drawing as a picture file of its own, unlike the preview: its fonts inside, its background painted.
+    async exportPicture(json, type) {
+      const scene = await parse(json);
+      const elements = scene.elements.filter((el) => !el.isDeleted);
+      if (!elements.length) throw new UserError("error.emptyExport");
+      const config = { padding: 8, canvasBackgroundColor: scene.appState.viewBackgroundColor, ...(type === "png" && { scale: 2 }) }; // sharper than the screen
+      const picture = await loaded.exportScene({ type, data: { elements, appState: scene.appState, files: scene.files }, config });
+      if (type === "png") return picture;
+      picture.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      return new Blob([new XMLSerializer().serializeToString(picture)], { type: "image/svg+xml" });
+    },
 
     // An SVG preview of a drawing's content, or null when it has nothing visible.
     async renderPreview(json) {

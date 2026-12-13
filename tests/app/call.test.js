@@ -133,3 +133,19 @@ test("the call meets in its own room, never in the drawing's", async () => {
   await person(live).call.join({ room: "r", token: "t", key });
   assert.deepEqual(channels, ["call"]);
 });
+
+test("after a reconnection, the death of the old link does not take the new one with it", async () => {
+  let tell;
+  const live = { join: (name, token, onEvent) => ((tell = onEvent), { send() {}, close() {} }) };
+  const ann = person(live);
+  await ann.call.join({ room: "r", token: "t", key });
+  tell({ type: "welcome", you: "bbbbbbbb", peers: ["aaaaaaaa", "gone0000"] });
+  await until(() => ann.made.length === 2);
+  tell({ type: "welcome", you: "cccccccc", peers: ["aaaaaaaa"] }); // the socket came back
+  await until(() => ann.made.length === 3);
+  const [old, left, renewed] = ann.made;
+  assert.deepEqual([old.closed, left.closed, renewed.closed], [true, true, false]);
+  old.connectionState = "failed";
+  old.onconnectionstatechange();
+  assert.equal(renewed.closed, false);
+});

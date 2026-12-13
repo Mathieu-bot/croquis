@@ -223,6 +223,7 @@ export default {
   "error.ai.failed": "The provider answered with an error ({status}). Try again, or pick another model.",
   "error.ai.scope": "I work on your drawings: I can make a diagram, slides, sheets or a summary.",
   "error.ai.noNotes": "There is no text to read: write your notes in the drawing, or select the ones to use.",
+  "error.emptyExport": "This drawing is empty: there is nothing to export.",
   "error.ai.empty": "The answer held nothing to draw. Try rephrasing, or another model.",
   "error.ai.slow": "The provider took too long to answer. Try again, or another model.",
   "error.ai.offline": "Could not reach the provider. Check your connection.",

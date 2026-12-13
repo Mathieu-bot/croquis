@@ -223,6 +223,7 @@ export default {
   "error.ai.failed": "Le fournisseur a répondu par une erreur ({status}). Réessaie, ou choisis un autre modèle.",
   "error.ai.scope": "Je travaille sur tes dessins : je peux faire un schéma, des diapos, des fiches ou un résumé.",
   "error.ai.noNotes": "Il n’y a aucun texte à lire : écris tes notes dans le dessin, ou sélectionne celles à utiliser.",
+  "error.emptyExport": "Ce dessin est vide : rien à exporter.",
   "error.ai.empty": "La réponse ne contenait rien à dessiner. Reformule, ou essaie un autre modèle.",
   "error.ai.slow": "Le fournisseur met trop de temps à répondre. Réessaie, ou change de modèle.",
   "error.ai.offline": "Impossible de joindre le fournisseur. Vérifie ta connexion.",

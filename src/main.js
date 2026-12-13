@@ -89,8 +89,8 @@ try {
   back = "refused";
   failSignIn(err);
 }
-if (back === "handed-off") {
-  showLoading(t("login.handedOff")); // only seen if the browser keeps it open
+if (back === "handed-off" || back === "redirected") {
+  showLoading(t(back === "redirected" ? "login.stepGitHub" : "login.handedOff")); // only seen if the browser keeps it open
   await new Promise(() => {}); // start nothing else in this window
 }
 
@@ -529,6 +529,7 @@ const home = createHome({
     previews.put(sha, svg).catch((err) => console.error(err)); // only a later visit is slower without it
     return svg;
   },
+  renderPicture: async (sha, kind) => editor.exportPicture(await storage.read(sha), kind),
 });
 setupEditorChrome({ engine, askRename: dialog.askRename });
 const quickOpen = createQuickOpen({

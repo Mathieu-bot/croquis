@@ -83,7 +83,9 @@ test("when Skizz is installed nowhere, the same GitHub window goes on to the ins
   const installed = main.continueWithInstall();
   await new Promise((r) => setTimeout(r, 10));
   assert.match(w.opened.at(-1), /^page:https:\/\/github\.com\/apps\/skizz-app\/installations\/new\?state=/, "the GitHub window itself moves on");
-  w.goToCallback("c2", null); // GitHub drops the state after an install
+  w.goToCallback("dropped", null); // GitHub drops the state after an install: the window goes to ask again
+  assert.equal(await createGitHubSession(w.env()).receiveCallback(), "redirected");
+  w.goToCallback("c2", new URL(w.opened.at(-1).slice("page:".length)).searchParams.get("state"));
   assert.equal(await createGitHubSession(w.env()).receiveCallback(), "handed-off");
   assert.equal(await installed, true);
   assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "c1" }, { code: "c2" }]);
@@ -135,12 +137,22 @@ test("a return without state (GitHub drops it after an install) is accepted only
     w.advance(61 * 60 * 1000); // too old
   });
 
+});
+
+test("the code of a return without state is never used: GitHub is asked again, with this browser's state", async () => {
   const w = world();
   createGitHubSession(w.env({ openPopup: () => null, goTo: w.leavePage })).signIn({ install: true });
-  w.goToCallback("c", null);
+  w.goToCallback("someone-elses", null); // a crafted link, clicked while the install is under way
+  assert.equal(await createGitHubSession(w.env({ goTo: w.leavePage })).receiveCallback(), "redirected");
+  assert.equal(w.exchanges.length, 0);
+  assert.equal(w.url.search, "");
+  const asked = new URL(w.opened.at(-1).slice("page:".length));
+  assert.equal(asked.origin + asked.pathname, "https://github.com/login/oauth/authorize");
+  w.goToCallback("mine", asked.searchParams.get("state"));
   assert.equal(await createGitHubSession(w.env()).receiveCallback(), "signed-in");
-  w.goToCallback("c", null);
-  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /error\.foreignReturn/, "accepted once only");
+  assert.deepEqual(w.exchanges.map((e) => e.body), [{ code: "mine" }]);
+  w.goToCallback("late", null);
+  await assert.rejects(createGitHubSession(w.env()).receiveCallback(), /error\.foreignReturn/, "the sign-in is over");
 });
 
 test("a token close to expiry is renewed once, even when asked for twice at the same time", async () => {
