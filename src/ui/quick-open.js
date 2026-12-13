@@ -11,19 +11,32 @@ const MAX = 8;
  * @param {() => { path: string, name: string, folder: string }[]} deps.drawings
  * @param {{ label: () => string, run: () => void }[]} deps.actions
  */
-export function createQuickOpen({ drawings, actions }) {
+export function createQuickOpen({ drawings, actions, search }) {
   let results = [];
   let current = 0;
+  let searching = 0;
+  const drawingChoices = (found) => found.slice(0, MAX).map((d) => ({ label: d.name, hint: d.folder, run: () => navigateToDrawing(d.path) }));
 
   function choices(query) {
     const q = query.trim();
-    const found = drawings().filter((d) => matchesSearch(d, q)).slice(0, MAX).map((d) => ({ label: d.name, hint: d.folder, run: () => navigateToDrawing(d.path) }));
+    const found = drawingChoices(drawings().filter((d) => matchesSearch(d, q)));
     const doing = q ? [] : actions().map((a) => ({ label: a.label(), hint: "", run: a.run }));
     return [...found, ...doing];
   }
 
   function render() {
-    results = choices($("quickInput").value);
+    const asked = ++searching;
+    const query = $("quickInput").value;
+    results = choices(query);
+    paint();
+    if (search && query.trim()) search(drawings(), query).then((found) => {
+      if (asked !== searching) return;
+      results = drawingChoices(found);
+      paint();
+    }, () => {}); // Name results remain available if content search fails.
+  }
+
+  function paint() {
     current = Math.min(current, Math.max(results.length - 1, 0));
     const items = results.map((choice, i) => {
       const item = document.createElement("li");
@@ -55,7 +68,7 @@ export function createQuickOpen({ drawings, actions }) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       current = (current + (e.key === "ArrowDown" ? 1 : results.length - 1)) % Math.max(results.length, 1);
-      render();
+      paint();
     } else if (e.key === "Enter") {
       e.preventDefault();
       pick(current);

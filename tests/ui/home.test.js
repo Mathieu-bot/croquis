@@ -9,7 +9,7 @@ installFakeDom();
 const { createHome } = await import("../../src/ui/home.js");
 initLanguage({ getItem: () => null }, ["en"]);
 
-function homeOf(paths, { openThreads, folders = [], prefs, startPresentation } = {}) {
+function homeOf(paths, { openThreads, folders = [], prefs, startPresentation, search } = {}) {
   const { $ } = installFakeDom();
   const drawings = paths.map((path) => ({ path, name: drawingName(path), folder: folderOf(path), sha: path, modified: new Date() }));
   const home = createHome({
@@ -20,6 +20,7 @@ function homeOf(paths, { openThreads, folders = [], prefs, startPresentation } =
     openThreads,
     prefs,
     startPresentation,
+    search,
   });
   home.render();
   return { $, home };
@@ -75,4 +76,30 @@ test("sorting by name lists every drawing in one group, without a time heading",
   const { $ } = homeOf(["zeta.excalidraw", "alpha.excalidraw"], { prefs });
   assert.deepEqual($("drawings").querySelectorAll(".card-name").map((n) => n.textContent), ["alpha", "zeta"]);
   assert.equal($("drawings").querySelectorAll("h2").every((h) => h.hidden), true);
+});
+
+test("content search preserves ranked results over pins/sort and ignores stale answers", async () => {
+  const pending = [];
+  const { $, home } = homeOf(["content.excalidraw", "name.excalidraw"], {
+    prefs: { isPinned: () => true, sort: () => "name" },
+    search: (drawings, query) => new Promise((resolve) => pending.push({ drawings, query, resolve })),
+  });
+  const names = () => $("drawings").querySelectorAll(".card-name").map((n) => n.textContent);
+  $("search").value = "first";
+  home.render();
+  $("search").value = "second";
+  home.render();
+  pending[1].resolve([...pending[1].drawings].reverse());
+  await new Promise(setImmediate);
+  assert.deepEqual(names(), ["name", "content"]);
+  pending[0].resolve([]);
+  await new Promise(setImmediate);
+  assert.deepEqual(names(), ["name", "content"]);
+  $("search").value = "third";
+  home.render();
+  $("search").value = "";
+  home.render();
+  pending[2].resolve([]);
+  await new Promise(setImmediate);
+  assert.deepEqual(names(), ["content", "name"]);
 });
