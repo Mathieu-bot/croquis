@@ -1,7 +1,7 @@
 // R6: the same library on every device, and no shape lost to another device's write.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLibrary, LIBRARY_PATH } from "../../src/app/library.js";
+import { createLibrary, createVisitorLibrary, LIBRARY_PATH } from "../../src/app/library.js";
 import { createFakeStorage } from "../fakes/fake-storage.js";
 import { createManualClock, createTextEditor, createTestEngine } from "./helpers.js";
 
@@ -107,4 +107,16 @@ test("a shape removed stays removed while earlier changes still wait to be writt
   d.library.changed([shape("a"), shape("y")]);
   await d.settle();
   assert.deepEqual(idsOf(await device(fake).library.load()), ["a", "y"]);
+});
+
+test("a visitor's library is theirs, and only when signed in with a known repository", async () => {
+  const fake = createFakeStorage({ [LIBRARY_PATH]: JSON.stringify({ libraryItems: [shape("a")] }) });
+  assert.equal(createVisitorLibrary({ signedIn: false, remembered: "me/skizz-drawings", storage: fake.storage }), undefined);
+  assert.equal(createVisitorLibrary({ signedIn: true, remembered: null, storage: fake.storage }), undefined);
+  assert.equal(createVisitorLibrary({ signedIn: true, remembered: "me/skizz-drawings", storage: undefined }), undefined);
+  const library = createVisitorLibrary({ signedIn: true, remembered: "me/skizz-drawings", storage: fake.storage });
+  assert.deepEqual(idsOf(await library.load()), ["a"]);
+  library.changed([shape("a"), shape("b")]); // a shape added while visiting
+  for (let i = 0; i < 10; i++) await new Promise(setImmediate);
+  assert.match(fake.textAt(LIBRARY_PATH), /"id":"b"/);
 });

@@ -33,14 +33,22 @@ export function showLiveState({ online, hostHere }, guest) {
  * @param {() => string} deps.newKey
  * @param {() => Promise<{ publicKey: string, privateKey: string }>} deps.newSigner   keys that decide who may change the drawing
  * @param {() => string | undefined} deps.openPath   the drawing in the editor
+ * @param {(path: string) => object[]} [deps.commentSpaces]   the drawing's existing comment spaces
+ * @param {(path: string, rights: { mode: string, comments: string }) => Promise<object>} [deps.newCommentSpace]   a comment space with the chosen rights, made for the room when none fits
  * @param {boolean} deps.available
  * @param {() => void} deps.onChange   the session started or stopped
  */
-export function createLivePanel({ session, openRoom, newKey, newSigner, openPath, commentSpaces, available, onChange }) {
+export function createLivePanel({ session, openRoom, newKey, newSigner, openPath, commentSpaces, newCommentSpace, available, onChange }) {
   let path = null; // the drawing the dialog is about
   let room = null; // the one being drawn in
 
   const offered = () => available && Boolean(path) && openPath() === path;
+
+  /** What the host chose for this room, before it starts. */
+  const rights = () => ({
+    mode: $("liveMode").value === "read" ? "read" : "edit",
+    comments: ["off", "anyone", "signed-in"].includes($("liveComments").value) ? $("liveComments").value : "anyone",
+  });
 
   /** The dialog holds both ways of sharing, one tab each; live only for the drawing in the editor. */
   function showTab(live) {
@@ -57,12 +65,19 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
     $("liveStop").hidden = !session.active;
     $("liveFacts").hidden = session.active;
     $("liveOn").hidden = !session.active;
+    // The rights are fixed once the room exists: its links and its comments were made with them.
+    $("liveMode").disabled = session.active;
+    $("liveComments").disabled = session.active;
+    $("liveModeCard").disabled = session.active;
+    $("liveCommentsCard").disabled = session.active;
     // "Cancel" would read as ending the session once it runs.
     $("liveClose").textContent = t(session.active ? "history.close" : "dialog.cancel");
     if (!session.active) return;
-    $("liveLink").value = liveAddress(room);
+    const editing = room.mode !== "read";
+    $("liveEditField").hidden = !editing;
+    $("liveLink").value = editing ? liveAddress(room) : ""; // a room for looking never carries the writing key
+    $("liveCopy").replaceChildren(...(editing ? [copyButton(liveAddress(room))] : []));
     $("liveName").value = nameToWear();
-    $("liveCopy").replaceChildren(copyButton(liveAddress(room)));
     $("liveViewLink").value = liveViewAddress(room);
     $("liveViewCopy").replaceChildren(copyButton(liveViewAddress(room)));
   }
@@ -70,23 +85,28 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
   $("tabLink").addEventListener("click", () => showTab(false));
   $("tabLive").addEventListener("click", () => showTab(true));
 
-  // One comment space travels with the room: the most open link of the drawing. Attaching every link would hand
+  // One comment space travels with the room, made with the host's choice. Attaching every link would hand
   // the live guests the keys of share links meant for someone else.
-  const commentSpace = (drawing) => {
-    const spaces = (commentSpaces?.(drawing) ?? []).filter((space) => space.kind === "share" && space.comments !== "off");
-    const chosen = spaces.find((space) => space.comments === "anyone") ?? spaces.find((space) => space.comments === "signed-in");
+  async function commentSpace(drawing, wanted) {
+    if (wanted === "off") return [];
+    // Only a read-only link is reused: its key must never give more than comments on this drawing.
+    const matching = (commentSpaces?.(drawing) ?? []).filter((space) => space.kind === "share" && space.mode === "read" && space.comments === wanted);
+    const chosen = matching[0] ?? (newCommentSpace ? await newCommentSpace(drawing, { mode: "read", comments: wanted }) : null);
     return chosen ? [{ id: chosen.id, key: chosen.key, comments: chosen.comments }] : [];
-  };
+  }
 
   $("liveStart").addEventListener("click", () => runBusy($("liveStart"), t("live.starting"), async () => {
     const asked = path;
     $("liveError").textContent = "";
     try {
+      const wanted = rights();
       // A new room every time: an old one may still hold another drawing's guests, whose scene would merge in here.
       const { publicKey, privateKey } = await newSigner();
       const presenter = await newSigner(); // its private key stays here, never in either invitation
-      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey, presentPub: presenter.publicKey, presentPriv: presenter.privateKey, comments: commentSpace(asked) };
+      const next = { ...(await openRoom()), key: newKey(), pub: publicKey, priv: privateKey, presentPub: presenter.publicKey, presentPriv: presenter.privateKey, mode: wanted.mode };
       if (openPath() !== asked) return; // another drawing by now: it is not the one to share
+      next.comments = await commentSpace(asked, wanted.comments);
+      if (openPath() !== asked) return;
       room = next;
       const name = nameToWear();
       keepName(name);
@@ -128,6 +148,7 @@ export function createLivePanel({ session, openRoom, newKey, newSigner, openPath
       if (!session.active) return;
       session.stop();
       onChange();
+      render();
     },
   };
 }
