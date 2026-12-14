@@ -104,3 +104,13 @@ export function createLibrary({ storage, engine, onError }) {
     },
   };
 }
+
+/**
+ * A visitor's own library: only when they are signed in and their drawings repository is known on this
+ * device. Never opens or creates a repository: a share or live link must not set one up.
+ */
+export function createVisitorLibrary({ signedIn, remembered, storage, onError }) {
+  if (!signedIn || !remembered || !storage) return undefined;
+  const library = createLibrary({ storage, engine: { exclusive: (run) => run() }, onError });
+  return { load: () => library.load(), changed: (items) => library.changed(items) };
+}

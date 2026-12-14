@@ -22,14 +22,26 @@ const COMMENTS = {
   "signed-in": ["share.commentsSigned", "share.commentsSignedHelp"],
 };
 
-function showChoices() {
-  const [mode, modeHelp, icon] = MODES[$("shareMode").value] ?? MODES.read;
-  $("shareModeName").textContent = t(mode);
-  $("shareModeHelp").textContent = t(modeHelp);
-  $("shareModeIcon").replaceChildren(svgIcon(icon, { class: "glyph" }));
-  const [comments, commentsHelp] = COMMENTS[$("shareComments").value] ?? COMMENTS.off;
-  $("shareCommentsName").textContent = t(comments);
-  $("shareCommentsHelp").textContent = t(commentsHelp);
+// Wires one pair of choice cards (mode and comments) to its hidden selects. Two pairs share the modal:
+// "share" for a link, "live" for the room, so each keeps its own rights.
+export function wireChoices(prefix) {
+  const mode = $(`${prefix}Mode`);
+  const comments = $(`${prefix}Comments`);
+  const paint = () => {
+    const [name, help, icon] = MODES[mode.value] ?? MODES.read;
+    $(`${prefix}ModeName`).textContent = t(name);
+    $(`${prefix}ModeHelp`).textContent = t(help);
+    $(`${prefix}ModeIcon`).replaceChildren(svgIcon(icon, { class: "glyph" }));
+    const [label, detail] = COMMENTS[comments.value] ?? COMMENTS.off;
+    $(`${prefix}CommentsName`).textContent = t(label);
+    $(`${prefix}CommentsHelp`).textContent = t(detail);
+  };
+  enhanceSelect(mode, { trigger: $(`${prefix}ModeCard`), describe: (value) => t(MODES[value][1]) });
+  enhanceSelect(comments, { trigger: $(`${prefix}CommentsCard`), describe: (value) => t(COMMENTS[value][1]) });
+  mode.addEventListener("change", paint);
+  comments.addEventListener("change", paint);
+  paint();
+  return { mode, comments };
 }
 
 // Unmistakable for a moment: the button turns green with a tick, then offers to copy again.
@@ -65,16 +77,14 @@ export function copyButton(value) {
 /** @param {{ sharing: ReturnType<import("../app/sharing.js").createSharing>, onChanged?: (path: string) => void, onOpen?: (path: string) => void }} deps */
 export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }) {
   let path = null;
-  enhanceSelect($("shareMode"), { trigger: $("shareModeCard"), describe: (value) => t(MODES[value][1]) });
-  enhanceSelect($("shareComments"), { trigger: $("shareCommentsCard"), describe: (value) => t(COMMENTS[value][1]) });
-  $("shareMode").addEventListener("change", showChoices);
-  $("shareComments").addEventListener("change", showChoices);
+  const { mode, comments } = wireChoices("share");
+  wireChoices("live"); // the room's own rights, read when the session starts
 
   $("shareCreate").addEventListener("click", () => runBusy($("shareCreate"), t("share.creating"), async () => {
     const asked = path;
     $("shareError").textContent = "";
     try {
-      const record = await sharing.create(asked, { mode: $("shareMode").value, comments: $("shareComments").value });
+      const record = await sharing.create(asked, { mode: mode.value, comments: comments.value });
       onChanged(asked);
       if (path !== asked) return;
       render();
@@ -129,7 +139,6 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
       $("shareError").textContent = "";
       $("shareLinks").replaceChildren();
       $("shareStatus").replaceChildren(loader(t("share.loading")));
-      showChoices();
       $("share").showModal();
       onOpen(drawing);
       try {

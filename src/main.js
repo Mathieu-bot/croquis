@@ -25,7 +25,7 @@ import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
 import { recoverDrafts } from "./app/recover-drafts.js";
 import { loadEditorLibraries, createEditor } from "./adapters/editor.js";
 import { createSyncEngine } from "./app/sync-engine.js";
-import { createLibrary } from "./app/library.js";
+import { createLibrary, createVisitorLibrary } from "./app/library.js";
 import { createPrefs } from "./app/prefs.js";
 import { createQuickOpen } from "./ui/quick-open.js";
 import { createOfflineStorage } from "./app/offline-storage.js";
@@ -34,7 +34,7 @@ import { createCacheStore, clearCacheStores } from "./adapters/cache-store.js";
 import { installOffline } from "./ui/install-offline.js";
 import { createWorkspace } from "./app/workspace.js";
 import { createNavigation } from "./app/navigation.js";
-import { createSignIn, LISTING_STORE } from "./app/sign-in.js";
+import { createSignIn, LISTING_STORE, REPO_STORE } from "./app/sign-in.js";
 import { showView, showLoading } from "./ui/screens.js";
 import { currentTheme, saveAndApplyTheme, showSync, showErrorOrLogin, showAccount, setupShell, showLanguages } from "./ui/shell.js";
 import { showLogin, showWelcome, showSignInStep, showRepoChoices, setupSignIn, SIGN_IN_FAILED } from "./ui/sign-in-screen.js";
@@ -343,6 +343,18 @@ counted(commentThreads, "add", "comment");
 const comments = visit || liveInvite ? null : createCommentsPanel({ comments: commentThreads, editor, signedIn: () => session.signedIn, owns: true, me: () => openRepo?.split("/")[0] ?? "" });
 const showComments = (path) => sharing.load().then(() => engine.current?.path === path && comments.show(sharing.commentSpaces(path), { startNotes: () => sharing.startNotes(path) })).catch(showShareError);
 
+// A visitor's own shapes, from the drawings repository this device already knows: a link never opens or creates one.
+function personalLibrary() {
+  const remembered = localStorage.getItem(REPO_STORE);
+  const [owner, name] = remembered?.split("/") ?? [];
+  return createVisitorLibrary({
+    signedIn: session.signedIn,
+    remembered,
+    storage: owner && name ? createGitHubStorage({ owner, repo: name, request }) : undefined,
+    onError: (err) => console.error(err),
+  });
+}
+
 function showHome() {
   slidesPanel.leave();
   livePanel?.leave();
@@ -511,7 +523,11 @@ liveSession = visit || liveInvite ? null : createLiveSession({ live: relaySocket
   editor.redraw();
 } });
 if (liveSession) wireLivePresentation(editor);
-const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, commentSpaces: (path) => sharing.commentSpaces(path), available: relaySocket.available, onChange: () => {
+const livePanel = liveSession && createLivePanel({ session: liveSession, openRoom: () => spaces.openRoom(), newKey: () => cipher.newKey(), newSigner: () => cipher.newSigner(), openPath: () => engine.current?.path, commentSpaces: (path) => sharing.commentSpaces(path), newCommentSpace: async (path, rights) => {
+  const record = await sharing.create(path, rights);
+  showComments(path); // the host's own panel shows the room's thread too
+  return record;
+}, available: relaySocket.available, onChange: () => {
   editor.redraw();
   if (presentation.active) liveSession?.slide(presentation.position().number - 1); // sharing while presenting starts the guests on the slide on screen
 } });
@@ -611,6 +627,7 @@ if (remoteInvite) {
     getTheme: currentTheme,
     onThemeChange: saveAndApplyTheme,
     onSceneChange: () => liveSession.changed(),
+    library: personalLibrary(),
     tabs: sideTabs(() => visitorPanel, () => null),
       live: liveButton(async () => liveSession.rename(await askName({ title: t("live.title"), canEdit: true }))),
   });
@@ -652,7 +669,7 @@ if (remoteInvite) {
     cipher,
     clock: systemClock,
     makeEditor: (onSceneChange) => {
-      const visitorEditor = createEditor({ tabs: sideTabs(() => visitorPanel, () => visitorSlides), libraries: editorLibraries, container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange });
+      const visitorEditor = createEditor({ tabs: sideTabs(() => visitorPanel, () => visitorSlides), libraries: editorLibraries, library: personalLibrary(), container: $("editor"), getLanguage: languageAmong, getTheme: currentTheme, onThemeChange: saveAndApplyTheme, onSceneChange });
       visitorSlides = createPresentationPanel({ presentation: createPresentation({ editor: visitorEditor }), editor: visitorEditor, readOnly: true });
       return visitorEditor;
     },
