@@ -1,5 +1,5 @@
 // Drawing a diagram from a sentence with the user's own AI key. The key goes from this page straight to the
-// provider's host (the page's Content-Security-Policy lists only these four), in a header, and nowhere else.
+// provider's host (the page's Content-Security-Policy lists only these five), in a header, and nowhere else.
 import { UserError } from "../domain/errors.js";
 import { LAYOUTS } from "../domain/slide-layout.js";
 import { FONTS, THEMES } from "../domain/slide-themes.js";
@@ -38,6 +38,7 @@ export const PROVIDERS = {
     }),
     text: (reply) => joined(reply?.candidates?.[0]?.content?.parts?.filter((part) => !part.thought)),
   },
+  deepseek: { name: "DeepSeek", host: "api.deepseek.com", model: "deepseek-chat", path: () => "/chat/completions", request: chat, text: fromChat },
   openrouter: { name: "OpenRouter", host: "openrouter.ai", model: "google/gemma-3-27b-it:free", path: () => "/api/v1/chat/completions", request: chat, text: fromChat },
 };
 

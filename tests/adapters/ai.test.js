@@ -21,6 +21,7 @@ const replies = {
   anthropic: { content: [{ type: "text", text: "```mermaid\nflowchart TD\n  A-->B\n```" }] },
   openai: { choices: [{ message: { content: "flowchart TD\n  A-->B" } }] },
   gemini: { candidates: [{ content: { parts: [{ text: "```\nflowchart TD\n  A-->B\n```" }] } }] },
+  deepseek: { choices: [{ message: { content: "Voici:\n```mermaid\nflowchart TD\n  A-->B\n```\nVoilà." } }] },
   openrouter: { choices: [{ message: { content: "Voici:\n```mermaid\nflowchart TD\n  A-->B\n```\nVoilà." } }] },
 };
 
@@ -47,7 +48,7 @@ for (const id of Object.keys(PROVIDERS)) {
 }
 
 test("the page may talk to exactly these hosts, which are the ones the Content-Security-Policy lists", () => {
-  assert.deepEqual(Object.values(PROVIDERS).map((p) => p.host).sort(), ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "openrouter.ai"]);
+  assert.deepEqual(Object.values(PROVIDERS).map((p) => p.host).sort(), ["api.anthropic.com", "api.deepseek.com", "api.openai.com", "generativelanguage.googleapis.com", "openrouter.ai"]);
 });
 
 test("a rejected key, a limit and a broken answer each say so in their own words", async () => {
