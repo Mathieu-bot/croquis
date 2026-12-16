@@ -67,7 +67,7 @@ Planned, and specified before being built: Google Drive storage, voice and scree
 
 ## Your account and your drawings
 
-Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on a private one you choose, which may be empty. Skizz never picks a public, archived or read-only repository by itself unless it bears one of its own names. The sign-in tokens stay in your browser; our server only exchanges them with GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** erases the tokens and the copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters. It also counts visits anonymously, which you can turn off (see [TRUST.md](TRUST.md)).
+Skizz is a GitHub App. At the first sign-in you install it on your account: on all repositories (Skizz creates `skizz-drawings` itself) or on a private one you choose, which may be empty. Skizz never picks a public, archived or read-only repository by itself unless it bears one of its own names. Signing in uses a session cookie set by our server; drawings go straight from your browser to GitHub. So that you can work offline, this browser also keeps copies of your drawings. **Sign out** ends the session and erases those copies. Read the known limits in [docs/05-threats.md](docs/05-threats.md) before using a shared computer. Sharing goes through our server, which stores only what your browser encrypted; it sees ids, sizes, times, comment policies, and the GitHub login of members and signed-in commenters. It also counts visits anonymously, which you can turn off (see [TRUST.md](TRUST.md)).
 
 ## Getting your drawings back without the app
 
@@ -82,7 +82,7 @@ Each drawing is a plain `.excalidraw` JSON file, which any Excalidraw editor ope
 ```
 browser ── index.html + ES modules (no build) ──► esm.sh (editor + React, pinned versions)
    │
-   ├─ sign-in: GitHub App popup ──► Cloudflare Pages Function (code ↔ token exchange)
+   ├─ sign-in: GitHub App popup ──► Cloudflare Pages Function (session and repository setup)
    ├─ home: listing (git tree) + dates (GraphQL) + previews (blobs read by sha)
    ├─ editor: autosave ──► one queue ──► GitHub contents API (write only if the sha still matches)
    ├─ move / delete ──► one atomic commit on the listed base (rejected if the branch moved)
@@ -96,9 +96,9 @@ browser ── index.html + ES modules (no build) ──► esm.sh (editor + Rea
 | [src/domain/](src/domain) | pure rules (paths, listing, search, dates, errors) |
 | [src/app/](src/app) | save queue and autosave, drawings and folders, navigation, sign-in, sharing, comments, shared folders |
 | [src/ports/](src/ports) | what the app needs from storage, session, clock and editor |
-| [src/adapters/](src/adapters) | GitHub (API, storage, session, setup), our server's client, encryption, the embedded editor, preview cache |
+| [src/adapters/](src/adapters) | GitHub (API, storage, session), our server's client, encryption, the embedded editor, preview cache |
 | [src/ui/](src/ui), [src/styles/](src/styles) | screens, translations and styles |
-| [functions/](functions) | the Cloudflare Pages Functions: GitHub code exchange, encrypted spaces on D1 |
+| [functions/](functions) | the Cloudflare Pages Functions: GitHub sign-in and repository setup, encrypted spaces on D1 |
 | [docs/](docs) | product, decisions, requirements, data safety, assumptions, threats, architecture, roadmap, end-to-end checklist |
 
 ## Development

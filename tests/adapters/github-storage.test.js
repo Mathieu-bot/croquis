@@ -77,7 +77,7 @@ test("history follows a drawing through a move made by Skizz", async () => {
   const commit = (sha, message, parents = []) => ({ sha, parents, commit: { message, committer: { date: "2026-12-10T10:00:00Z" } } });
   const asked = [];
   const answers = [
-    [commit("c3", "save d/b.excalidraw"), commit("c2", "move a.excalidraw to d/b.excalidraw", [{ sha: "c1" }])],
+    [commit("c3", "save d/b.excalidraw"), commit("c2", "move a.excalidraw to d/b.excalidraw\n\nCo-authored-by: skizz-app[bot] <bot@example.test>", [{ sha: "c1" }])],
     { files: [{ filename: "d/b.excalidraw", previous_filename: "a.excalidraw" }] },
     [commit("c1", "create a.excalidraw")],
   ];
@@ -147,4 +147,60 @@ test("a repository on another branch is read and written on that branch, and a g
   assert.equal(requests[4].body.branch, "master");
   stubFetch([{ status: 404 }, { status: 404 }]);
   await assert.rejects(storage().list(), (err) => err.status === 404);
+});
+
+const IDENTITY = {
+  name: "Mathieu-bot",
+  email: "12345+Mathieu-bot@users.noreply.github.com",
+  coAuthor: { name: "skizz-app[bot]", email: "67890+skizz-app[bot]@users.noreply.github.com" },
+};
+const TRAILER = "Co-authored-by: skizz-app[bot] <67890+skizz-app[bot]@users.noreply.github.com>";
+
+const withIdentity = (request) => createGitHubStorage({ owner: "me", repo: "dessins", request, commit: async () => IDENTITY });
+
+test("every commit path sends the configured author, committer and one co-author trailer", async () => {
+  const write = stubFetch([{ json: { content: { sha: "new" } } }]);
+  await withIdentity(createGitHubApi(async () => "t0k")).write("a.excalidraw", "x", "old", "save a.excalidraw");
+  assert.deepEqual(write[0].body.author, { name: IDENTITY.name, email: IDENTITY.email });
+  assert.deepEqual(write[0].body.committer, { name: IDENTITY.name, email: IDENTITY.email });
+  assert.equal(write[0].body.message, `save a.excalidraw\n\n${TRAILER}`);
+  assert.equal("coAuthor" in write[0].body, false);
+
+  const apply = stubFetch([{ json: { sha: "tree2" } }, { json: { sha: "commit2" } }, { json: {} }]);
+  await withIdentity(createGitHubApi(async () => "t0k")).apply([{ path: "a.excalidraw", sha: null }], { commit: "c1", tree: "t1" }, "delete a.excalidraw");
+  assert.deepEqual(apply[1].body.author, { name: IDENTITY.name, email: IDENTITY.email });
+  assert.deepEqual(apply[1].body.committer, { name: IDENTITY.name, email: IDENTITY.email });
+  assert.equal(apply[1].body.message, `delete a.excalidraw\n\n${TRAILER}`);
+  assert.equal("coAuthor" in apply[1].body, false);
+
+  const first = stubFetch([
+    { status: 409, json: { message: "Git Repository is empty." } },
+    { json: { content: { sha: "r" } } },
+    { json: { default_branch: "main" } },
+    { json: { object: { sha: "c1" } } },
+    { json: { sha: "t1", tree: [{ path: "README.md", type: "blob", sha: "r" }], truncated: false } },
+  ]);
+  await withIdentity(createGitHubApi(async () => "t0k")).list();
+  assert.equal(first[1].body.message, `start the drawings repository\n\n${TRAILER}`);
+  assert.deepEqual(first[1].body.author, { name: IDENTITY.name, email: IDENTITY.email });
+  assert.deepEqual(first[1].body.committer, { name: IDENTITY.name, email: IDENTITY.email });
+});
+
+test("without a configured co-author no trailer is added, and deletion parsing keeps only the first line", async () => {
+  const noTrailer = stubFetch([{ json: { content: { sha: "new" } } }]);
+  await createGitHubStorage({ owner: "me", repo: "dessins", request: createGitHubApi(async () => "t0k"), commit: { name: "Mathieu-bot", email: "bot@example.test" } })
+    .write("a.excalidraw", "x");
+  assert.equal(noTrailer[0].body.message, "save a.excalidraw");
+  assert.equal(noTrailer[0].body.author.name, "Mathieu-bot");
+
+  const commits = [{
+    sha: "d1",
+    parents: [{ sha: "p1" }],
+    commit: { message: `delete folder/a b.excalidraw\n\n${TRAILER}`, committer: { date: "2026-12-10T10:00:00Z" } },
+  }];
+  const storage = createGitHubStorage({
+    owner: "me", repo: "r",
+    request: async (url) => (/&page=1$/.test(url) ? commits : []),
+  });
+  assert.deepEqual(await storage.deletions(), [{ path: "folder/a b.excalidraw", date: new Date("2026-12-10T10:00:00Z"), parent: "p1" }]);
 });

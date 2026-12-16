@@ -21,11 +21,11 @@ The answers give the check:
 
 ## R1 — Sign in with one click (M1)
 - The welcome screen shows **Continue with Google** and **Continue with GitHub** (D4).
-- On first sign-in, the user's storage is prepared with nothing typed and no token pasted (D5, D6):
+- On first sign-in, the user's storage is prepared with nothing typed and no credential pasted (D5, D6):
   - on Drive, Skizz creates its folder by itself;
   - on GitHub, the user authorizes Skizz, and installs it the first time; Skizz then finds or creates the private repository itself (D6).
 - Access is limited to that storage (Drive `drive.file`; GitHub App installed on the repositories the user chooses).
-- Sessions renew by themselves (D5, D6). If renewal fails, Skizz asks to sign in again **without closing the drawing**, then saves the pending edit.
+- Sessions stay signed in by themselves (D5, D6). If sign-in ends, Skizz asks to sign in again **without closing the drawing**, then saves the pending edit.
 - Signing out never discards an unsaved edit: Skizz saves first, or refuses with a message.
 - **Checks:** Component (Google sign-in library, GitHub App, A-GD-1, A-GH-4), Formal (F1 for the expiry case), Review (checklist 1).
 
@@ -130,10 +130,10 @@ The answers give the check:
   - Home with 200 drawings stays under 150 MB of page memory.
 - **Free:** it costs nothing to run.
   - Only free tiers are used (A-GH-6, A-CF-1). Their limits are rechecked before each milestone that depends on them (O4).
-  - When a limit is reached, the affected feature stops with a clear message. Saving to the user's own storage never depends on our server's data; only renewing a session needs it, and edits wait as drafts meanwhile (D2).
+  - When a limit is reached, the affected feature stops with a clear message. Saving to the user's own storage never depends on our server's data; only sign-in and shared features need it, and edits wait as drafts meanwhile (D2).
 - **Checks:** Measured (memory, checklist 20), Review.
 
 ## R15 — Private and safe (all milestones)
-- Sign-in tokens and the AI key go only to their own provider. They never appear in a URL, a log or a stored drawing (F8).
+- Sign-in credentials and the AI key go only to their own provider. They never appear in a URL, a log or a stored drawing (F8).
 - The page runs only its own scripts and pinned versions of its libraries.
 - **Checks:** Static (F8, pinned versions, allowed hosts), [05-threats.md](05-threats.md).

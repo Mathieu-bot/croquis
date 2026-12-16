@@ -19,7 +19,6 @@ import { createCallBar } from "./ui/call.js";
 import { createChime } from "./adapters/chime.js";
 import { createLivePanel, joinLive, showLiveEnd, showLiveState } from "./ui/live.js";
 import { askName, guestName } from "./ui/guest.js";
-import { findDrawingsRepo } from "./adapters/github-setup.js";
 import { createPreviewCache } from "./adapters/preview-cache.js";
 import { createIndexedDbDrafts } from "./adapters/indexeddb-drafts.js";
 import { recoverDrafts } from "./app/recover-drafts.js";
@@ -87,6 +86,7 @@ function failSignIn(err) {
 
 // 1. A return from GitHub comes first. In the GitHub window, the code goes back to the page that
 //    asked for it and the window closes, without ever loading the editor.
+await session.reconcile();
 let back = "none";
 try {
   back = await session.receiveCallback();
@@ -351,7 +351,7 @@ function personalLibrary() {
   return createVisitorLibrary({
     signedIn: session.signedIn,
     remembered,
-    storage: owner && name ? createGitHubStorage({ owner, repo: name, request }) : undefined,
+    storage: owner && name ? createGitHubStorage({ owner, repo: name, request, commit: () => session.commitIdentity() }) : undefined,
     onError: (err) => console.error(err),
   });
 }
@@ -431,7 +431,7 @@ function useRepo(repo) {
   openRepo = `${repo.owner}/${repo.name}`;
   const store = createCacheStore(openRepo);
   contentSearch = createContentSearch({ store });
-  github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request }), store });
+  github = createOfflineStorage({ remote: createGitHubStorage({ owner: repo.owner, repo: repo.name, request, commit: () => session.commitIdentity() }), store });
   library.forget();
   prefs.forget();
   folders.forget();
@@ -465,7 +465,6 @@ async function recover() {
 
 const signIn = createSignIn({
   session,
-  findDrawingsRepo: (remembered) => findDrawingsRepo(request, remembered),
   store: localStorage,
   workspace,
   engine,

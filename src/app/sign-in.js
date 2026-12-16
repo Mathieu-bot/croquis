@@ -8,7 +8,6 @@ export const LISTING_STORE = "skizz-listing"; // its last listing, shown at once
 /**
  * @param {object} deps
  * @param {import("../ports/session.js").Session} deps.session
- * @param {(remembered: string | null) => Promise<{ repo?: Repo, choices?: Repo[], needsInstall?: true, installed?: true }>} deps.findDrawingsRepo
  * @param {Pick<Storage, "getItem" | "setItem" | "removeItem">} deps.store   localStorage in the page
  * @param {ReturnType<import("./workspace.js").createWorkspace>} deps.workspace
  * @param {ReturnType<import("./sync-engine.js").createSyncEngine>} deps.engine
@@ -24,7 +23,7 @@ export const LISTING_STORE = "skizz-listing"; // its last listing, shown at once
  * @param {(err: Error) => void} deps.screen.showFailure   sign-in failed: back to the welcome screen
  * @typedef {{ owner: string, name: string }} Repo
  */
-export function createSignIn({ session, findDrawingsRepo, store, workspace, engine, useRepo, followAddress, screen }) {
+export function createSignIn({ session, store, workspace, engine, useRepo, followAddress, screen }) {
   let installNext = false; // true once Skizz is known to be installed nowhere: the next click opens GitHub's install screen
 
   // The whole sign-in, from the click. It starts by authorizing, which GitHub passes through without a
@@ -33,23 +32,23 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
   // offers its settings, and never comes back.
   async function signIn({ install = installNext } = {}) {
     screen.showStep("github", { install, reopen: () => retry({ install }) });
-    await session.signIn({ install });
-    await openDrawingsRepo();
+    const found = await session.signIn({ install, remembered: store.getItem(REPO_STORE) });
+    await openDrawingsRepo(found);
   }
 
   const retry = (options) => signIn(options).catch(screen.showFailure);
 
-  // Once signed in: finds the drawings repository (Skizz creates it if needed) and opens it. `quiet`
-  // is for a returning user at start-up: the plain loading screen, and no message if Skizz is gone.
-  async function openDrawingsRepo({ quiet = false } = {}) {
+  // Once signed in: opens the drawings repository the server found (it creates it if needed).
+  async function openDrawingsRepo(found, { quiet = false } = {}) {
     if (!quiet) screen.showStep("repo");
-    let found = await findDrawingsRepo(store.getItem(REPO_STORE));
+    if (!found) return screen.showWelcome();
     if (found.needsInstall && !found.installed && !quiet) {
       // The GitHub window, still open after authorizing, goes on to the install screen.
       screen.showStep("github", { install: true, reopen: () => retry({ install: true }) });
-      if (await session.continueWithInstall()) {
+      const next = await session.continueWithInstall({ remembered: store.getItem(REPO_STORE) });
+      if (next) {
         screen.showStep("repo");
-        found = await findDrawingsRepo(store.getItem(REPO_STORE));
+        found = next;
       }
     }
     session.closeSignInWindow();
@@ -63,7 +62,7 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
     if (found.choices) {
       return screen.showChoices(found.choices, (repo) => {
         screen.showStep("open");
-        connect(repo).catch(screen.showFailure);
+        session.choose(repo).then(() => connect(repo)).catch(screen.showFailure);
       });
     }
     if (!quiet) screen.showStep("open");
@@ -71,7 +70,7 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
   }
 
   // A returning user: opens the repository of last time directly, without looking for it again on
-  // GitHub. Only if it is gone, or Skizz lost access to it, does the search start over.
+  // GitHub. Only if it is gone, or Skizz lost access to it, is the session ended so signing in starts over.
   async function reopenDrawings() {
     const remembered = store.getItem(REPO_STORE);
     const [owner, name] = remembered.split("/");
@@ -95,10 +94,11 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
       }
     } catch (err) {
       if (err.status !== 403 && err.status !== 404) throw err;
-      // The repository is gone, or Skizz lost access to it: look for the drawings again.
+      // The repository is gone, or Skizz lost access to it: start a fresh sign-in.
       store.removeItem(REPO_STORE);
       store.removeItem(LISTING_STORE);
-      await openDrawingsRepo({ quiet: true });
+      await session.signOut();
+      screen.showWelcome();
     }
   }
 
@@ -115,7 +115,10 @@ export function createSignIn({ session, findDrawingsRepo, store, workspace, engi
    * @param {"none" | "signed-in" | "refused"} back   what the return from GitHub gave, if this page is one
    */
   function start(back) {
-    if (back === "signed-in") return openDrawingsRepo().catch(screen.showFailure); // came back from GitHub in this tab
+    if (back === "signed-in") {
+      const found = session.takeSetup();
+      return found ? openDrawingsRepo(found).catch(screen.showFailure) : screen.showWelcome();
+    }
     if (session.signedIn && store.getItem(REPO_STORE)) {
       return reopenDrawings().catch((err) => (err instanceof AuthError ? screen.showWelcome() : screen.showFailure(err))); // an ended session: just sign in again
     }
