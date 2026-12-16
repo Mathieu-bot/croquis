@@ -137,11 +137,11 @@ apply(changes, base) → (all changes applied ∧ storage unchanged since base) 
 ∀ request r carrying a credential c. host(r) = provider(c) ∧ c ∈ header(r)
 ∀c. c ∉ URL ∪ logs ∪ storage files ∪ server storage
 ```
-- **Translation:** one module per provider builds the authorization header.
+- **Translation:** a credential goes only to its own provider, in a request header; the page keeps no long-lived sign-in credential in browser storage.
 - **Checked by:**
   - A static test: no other module reads a credential; no `console.*` receives one; the content security policy lists only allowed hosts.
-  - Review of the Worker: it exchanges and renews GitHub and Google codes with the app secrets, returns the tokens to the browser, and stores and logs none of them.
-- **Does not hide:** the Worker sees each token while it passes through. Whoever controls the Worker could keep them ([05-threats.md](05-threats.md)).
+  - Review of the server: it handles sign-in without storing or logging GitHub credentials.
+- **Does not hide:** our server handles sign-in. Whoever controls the server could interfere with it ([05-threats.md](05-threats.md)).
 - **Relies on:** A-BROWSER-3 (the limit that motivates O6).
 - **Milestone:** M1, and every milestone after it.
 

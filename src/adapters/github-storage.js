@@ -15,6 +15,7 @@ export function toBase64(text) {
 const USUAL_BRANCH = "main";
 
 const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
+const firstLine = (message) => String(message ?? "").split("\n")[0];
 
 // shortcut: one GraphQL query asks for this many files at once, lower it if GitHub reports the query as too complex.
 const DATES_PER_QUERY = 50;
@@ -32,12 +33,25 @@ const DELETION_PAGES = 5;
  * @param {string} config.owner
  * @param {string} config.repo
  * @param {ReturnType<import("./github-api.js").createGitHubApi>} config.request
+ * @param {{ name: string, email: string, coAuthor?: { name: string, email: string } } | (() => Promise<object> | object)} [config.commit]
  */
-export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
+export function createGitHubStorage({ owner, repo, request, commit, now = Date.now }) {
   const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   const api = (path, options) => request(base + path, options);
   let branch = USUAL_BRANCH;
+
+  // Commit identity is supplied by our server, never by the page.
+  async function commitData(message) {
+    const who = typeof commit === "function" ? await commit() : commit;
+    if (!who?.name || !who?.email) return { message };
+    let text = message;
+    if (who.coAuthor?.name && who.coAuthor?.email) {
+      const trailer = `Co-authored-by: ${who.coAuthor.name} <${who.coAuthor.email}>`;
+      if (!text.split("\n").includes(trailer)) text = `${text}\n\n${trailer}`;
+    }
+    return { message: text, author: { name: who.name, email: who.email }, committer: { name: who.name, email: who.email } };
+  }
 
   // The tip of the branch. A repository with no commit yet has no branch at all (the user made it by hand):
   // it gets a first file. A repository whose branch is named otherwise is read on its own one.
@@ -47,7 +61,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
     } catch (err) {
       if (err.status !== 404 && err.status !== 409) throw err;
       if (err.status === 409) {
-        const body = { message: "start the drawings repository", content: toBase64("# Drawings saved by Skizz\n") };
+        const body = { ...(await commitData("start the drawings repository")), content: toBase64("# Drawings saved by Skizz\n") };
         await api("/contents/README.md", { method: "PUT", body }).catch((e) => {
           if (e.status !== 409 && e.status !== 422) throw e; // another tab made it first
         });
@@ -133,7 +147,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
       try {
         const data = await api(`/contents/${encodePath(path)}`, {
           method: "PUT",
-          body: { message, content: toBase64(text), sha, branch },
+          body: { ...(await commitData(message)), content: toBase64(text), sha, branch },
         });
         return data.content.sha;
       } catch (err) {
@@ -157,7 +171,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
         }
         versions.push(...commits.map((c) => ({ id: c.sha, path: name, date: new Date(c.commit.committer.date) })));
         const oldest = commits.at(-1);
-        if (!oldest?.commit.message.startsWith("move ")) return versions;
+        if (!firstLine(oldest?.commit.message).startsWith("move ")) return versions;
         const detail = await api(`/commits/${oldest.sha}`);
         const previous = detail.files?.find((f) => f.filename === name)?.previous_filename;
         if (!previous) return versions;
@@ -174,8 +188,11 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
         api(`/commits?sha=${branch}&per_page=${COMMITS_PER_PAGE}&page=${i + 1}`)));
       const commits = pages.flat();
       return commits
-        .filter((c) => c.commit.message.startsWith("delete ") && c.parents.length)
-        .map((c) => ({ path: c.commit.message.slice("delete ".length), date: new Date(c.commit.committer.date), parent: c.parents[0].sha }));
+        .filter((c) => firstLine(c.commit.message).startsWith("delete ") && c.parents.length)
+        .map((c) => {
+          const line = firstLine(c.commit.message);
+          return { path: line.slice("delete ".length), date: new Date(c.commit.committer.date), parent: c.parents[0].sha };
+        });
     },
 
     async filesAt(commit, path) {
@@ -197,7 +214,7 @@ export function createGitHubStorage({ owner, repo, request, now = Date.now }) {
         });
         const commit = await api("/git/commits", {
           method: "POST",
-          body: { message, tree: tree.sha, parents: [base.commit] },
+          body: { ...(await commitData(message)), tree: tree.sha, parents: [base.commit] },
         });
         await api(`/git/refs/heads/${branch}`, { method: "PATCH", body: { sha: commit.sha } });
       } catch (err) {

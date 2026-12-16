@@ -28,10 +28,22 @@ test("no token appears in a URL or a console call", () => {
 });
 
 test("the app secret lives only on the server, read from its environment", () => {
-  for (const { file, text } of code) assert.ok(!/client_secret|CLIENT_SECRET/.test(text), `${file}: app secret in the page`);
-  const server = read(join(ROOT, "functions/api/github/token.js"));
-  assert.match(server, /client_secret: env\.GITHUB_CLIENT_SECRET/);
-  assert.ok(!/console\./.test(server), "the server logs nothing");
+  for (const { file, text } of code) {
+    assert.ok(!/client_secret|CLIENT_SECRET/.test(text), `${file}: app secret in the page`);
+    assert.ok(!/GITHUB_APP_PRIVATE_KEY/.test(text), `${file}: app private key in the page`);
+  }
+  for (const path of ["functions/api/github/token.js", "functions/api/github/session.js"]) {
+    const server = read(join(ROOT, path));
+    assert.match(server, /client_secret: env\.GITHUB_CLIENT_SECRET/);
+    assert.ok(!/console\./.test(server), `${path}: the server logs nothing`);
+  }
+});
+
+test("the page only cleans up the legacy token store and never writes tokens to storage", () => {
+  const session = code.find(({ file }) => file === "src/adapters/github-session.js").text;
+  assert.ok(!/setItem\([^)]*(SESSION_STORE|memory|token|legacy)/i.test(session), "the legacy token store is only removed");
+  const readers = code.filter(({ text }) => text.includes("skizz-github-session")).map(({ file }) => file);
+  assert.deepEqual(readers, ["src/adapters/github-session.js"]);
 });
 
 test("only the server client talks to the spaces API", () => {

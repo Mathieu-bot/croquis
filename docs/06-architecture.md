@@ -13,7 +13,7 @@ src/
   adapters/   github-storage, drive-storage, indexeddb-drafts, server-client, crypto, editor, previews
   ui/         views, dialogs, menus, i18n.js and one dictionary per language (locales/); call use cases, render their state
   main.js     composition root: picks the storage adapter after sign-in, wires everything
-functions/    Cloudflare Pages Functions: GitHub code exchange; from M4 the encrypted spaces (D1)
+functions/    Cloudflare Pages Functions: GitHub sign-in and repository setup; from M4 the encrypted spaces (D1)
 index.html    stays at the root; loads src/main.js as an ES module and src/styles/*.css (no build)
 ```
 

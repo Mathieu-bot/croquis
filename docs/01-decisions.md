@@ -24,7 +24,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 - **Why not (b):** a person without an account can never read a private Drive or repository, so sharing, comments and shared folders would be impossible.
 - **Consequence:**
   - If our server disappears, every user still has all their own drawings. Shared folders are also mirrored to each member's storage (D11).
-  - Saving goes straight from the browser to the user's storage. Our server is needed only to **renew a sign-in session** (D5, D6). If it is down when a session expires, edits wait as local drafts (D15) until it is back. On Drive, the user can also reconnect through Google's own dialog.
+  - Saving goes straight from the browser to the user's storage. Our server is needed for **sign-in** and for the shared features (D8–D12). If it is down, edits wait as local drafts (D15) until it is back.
 
 ## D3 — Server provider: Cloudflare
 - **Options:**
@@ -33,7 +33,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Cloudflare: Workers, D1 and Durable Objects.
 - **Choice: Cloudflare alone, without a payment method.**
   - Its documentation mentions no pause for Workers.
-  - One provider covers the sign-in code exchange, the database (D1), the real-time rooms (Durable Objects) and the hosting of the app (D18).
+  - One provider covers sign-in and repository setup, the database (D1), the real-time rooms (Durable Objects) and the hosting of the app (D18).
   - Free quotas *(verified 2026-12-09)*:
     - Workers: 100,000 requests a day, 10 ms of CPU per request.
     - D1: 500 MB per database, 10 databases, 5 GB per account, 5 million rows read and 100,000 rows written a day. Past a daily limit, queries fail until midnight UTC.
@@ -49,32 +49,26 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 | | Google Drive | GitHub |
 |---|---|---|
 | Sign-in | one click | one click, plus "install on the drawings repository" the first time |
-| Server needed for sign-in | yes, to renew the session (D5) | yes, to exchange the code and renew (D6) |
+| Server needed for sign-in | yes | yes |
 | Access granted | only the files Skizz created | only the drawings repository |
 | History | Drive revisions: limited (D7) | full git history |
 | Conflict detection | detect and repair, after the fact (D19) | exact: the write is refused if the file changed |
 | Moving a folder | one metadata change | one atomic commit |
 
 ## D5 — Google sign-in
-- **Choice:** Google's sign-in in **code mode**, with the `drive.file` permission, which Google classes as non-sensitive and recommended *(verified 2026-12-09)*.
-- **Why code mode:** the browser-only mode gives an access token of about one hour, with no renewal token, and renews only through a dialog after a click (A-GD-5). A long drawing session would then stop saving until the user clicks.
-- **How it works:**
-  - Our Worker exchanges the code with the app's secret and returns the access and renewal tokens to the browser. **It stores neither.**
-  - The browser keeps the renewal token. It asks the Worker for a fresh access token before the old one expires.
-  - Drive calls go straight from the browser to Google.
-- **Limits:**
-  - Skizz sees only files it created or that the user opened with it. A file dropped into the Skizz folder from the Drive website stays invisible until it is imported through Google's file picker (a later improvement).
-  - Before anyone outside a list of test users can sign in, Google requires the app to pass basic verification (O7).
+- **Choice:** Google's sign-in with the `drive.file` permission, which Google classes as non-sensitive and recommended *(verified 2026-12-09)*.
+- **Why:** Skizz keeps the session open without asking the user to reconnect during a long drawing session.
+- **Limit:** Skizz sees only files it created or that the user opened with it. A file dropped into the Skizz folder from the Drive website stays invisible until it is imported through Google's file picker (a later improvement).
+- **Limit:** Before anyone outside a list of test users can sign in, Google requires the app to pass basic verification (O7).
 
 ## D6 — GitHub sign-in: a GitHub App
 - **Options:** an OAuth app (one click, but access to **all** the user's repositories), or a GitHub App (access limited to the repositories it is installed on).
 - **Choice: GitHub App.**
   - **Sign-in (shipped in M1):**
     1. Skizz opens GitHub's authorization screen in a popup. A returning user needs nothing else.
-    2. If Skizz is installed nowhere, the same window goes on to the app's installation screen. GitHub drops the `state` value on the way back from an installation, so such a return is accepted only while an installation started in this browser is under way ([05-threats.md](05-threats.md)).
-    3. Skizz then looks for the drawings repository (`skizz-drawings`, or `croquis-dessins` from the former name). If there are several candidates, the user picks one. If there is none, Skizz creates a private `skizz-drawings`.
-  - Our server (a Cloudflare Pages Function) exchanges the sign-in code, because GitHub still requires the client secret even with PKCE *(verified 2026-12-09)*. It also renews the user token: it lasts 8 hours, and the renewal token lasts 6 months and changes at each use.
-  - The browser keeps both tokens; the server stores neither.
+    2. If Skizz is installed nowhere, the same window goes on to the app's installation screen.
+    3. Skizz looks for the drawings repository (`skizz-drawings`, or `croquis-dessins` from the former name). If there are several candidates, the user picks one. If there is none, Skizz creates a private `skizz-drawings`.
+  - Sign-in and repository setup are handled by our server; drawings still go straight from the browser to GitHub.
 - **Goal: no manual repository creation** (the user's requirement).
   - **O1 settled by design:** with an "All repositories" installation, Skizz creates the repository and reaches it. With an installation on chosen repositories that holds none, Skizz creates one, checks that the installation reaches it, and otherwise asks to install again.
 - **Consequence:** the current "paste a token" screen goes away.
@@ -109,7 +103,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 
 ## D10 — Comments
 - **Choice:** each share sets its own comment policy: **off**, **anyone with the link** (who picks the name others see when joining: one is offered, any can be typed), or **signed-in people only** (GitHub identity now, Google with M2).
-  - The identity is proven by a **ticket** our server signs at sign-in: the provider's token is never sent to our other routes (F8).
+  - Signed-in comments use the identity our server verified at sign-in (F8).
   - Comments are threads pinned to a point on the drawing, with replies; the owner of the link deletes any of them.
   - They are encrypted like the share (D8).
   - Spam is limited by a per-address rate limit on our server, by comment quotas per link and per owner, and by the owner's deletion.
@@ -186,7 +180,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - Both addresses work on the same drawings repository. Conflicting saves keep both versions (D19, F2).
   - A redirect to `pages.dev` comes only when the user retires `github.io`.
 - **Why:**
-  - every GitHub Pages site of one account shares one origin, so any other site of the account could read Skizz's sign-in tokens;
+  - every GitHub Pages site of one account shares one origin, so any other site of the account could read drawings that Skizz keeps offline in the browser;
   - `pages.dev` is on the Public Suffix List, so each project is its own site (A-CF-2);
   - Cloudflare also lets us set real security headers and cache rules (GitHub Pages forces a 10-minute cache);
   - one provider for the app and the server.
@@ -241,7 +235,7 @@ Finding a path uses public STUN servers. Behind some networks (company firewalls
 
 ## D25 — AI assistants reach Skizz through a local MCP server, not a remote one
 Assistants such as Claude Code, OpenCode, Claude Desktop and Cursor can read and edit drawings through `mcp/` (a Model Context Protocol server over stdio, no dependency). It uses the person's own fine-grained GitHub token, set in their assistant's configuration, and talks only to the GitHub API: each change is a commit, so history and restore already cover it.
-A remote MCP endpoint (what web chats such as Claude.ai or ChatGPT would need) was rejected: it would have to hold a GitHub token on a server, and Skizz holds no such token anywhere. Web chats are served instead by the key-less copy-and-paste path of the in-app assistant. Existing Excalidraw MCP servers were not adapted because they draw on their own canvas, not in a GitHub repository.
+A remote MCP endpoint (what web chats such as Claude.ai or ChatGPT would need) was rejected: it would have to hold a GitHub credential on a server for assistants, and Skizz does not do that. Web chats are served instead by the key-less copy-and-paste path of the in-app assistant. Existing Excalidraw MCP servers were not adapted because they draw on their own canvas, not in a GitHub repository.
 
 ## D26 — The assistant is Skizz's, not a general one
 - **Question:** what may the AI assistant read, do and say?

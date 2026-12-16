@@ -1,13 +1,16 @@
-// The GitHub session of the Skizz GitHub App (D6). The user signs in on GitHub in a popup, so an open
-// drawing stays open; the code comes back to the page that asked for it, which exchanges it through our
-// Pages Function (functions/api/github/token.js). The tokens stay in this browser only (F8).
+// The GitHub session of the Skizz GitHub App (D6, F8). The page keeps the short-lived repository
+// token in memory only; the server session lives in an HttpOnly cookie. A legacy browser session
+// is migrated once and its stored tokens are removed.
 import { AuthError } from "../ports/storage.js";
 import { UserError } from "../domain/errors.js";
 
 const CLIENT_ID = "Iv23liOY7XXrUC9H2OIf";
 const APP_SLUG = "skizz-app";
 const SESSION_STORE = "skizz-github-session";
+const HINT_STORE = "skizz-session";
+const REPO_STORE = "skizz-drawings-repo";
 const STATE_STORE = "skizz-signin-state";
+const LOGOUT_STORE = "skizz-signout-pending";
 const CHANNEL = "skizz-signin";
 const RENEW_BEFORE = 5 * 60 * 1000; // renew a token that expires within 5 minutes
 // How long the GitHub window waits for the page that opened it to take the code. Generous: that page
@@ -32,43 +35,157 @@ export function createGitHubSession({
   channel = () => new BroadcastChannel(CHANNEL),
   random = () => crypto.getRandomValues(new Uint8Array(16)),
   closeWindow = () => window.close(),
-  // One renewal at a time across this browser's tabs: they share the session.
-  withLock = (fn) => (globalThis.navigator?.locks ? navigator.locks.request("skizz-renew", fn) : fn()),
+  withLock = (fn) => (globalThis.navigator?.locks ? navigator.locks.request("skizz-github-auth", fn) : fn()),
 } = {}) {
-  let renewing = null;
-  // Bumped when a sign-in starts and when the session ends: an exchange begun before must not save its
-  // tokens afterwards, which would bring back a signed-out session or the previous account.
+  let memory = null; // token, expiry, ticket, repository and commit identity for this page only
+  let pending = null; // one token request at a time in this tab
+  let setup = null; // what the last sign-in or migration found
+  // Bumped when a sign-in starts and when the session ends: a response begun before must not save
+  // its tokens afterwards, which would bring back a signed-out session or the previous account.
   let generation = 0;
 
-  const load = () => JSON.parse(store.getItem(SESSION_STORE) || "null");
-  const save = (tokens) => {
-    const at = now();
-    store.setItem(SESSION_STORE, JSON.stringify({
-      accessToken: tokens.access_token,
-      expiresAt: at + tokens.expires_in * 1000,
-      refreshToken: tokens.refresh_token,
-      refreshExpiresAt: at + tokens.refresh_token_expires_in * 1000,
-      ticket: tokens.ticket,
-    }));
+  const readLegacy = () => {
+    let raw;
+    try { raw = JSON.parse(store.getItem(SESSION_STORE) || "null"); }
+    catch { return null; }
+    if (!raw || typeof raw !== "object") return null;
+    const accessToken = typeof raw.accessToken === "string" && raw.accessToken ? raw.accessToken : undefined;
+    const refreshToken = typeof raw.refreshToken === "string" && raw.refreshToken ? raw.refreshToken : undefined;
+    return accessToken || refreshToken ? { accessToken, refreshToken } : null;
   };
+  const hasLegacy = () => readLegacy() !== null;
+  const clearHint = () => store.removeItem(HINT_STORE);
+  const removeLegacy = () => store.removeItem(SESSION_STORE);
 
-  // Exchanges a code or a renewal token through our server, which holds the app secret.
-  async function exchange(body) {
-    const at = generation;
-    let res;
+  function remember(data) {
+    if (typeof data?.token !== "string" || !data.token) throw new UserError("error.serverFailed", { status: 500 });
+    memory = {
+      token: data.token,
+      expiresAt: Number.isFinite(data.expiresAt) ? data.expiresAt : now() + 60 * 60 * 1000,
+      ticket: data.ticket,
+      repo: data.repo,
+      commit: data.commit,
+      coAuthor: data.coAuthor,
+    };
+    store.setItem(HINT_STORE, "1");
+    removeLegacy();
+    store.removeItem(LOGOUT_STORE);
+  }
+
+  async function post(body, keepalive = false) {
     try {
-      res = await fetchFn("/api/github/token", {
+      return await fetchFn("/api/github/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        keepalive,
         body: JSON.stringify(body),
       });
     } catch {
       throw new UserError("error.serverOffline");
     }
-    if (res.status === 401) throw new AuthError("GitHub refused the sign-in code or the renewal.");
+  }
+
+  async function sessionRequest(body) {
+    const res = await post(body);
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (res.status === 401) throw new AuthError("GitHub refused the sign-in.");
     if (!res.ok) throw new UserError("error.serverFailed", { status: res.status });
-    const tokens = await res.json();
-    if (at === generation) save(tokens); // the session may have been signed out or replaced while waiting
+    if (!data || typeof data !== "object") throw new UserError("error.serverFailed", { status: res.status });
+    return data;
+  }
+
+  function outcomeOf(data) {
+    if (data.token) {
+      remember(data);
+      setup = { repo: data.repo };
+      return setup;
+    }
+    removeLegacy();
+    clearHint();
+    setup = data.choices
+      ? { choices: data.choices }
+      : { needsInstall: true, ...(data.installed ? { installed: true } : {}) };
+    return setup;
+  }
+
+  async function loginWithCode(code, remembered, at) {
+    const data = await sessionRequest({ action: "login", code, remembered });
+    if (at !== generation) throw new AuthError("Not signed in.");
+    return outcomeOf(data);
+  }
+
+  async function choose(repo) {
+    const at = generation;
+    const data = await sessionRequest({ action: "choose", owner: repo.owner, name: repo.name });
+    if (at !== generation) throw new AuthError("Not signed in.");
+    return outcomeOf(data);
+  }
+
+  async function fetchToken(at) {
+    try {
+      const data = await sessionRequest({ action: "token" });
+      if (at !== generation) throw new AuthError("Not signed in.");
+      remember(data);
+    } catch (err) {
+      if (err instanceof AuthError && at === generation) {
+        memory = null;
+        clearHint();
+      }
+      throw err;
+    }
+  }
+
+  async function migrateLegacy(at) {
+    await withLock(async () => {
+      if (at !== generation) return;
+      if (!hasLegacy()) return fetchToken(at);
+      const legacy = readLegacy();
+      const body = { action: "migrate", remembered: store.getItem(REPO_STORE) };
+      if (legacy.accessToken) body.access_token = legacy.accessToken;
+      if (legacy.refreshToken) body.refresh_token = legacy.refreshToken;
+      try {
+        const data = await sessionRequest(body);
+        if (at !== generation) throw new AuthError("Not signed in.");
+        if (!data.token) throw new AuthError("The session needs to sign in again.");
+        remember(data);
+        setup = { repo: data.repo };
+      } catch (err) {
+        if (!(err instanceof AuthError)) throw err;
+        // Another tab may have migrated while this one had no lock; its cookie can still open the session.
+        removeLegacy();
+        try {
+          await fetchToken(at);
+          return;
+        } catch (fallback) {
+          if (at === generation) {
+            memory = null;
+            clearHint();
+          }
+          throw fallback;
+        }
+      }
+    });
+  }
+
+  async function tokenForSession(at) {
+    if (memory && memory.expiresAt - now() > RENEW_BEFORE) return memory.token;
+    if (hasLegacy()) await migrateLegacy(at);
+    else await fetchToken(at);
+    if (!memory || at !== generation) throw new AuthError("Not signed in.");
+    return memory.token;
+  }
+
+  function accessToken() {
+    if (memory && memory.expiresAt - now() > RENEW_BEFORE) return Promise.resolve(memory.token);
+    if (pending) return pending;
+    const at = generation;
+    const p = (async () => tokenForSession(at))().finally(() => {
+      if (pending === p) pending = null;
+    });
+    pending = p;
+    return p;
   }
 
   const callbackUrl = () => {
@@ -85,8 +202,8 @@ export function createGitHubSession({
 
   // Notes that GitHub opened in a popup: its return then belongs to the page that opened it.
   function markPopup() {
-    const pending = JSON.parse(store.getItem(STATE_STORE));
-    store.setItem(STATE_STORE, JSON.stringify({ ...pending, popup: true }));
+    const pendingState = JSON.parse(store.getItem(STATE_STORE));
+    store.setItem(STATE_STORE, JSON.stringify({ ...pendingState, popup: true }));
   }
 
   // The sign-in a return from GitHub belongs to, or null if it cannot be trusted.
@@ -94,10 +211,10 @@ export function createGitHubSession({
   // drops our state (GitHub docs, "Generating a user access token when a user installs your app"):
   // a return without state is heeded only while an installation started here is under way.
   function trustedState(returned) {
-    const pending = JSON.parse(store.getItem(STATE_STORE) || "null");
-    if (!pending || now() - pending.at > SIGN_IN_LIFETIME) return null;
-    if (returned ? returned !== pending.state : !pending.install) return null;
-    return pending;
+    const pendingState = JSON.parse(store.getItem(STATE_STORE) || "null");
+    if (!pendingState || now() - pendingState.at > SIGN_IN_LIFETIME) return null;
+    if (returned ? returned !== pendingState.state : !pendingState.install) return null;
+    return pendingState;
   }
 
   const authorizeUrl = (state) =>
@@ -140,8 +257,8 @@ export function createGitHubSession({
   // Opens GitHub in a popup to authorize Skizz (or to install it, which also authorizes), and resolves
   // once this page holds a session. Must run inside the click: browsers block popups opened later.
   // If popups are blocked anyway, the whole page goes to GitHub and comes back.
-  async function signIn({ install = false } = {}) {
-    generation++; // a new sign-in supersedes any renewal still waiting on GitHub
+  async function signIn({ install = false, remembered = store.getItem(REPO_STORE) } = {}) {
+    const at = ++generation; // a new sign-in supersedes any renewal still waiting on GitHub
     const state = newState({ install });
     const code = codeFor(state);
     const url = install ? installUrl(state) : authorizeUrl(state);
@@ -150,19 +267,18 @@ export function createGitHubSession({
       return new Promise(() => {}); // this page is leaving for GitHub: nothing more to do here
     }
     markPopup();
-    await exchange({ code: await code });
+    return loginWithCode(await code, remembered, at);
   }
 
   // After authorizing, when Skizz is installed nowhere: sends the GitHub window, still open, on to
-  // GitHub's install screen, and resolves once this page holds the session that comes back.
+  // GitHub's install screen, and resolves with the new setup once this page holds the session that comes back.
   // Returns false when no GitHub window answers (closed, or the page went to GitHub itself).
-  async function continueWithInstall() {
-    generation++;
+  async function continueWithInstall({ remembered = store.getItem(REPO_STORE) } = {}) {
+    const at = ++generation;
     const state = newState({ install: true, popup: true });
     const code = codeFor(state);
     if (!(await askWindow({ next: installUrl(state), state }, "following"))) return false;
-    await exchange({ code: await code });
-    return true;
+    return loginWithCode(await code, remembered, at);
   }
 
   /** Closes the GitHub window, if one is still waiting. */
@@ -221,83 +337,92 @@ export function createGitHubSession({
     const cancelled = url.searchParams.has("error"); // e.g. error=access_denied when the user cancels
     if (!code && !cancelled) return "none";
     history.replaceState(null, "", `${url.pathname}${url.hash}`); // the code must not stay in the address
-    const pending = trustedState(url.searchParams.get("state"));
-    if (!pending) throw new UserError("error.foreignReturn");
+    const pendingState = trustedState(url.searchParams.get("state"));
+    if (!pendingState) throw new UserError("error.foreignReturn");
     // Without our state, anyone could have written this link: the code is dropped and GitHub is asked again,
     // which answers at once, with our state, for who is signed in there.
     if (!cancelled && !url.searchParams.get("state")) {
-      goTo(authorizeUrl(pending.state));
+      goTo(authorizeUrl(pendingState.state));
       return "redirected";
     }
     store.removeItem(STATE_STORE);
     if (cancelled) {
-      if (!pending.popup) throw new UserError("error.cancelled");
-      channel().postMessage({ cancelled: true, state: pending.state });
+      if (!pendingState.popup) throw new UserError("error.cancelled");
+      channel().postMessage({ cancelled: true, state: pendingState.state });
       closeWindow();
       return "handed-off";
     }
-    if (pending.popup && (await handOff(code, pending.state))) {
+    if (pendingState.popup && (await handOff(code, pendingState.state))) {
       followOpener();
       return "handed-off";
     }
-    await exchange({ code }); // no popup, or the page that opened it is gone
+    const at = ++generation;
+    await loginWithCode(code, store.getItem(REPO_STORE), at); // no popup, or the page that opened it is gone
     return "signed-in";
   }
 
-  // A current access token, renewed first when it is about to expire. Throws AuthError when the
-  // session cannot be renewed: the user must sign in again.
-  async function accessToken() {
-    const session = load();
-    if (!session) throw new AuthError("Not signed in.");
-    if (session.expiresAt - now() > RENEW_BEFORE) return session.accessToken;
-    await renew();
-    return load().accessToken;
+  // Called on start-up when a previous sign-out could not reach the server.
+  async function reconcile() {
+    if (!store.getItem(LOGOUT_STORE)) return;
+    try {
+      const res = await post({ action: "logout" }, true);
+      if (res.ok) store.removeItem(LOGOUT_STORE);
+    } catch {
+      // still offline: the local state is already signed out
+    }
   }
 
-  // One renewal at a time, in this tab and across tabs: GitHub replaces the renewal token at each
-  // use, so a second renewal would send a token that is already spent, and its refusal must not
-  // erase the session another tab just renewed.
-  function renew() {
-    const seen = load()?.refreshToken;
-    renewing ??= withLock(async () => {
-      const session = load();
-      if (session && session.refreshToken !== seen) return; // another tab renewed it meanwhile
-      if (!session || session.refreshExpiresAt <= now()) {
-        store.removeItem(SESSION_STORE);
-        throw new AuthError("The session has ended.");
-      }
-      try {
-        await exchange({ refresh_token: session.refreshToken });
-      } catch (err) {
-        if (err instanceof AuthError && load()?.refreshToken === session.refreshToken) store.removeItem(SESSION_STORE);
-        throw err;
-      }
-    }).finally(() => (renewing = null));
-    return renewing;
+  // Who committed the drawing's files, from the server's token response.
+  async function commitIdentity() {
+    if (!memory?.commit) await accessToken();
+    if (!memory?.commit) return undefined;
+    return { ...memory.commit, ...(memory.coAuthor ? { coAuthor: memory.coAuthor } : {}) };
   }
+
+  const isSignedIn = () => !store.getItem(LOGOUT_STORE) && Boolean(store.getItem(HINT_STORE) || memory || hasLegacy());
 
   // Who is signed in, for our own server (never the GitHub token). A session older than tickets is renewed.
   async function ticket() {
-    if (!load()) return null;
+    if (!isSignedIn()) return null;
     await accessToken();
-    if (!load().ticket) await renew();
-    return load().ticket ?? null;
+    return memory?.ticket ?? null;
+  }
+
+  // Kept for callers that explicitly ask for a fresh token; concurrent calls share one request.
+  const renew = () => accessToken();
+
+  function signOut() {
+    generation++;
+    memory = null;
+    pending = null;
+    setup = null;
+    removeLegacy();
+    clearHint();
+    store.setItem(LOGOUT_STORE, "1");
+    return post({ action: "logout" }, true).then((res) => {
+      if (res.ok) store.removeItem(LOGOUT_STORE);
+    }).catch(() => {});
   }
 
   return {
     ticket,
     get signedIn() {
-      return load() !== null;
+      return isSignedIn();
     },
     signIn,
     continueWithInstall,
+    choose,
     closeSignInWindow,
     receiveCallback,
-    accessToken,
-    renew,
-    signOut: () => {
-      generation++; // an exchange in flight must not save its tokens after this
-      store.removeItem(SESSION_STORE);
+    reconcile,
+    takeSetup: () => {
+      const value = setup;
+      setup = null;
+      return value;
     },
+    accessToken,
+    commitIdentity,
+    renew,
+    signOut,
   };
 }

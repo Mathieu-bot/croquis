@@ -14,6 +14,9 @@ const SCHEMA = [
      wrapped_keys TEXT NOT NULL, PRIMARY KEY (space_id, epoch))`,
   // A share link can stop working at a date the server checks: kept apart so existing tables need no migration.
   `CREATE TABLE IF NOT EXISTS expiries (space_id TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, login TEXT NOT NULL,
+     installation_id INTEGER NOT NULL, repo_id INTEGER NOT NULL, repo_owner TEXT NOT NULL, repo_name TEXT NOT NULL,
+     created INTEGER NOT NULL, last_seen INTEGER NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (key, window))`,
   // Anonymous usage (functions/_lib/stats.js): the key is the whole table, so a count is one row written.
   `CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, metric TEXT NOT NULL, value TEXT NOT NULL, n INTEGER NOT NULL,

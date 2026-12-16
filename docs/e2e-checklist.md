@@ -7,7 +7,7 @@ Work in a test folder (for example `zz-test/`) and delete it at the end (step 21
 | # | Step | Expected | Milestone |
 |---|---|---|---|
 | 0 | Hard-reload (bypass the cache) and note the commit under test | the page runs the code under test | — |
-| 1 | Sign in; sign out with an unsaved edit; sign in again; let the session expire during an edit | one click per provider; the edit is saved before signing out, or signing out is refused; after expiry, signing in again keeps the drawing open and saves the edit | today (token), M1 |
+| 1 | Sign in; sign out with an unsaved edit; sign in again; let the session expire during an edit | one click per provider; the edit is saved before signing out, or signing out is refused; after expiry, signing in again keeps the drawing open and saves the edit | done |
 | 2 | Keyboard only: Tab through home, `/` focuses search, Enter opens a drawing, Escape closes a dialog | everything reachable, focus always visible | done |
 | 3 | Look at home; search with and without accents | previews match the drawings; newest first; Today / This week / Earlier; folder counts match the cards | done |
 | 4 | Create a drawing, draw, wait | status goes saving, then saved; the file appears in the storage | done |
