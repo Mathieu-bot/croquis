@@ -53,7 +53,7 @@ import { createSharedFolders } from "./app/shared-folders.js";
 import { createMembers } from "./ui/members.js";
 import { createInvitations } from "./ui/invitations.js";
 import { createShare, copyButton } from "./ui/share.js";
-import { createAiDialog, AI_STORE } from "./ui/ai.js";
+import { createAiDialog, AI_STORE, purgeStoredKey } from "./ui/ai.js";
 import { askAi, webPrompt, readAnswer, PROVIDERS } from "./adapters/ai.js";
 import { mountSelect } from "./ui/select.js";
 import { createComments } from "./app/comments.js";
@@ -67,6 +67,7 @@ import { openVisit } from "./ui/visitor.js";
 import { viewLink, liveLink, remoteLink } from "./ui/address.js";
 
 initLanguage(localStorage, navigator.languages);
+purgeStoredKey(); // a key an older version kept on this device goes at once, even before the dialog opens
 translatePage(); // before any screen shows
 saveAndApplyTheme(currentTheme());
 setupDialogs();
@@ -486,7 +487,7 @@ const shell = setupShell({
     session.signOut();
     // Drawing names and previews stay on this computer only while signed in.
     localStorage.removeItem(LISTING_STORE);
-    localStorage.removeItem(AI_STORE); // a key kept on this device goes with the session
+    localStorage.removeItem(AI_STORE); // the AI settings (never a key) go with the session
     localStorage.removeItem(DATES_STORE);
     for (const key of Object.keys(localStorage)) if (key.startsWith(BASE_STORE)) localStorage.removeItem(key);
     await Promise.all([previews.clear(), clearCacheStores()]).catch((err) => console.error(err)); // before the reload
