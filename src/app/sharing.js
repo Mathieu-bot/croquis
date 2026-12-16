@@ -37,12 +37,15 @@ export function shareView(path) {
  *   the last common state of each space, on this device (losing it only costs one comparison)
  * @param {(paths: string[]) => void} deps.onPulled   drawings that changed in storage
  * @param {(err: Error) => void} deps.onError
+ * @param {() => number} [deps.now]   the clock that says whether a link expired
  */
-export function createSharing({ storage, engine, spaces, cipher, records, bases, onPulled, onError }) {
+export function createSharing({ storage, engine, spaces, cipher, records, bases, onPulled, onError, now = Date.now }) {
   const waiting = new Set(); // ids with a publication already queued
   const starting = new Map(); // drawings whose notes space is being made
 
   const shares = () => records.known().filter((r) => r.kind === "share" && !r.revoked);
+  const expired = (record) => record.expiresAt != null && record.expiresAt <= now();
+  const activeShares = () => shares().filter((r) => !expired(r));
   const notesOf = (path) => records.known().find((r) => r.kind === "notes" && r.path === path);
   const drop = async (id) => {
     await records.update((all) => all.filter((r) => r.id !== id));
@@ -78,7 +81,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
       if (record.revoked) {
         await spaces.destroy(record.id);
         await drop(record.id);
-      } else await publish(record);
+      } else if (!expired(record)) await publish(record);
     } catch (err) {
       if (!isGone(err)) throw err;
       await drop(record.id); // revoked from another device
@@ -102,12 +105,12 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
   }
 
   return {
-    /** The live links of a drawing, from the records already read. */
+    /** Every share link of a drawing still listed, expired ones included so the owner sees them and removes them. */
     links: (path) => shares().filter((r) => r.path === path),
     /** The private notes space of a drawing, if it has one already. */
     notes: notesOf,
-    /** Every space the comments of a drawing live in: its links, and its notes. */
-    commentSpaces: (path) => [...shares().filter((r) => r.path === path), ...[notesOf(path)].filter(Boolean)],
+    /** Every space the comments of a drawing live in: its links that still work, and its notes. */
+    commentSpaces: (path) => [...activeShares().filter((r) => r.path === path), ...[notesOf(path)].filter(Boolean)],
 
     /** The notes space of a drawing, made on the first call: comments for its owner alone, with no drawing published. */
     startNotes(path) {
@@ -115,7 +118,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
         starting.set(path, engine.exclusive(async () => {
           await records.load();
           if (notesOf(path)) return notesOf(path);
-          const id = await spaces.create({ kind: "notes", mode: "read", comments: "signed-in" });
+          const { id } = await spaces.create({ kind: "notes", mode: "read", comments: "signed-in" });
           const record = { id, kind: "notes", key: cipher.newKey(), mode: "read", comments: "signed-in", path };
           try {
             await records.update((all) => (all.some((r) => r.kind === "notes" && r.path === path) ? all : [...all, record])); // another device may have been first
@@ -131,17 +134,17 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
       return starting.get(path);
     },
 
-    isShared: (path) => shares().some((r) => isInside(r.path, path)),
+    isShared: (path) => activeShares().some((r) => isInside(r.path, path)),
     load: () => records.load(),
 
     /** Shares `path`; resolves with the new record. Nothing stays on the server if publishing fails. */
-    create(path, { mode, comments = "off" }) {
+    create(path, { mode, comments = "off", expiresIn }) {
       return engine.exclusive(async () => {
         await engine.saveBeforeOperation();
         const key = cipher.newKey();
         const writeToken = mode === "edit" ? await cipher.tokenFor(key, "write") : undefined;
-        const id = await spaces.create({ kind: "share", mode, comments, writeToken });
-        const record = { id, kind: "share", key, mode, comments, path, ...(writeToken && { writeToken }) };
+        const { id, expiresAt } = await spaces.create({ kind: "share", mode, comments, writeToken, ...(expiresIn !== undefined && { expiresIn }) });
+        const record = { id, kind: "share", key, mode, comments, path, ...(expiresAt !== null && { expiresAt }), ...(writeToken && { writeToken }) };
         try {
           await publish(record);
           await records.update((all) => [...all, record]);
@@ -167,7 +170,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
 
     /** The drawing at `path` was stored: its shared copies follow. */
     saved(path) {
-      for (const record of shares()) if (record.path === path) schedule(record);
+      for (const record of activeShares()) if (record.path === path) schedule(record);
     },
 
     /** These drawings were written without the editor: a link made elsewhere since must follow too. */
@@ -181,6 +184,7 @@ export function createSharing({ storage, engine, spaces, cipher, records, bases,
       await engine.exclusive(() => records.refresh());
       for (const record of records.known()) {
         if (record.kind !== "share") continue;
+        if (!record.revoked && expired(record)) continue; // nothing more is published or checked for an expired link
         try {
           if (all || record.revoked || (record.mode === "edit" && (await changedThere(record)))) schedule(record);
         } catch (err) {

@@ -19,10 +19,11 @@ function setup() {
   const { engine, settle } = createTestEngine({ storage: fake.storage, clock: createManualClock(), editor: createTextEditor("") });
   const bases = new Map();
   const errors = [];
+  let now = Date.now();
   const sharing = createSharing({
     storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
     bases: { load: (id) => structuredClone(bases.get(id) ?? {}), save: (id, base) => bases.set(id, base), drop: (id) => bases.delete(id) },
-    onPulled: () => {}, onError: (err) => errors.push(err),
+    onPulled: () => {}, onError: (err) => errors.push(err), now: () => now,
   });
   const guest = (record) => createSpaceStorage({ spaces: server.client(), cipher, space: record });
   const read = async (record) => {
@@ -37,9 +38,9 @@ function setup() {
   // The same person on another device: the same repository, nothing remembered of the links.
   const device = (kept = { load: () => ({}), save: () => {}, drop: () => {} }) => createSharing({
     storage: fake.storage, engine, cipher, spaces: server.client("alice"), records: createSpaceRecords({ storage: fake.storage }),
-    bases: kept, onPulled: () => {}, onError: (err) => errors.push(err),
+    bases: kept, onPulled: () => {}, onError: (err) => errors.push(err), now: () => now,
   });
-  return { server, fake, sharing, guest, read, sync, settle, errors, bases, device };
+  return { server, fake, sharing, guest, read, sync, settle, errors, bases, device, tick: (ms) => (now += ms) };
 }
 
 test("a link shows the drawing, then each save of it", async () => {
@@ -51,6 +52,44 @@ test("a link shows the drawing, then each save of it", async () => {
   await s.settle();
   assert.deepEqual(await s.read(record), { "plan.excalidraw": "v2" });
   assert.deepEqual(s.errors, []);
+});
+
+test("a link with a chosen lifetime shows on every device and stops being published once expired", async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read", comments: "anyone", expiresIn: DAY });
+  assert.equal(typeof record.expiresAt, "number");
+  assert.deepEqual(s.sharing.links(PLAN), [record]);
+  assert.equal(s.sharing.commentSpaces(PLAN).includes(record), true);
+  assert.equal(s.sharing.isShared(PLAN), true);
+  // Another device reads the same date from the repository.
+  const other = s.device();
+  await other.refresh({ all: true });
+  await s.settle();
+  assert.equal(other.links(PLAN)[0].expiresAt, record.expiresAt);
+  s.tick(DAY + 60_000);
+  // Expired: still listed for the owner, no longer offered for comments, not published, never checked.
+  assert.deepEqual(s.sharing.links(PLAN), [record]);
+  assert.equal(s.sharing.commentSpaces(PLAN).includes(record), false);
+  assert.equal(s.sharing.isShared(PLAN), false);
+  const before = s.server.requests();
+  s.fake.externalWrite(PLAN, "v2");
+  s.sharing.saved(PLAN);
+  await s.settle();
+  await s.sharing.refresh({ all: true });
+  await other.refresh({ all: true });
+  assert.equal(s.server.requests(), before);
+  assert.deepEqual(s.errors, []);
+  // The owner removes it, and it leaves the list.
+  await s.sharing.revoke(record.id);
+  assert.deepEqual(s.sharing.links(PLAN), []);
+});
+
+test("a link made without a lifetime never records an expiry", async () => {
+  const s = setup();
+  const record = await s.sharing.create(PLAN, { mode: "read" });
+  assert.equal("expiresAt" in record, false);
+  assert.equal("expiresAt" in (await s.sharing.links(PLAN))[0], false);
 });
 
 test("a guest's change reaches the drawing; their conflict copy lands beside it; their file names are not followed", async () => {

@@ -21,6 +21,9 @@ export const LIMITS = {
 
 const INVITE_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 
+// How long a share link may be asked to live, from its creation on the server's clock.
+export const LINK_LIFETIMES = [24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000, 30 * 24 * 60 * 60 * 1000];
+
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SECRET = /^[A-Za-z0-9_-]{20,128}$/;
 const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,200}$/;
@@ -64,18 +67,21 @@ async function limit(db, request, user, now) {
 async function createSpace({ db, request, user, now }) {
   if (!user) refuse(401, "sign_in_required");
   const body = await readJson(request);
-  const { kind, mode, comments, writeToken, inviteToken } = body ?? {};
+  const { kind, mode, comments, writeToken, inviteToken, expiresIn } = body ?? {};
   if (!["share", "folder", "notes"].includes(kind) || !["read", "edit"].includes(mode) || !["off", "anyone", "signed-in"].includes(comments)) refuse(400, "bad_request");
+  if (expiresIn !== undefined && (kind !== "share" || !LINK_LIFETIMES.includes(expiresIn))) refuse(400, "bad_request");
   for (const secret of [writeToken, inviteToken]) if (secret !== undefined && !SECRET.test(secret)) refuse(400, "bad_request");
   await limit(db, request, user, now);
   const isNotes = kind === "notes";
   const { n } = await first(db, "SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ? AND (kind = 'notes') = ?", user.id, isNotes ? 1 : 0);
   if (n >= (isNotes ? LIMITS.notes : LIMITS.spaces)) refuse(413, "too_many_spaces");
   const id = randomId();
+  const expiresAt = expiresIn === undefined ? null : now + expiresIn;
   await run(db, "INSERT INTO spaces (id, kind, mode, comments, owner_id, write_hash, created) VALUES (?, ?, ?, ?, ?, ?, ?)",
     id, kind, mode, comments, user.id, writeToken ? await hash(writeToken) : null, now);
+  if (expiresAt !== null) await run(db, "INSERT INTO expiries (space_id, expires) VALUES (?, ?)", id, expiresAt);
   if (inviteToken) await openInvitation(db, id, inviteToken, now);
-  return reply(201, { id });
+  return reply(201, { id, expiresAt });
 }
 
 // A folder has one invitation at a time, good for a few days; null closes it.
@@ -135,6 +141,7 @@ async function deleteSpace({ db, space }) {
     of("DELETE FROM comments WHERE space_id = ?"),
     of("DELETE FROM members WHERE space_id = ?"),
     of("DELETE FROM rotations WHERE space_id = ?"),
+    of("DELETE FROM expiries WHERE space_id = ?"),
     of("DELETE FROM spaces WHERE id = ?"),
   ]);
   return reply(204);
@@ -303,9 +310,11 @@ export async function handleSpaces({ request, env }, now = Date.now()) {
 
     const found = ID.test(parts[0]) && route(request.method, parts);
     if (!found) return reply(404, { error: "not_found" });
-    const space = await first(db, "SELECT * FROM spaces WHERE id = ?", parts[0]);
+    const space = await first(db, "SELECT s.*, e.expires AS expires FROM spaces s LEFT JOIN expiries e ON e.space_id = s.id WHERE s.id = ?", parts[0]);
     if (!space) return reply(404, { error: "not_found" });
     const rights = await access(db, request, space, user);
+    // Past its chosen expiry a link is gone for everyone but its owner, who can still see and delete it.
+    if (space.expires !== null && space.expires <= now && !rights.owner) return reply(404, { error: "not_found" });
     const [handler, need] = found;
     if (need !== "anyone" && !rights[need]) return reply(user || need === "read" ? 403 : 401, { error: "forbidden" });
     return await handler({ ...context, space, rights }, parts[2]);

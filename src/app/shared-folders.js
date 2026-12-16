@@ -204,7 +204,7 @@ export function createSharedFolders({ storage, engine, spaces, cipher, records, 
         await records.refresh();
         if (folders().some((r) => isInside(path, r.path) || isInside(r.path, path))) throw new UserError("error.alreadyShared");
         const invite = cipher.newKey();
-        const id = await spaces.create({ kind: "folder", mode: "edit", comments: "off", inviteToken: invite });
+        const { id } = await spaces.create({ kind: "folder", mode: "edit", comments: "off", inviteToken: invite });
         const record = { id, kind: "folder", key: cipher.newKey(), epoch: 1, path, owner: true, invite };
         await enter(id, record.key, invite); // the owner is the first member, so a key rotation reaches them like the others
         await keepMarker(path);

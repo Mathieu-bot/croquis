@@ -77,7 +77,7 @@ The answers give the check:
 - **Read-only:** the visitor sees the drawing without an account, refreshed each time the owner saves.
 - **Can edit:** the guest changes the drawing without an account. Their edits reach the owner's storage when the owner's app is next open, under the conflict rule (D9). Seeing each other live comes with M6 (R10).
 - A drawing too large to share (over 10 MB once compressed) is refused with a message; saving it goes on as usual.
-- **Revoking** a link makes it stop working.
+- **Revoking** a link makes it stop working at once. A link also expires after **24 hours, 7 days or 30 days** (30 days by default; never can be chosen), enforced by the server; the share dialog shows the expiry date and expired links, and still lets the owner remove them.
 - An edit link adds at most 20 documents (conflict copies included).
 - Our server never receives the drawing in readable form, nor the key (F6).
 - **Checks:** Formal (F6), Tests (revocation, refresh), Review (checklist 13).

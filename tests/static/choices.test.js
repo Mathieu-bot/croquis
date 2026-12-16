@@ -11,4 +11,7 @@ test("every choice card of the share dialog has its elements", () => {
       assert.match(html, new RegExp(`id="${prefix}${suffix}"`), `${prefix}${suffix} is missing`);
     }
   }
+  for (const suffix of ["Expiry", "ExpiryCard", "ExpiryName", "ExpiryHelp"]) {
+    assert.match(html, new RegExp(`id="share${suffix}"`), `share${suffix} is missing`);
+  }
 });

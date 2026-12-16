@@ -18,7 +18,7 @@ async function setup(files = {}) {
   const server = createSpaceServer();
   const spaces = server.client("alice");
   const key = cipher.newKey();
-  const id = await spaces.create({ kind: "share", mode: "read", comments: "off" });
+  const { id } = await spaces.create({ kind: "share", mode: "read", comments: "off" });
   const space = () => createSpaceStorage({ spaces, cipher, space: { id, key } });
   const fake = createFakeStorage(Object.fromEntries(Object.entries(files).map(([n, text]) => [DIR + at(n), text])));
   const base = {};
@@ -164,7 +164,7 @@ async function synced() {
   const server = createSpaceServer();
   const spaces = lying(server.client("alice"));
   const key = cipher.newKey();
-  const id = await spaces.create({ kind: "share", mode: "read", comments: "off" });
+  const { id } = await spaces.create({ kind: "share", mode: "read", comments: "off" });
   const fake = createFakeStorage({ [DIR + at("a")]: "v1" });
   const base = {};
   const sync = () => mirror({ space: createSpaceStorage({ spaces, cipher, space: { id, key } }), storage: fake.storage, view, base });
@@ -247,7 +247,7 @@ test("a conflict copy whose sending failed reaches the guests later, whatever th
     const server = createSpaceServer();
     const spaces = server.client("alice");
     const key = cipher.newKey();
-    const id = await spaces.create({ kind: "share", mode: "edit", writeToken: "w".repeat(43), comments: "off" });
+    const { id } = await spaces.create({ kind: "share", mode: "edit", writeToken: "w".repeat(43), comments: "off" });
     const space = () => createSpaceStorage({ spaces, cipher, space: { id, key } });
     const fake = createFakeStorage({ "w/plan.excalidraw": "v1", "w/plan (conflit 2020-01-01 00h00m00s).excalidraw": "private" });
     const base = {};
