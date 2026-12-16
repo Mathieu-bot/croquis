@@ -112,7 +112,7 @@ The answers give the check:
 - **Checks:** Tests (slide order), Review (checklist 17).
 
 ## R12 — AI with your own key (M8)
-- AI is off until the user enters a provider and a key, kept on that device only.
+- AI is off until the user enters a provider and a key, kept in memory only and never stored in the browser.
 - Nothing leaves the device for the AI provider except after an explicit action: the prompt, with the texts of the selection or, with no selection, of the open drawing, announced before sending (D14, D26, A-AI-1).
 - **Checks:** Static (only the AI module talks to the AI endpoint), Tests, Review (checklist 18).
 

@@ -8,13 +8,23 @@ import { t } from "./i18n.js";
 import { secretIn } from "../domain/secrets.js";
 import { UserError } from "../domain/errors.js";
 
-export const AI_STORE = "skizz-ai"; // { provider, model, key? }: the key is stored only when asked
+export const AI_STORE = "skizz-ai"; // { provider, model, review }: never a key
 
 const TASKS = ["diagram", "slides", "board", "summary", "edit"];
 const FROM_DRAWING = ["board", "summary"]; // what is typed only says how
 // Whole keys, so the dictionaries can be checked against the code.
 const NAMES = { diagram: "ai.task.diagram", slides: "ai.task.slides", board: "ai.task.board", summary: "ai.task.summary", edit: "ai.task.edit" };
 const GOES = { diagram: "ai.go.diagram", slides: "ai.go.slides", board: "ai.go.board", summary: "ai.go.summary", edit: "ai.go.edit" };
+
+/** An older version could leave the key on disk: drop it as soon as the page or the dialog loads. */
+export function purgeStoredKey() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(AI_STORE)) ?? {};
+    if (!("key" in stored)) return;
+    delete stored.key;
+    localStorage.setItem(AI_STORE, JSON.stringify(stored));
+  } catch {}
+}
 
 /**
  * @param {object} deps
@@ -31,6 +41,7 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
   let clarification = null;
   let opening = 0;
   const saved = () => {
+    purgeStoredKey();
     try {
       return JSON.parse(localStorage.getItem(AI_STORE)) ?? {};
     } catch {
@@ -103,14 +114,13 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
 
   function keep({ provider, model, key, review }) {
     memoryKey = key;
-    localStorage.setItem(AI_STORE, JSON.stringify({ provider, model, review, ...($("aiRemember").checked && { key }) }));
+    localStorage.setItem(AI_STORE, JSON.stringify({ provider, model, review }));
   }
 
   $("aiForget").addEventListener("click", () => {
     memoryKey = "";
     localStorage.removeItem(AI_STORE);
     $("aiKey").value = "";
-    $("aiRemember").checked = false;
   });
 
   // A text holding what looks like a secret leaves only on the second click for that same text.
@@ -208,15 +218,13 @@ export function createAiDialog({ providers, ask, webPrompt, readAnswer, editor }
       clarification = null;
       $("aiQuestion").hidden = true;
       editScope = editor.readForEdit?.() ?? { elements: [], ids: {} };
-      const { provider, model, key, review = true } = saved();
+      const { provider, model, review = true } = saved();
       $("aiReview").checked = review;
-      memoryKey ||= key ?? "";
       $("aiProvider").value = providers.some((p) => p.id === provider) ? provider : providers[0].id;
       $("aiProvider").dispatchEvent(new Event("change")); // the list shows the choice
       $("aiModel").value = model || defaultModel();
       $("aiKey").value = ""; // never shown again: a key in use is "kept", not displayed
       $("aiKey").placeholder = memoryKey ? t("ai.keyKept") : t("ai.keyHint");
-      $("aiRemember").checked = Boolean(key);
       web = !memoryKey; // without a key, the chat way is the one that works
       notes = editor.readNotes();
       accepted = null;

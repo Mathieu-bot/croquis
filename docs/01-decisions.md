@@ -149,7 +149,7 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
 ## D14 — AI with the user's own key
 - **Choice:**
   - Off by default.
-  - The user enters a provider and a key, kept in the browser only.
+  - The user enters a provider and a key, kept in memory only, until the page closes, they sign out or forget it; never written to the browser's storage.
   - Requests go from the browser to the provider, and only after an explicit action, with the selection, or the texts of the drawing when nothing is selected (D26).
   - Providers found by web research (2026-12-10; confirmed by prototype in M8, O5):
     - **Anthropic:** accepts browser calls with the `anthropic-dangerous-direct-browser-access` header.

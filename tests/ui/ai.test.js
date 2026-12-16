@@ -6,7 +6,7 @@ import { installFakeDom } from "../fakes/fake-dom.js";
 const { document } = installFakeDom();
 globalThis.MutationObserver = class { observe() {} };
 globalThis.HTMLSelectElement = { prototype: { get value() { return this.chosen ?? ""; }, set value(v) { this.chosen = v; } } };
-const { createAiDialog } = await import("../../src/ui/ai.js");
+const { createAiDialog, purgeStoredKey } = await import("../../src/ui/ai.js");
 const $ = (id) => document.getElementById(id);
 
 let notes = { text: "deliver on time", count: 1, selected: false };
@@ -150,4 +150,28 @@ test("an answer from an earlier opening never edits the newly opened drawing", a
   slow = null;
   assert.equal(applied.length, before);
   assert.equal($("aiDialog").open, true);
+});
+
+test("the key never lands in this browser's storage, and one left by an older version is erased", async () => {
+  localStorage.setItem("skizz-ai", JSON.stringify({ provider: "p", model: "m", review: true, key: "sk-legacy-secret-xyz" }));
+  purgeStoredKey(); // at page start, before the dialog is opened
+  const purged = localStorage.getItem("skizz-ai");
+  assert.equal(purged.includes("sk-legacy-secret-xyz"), false);
+  assert.equal("key" in JSON.parse(purged), false);
+  localStorage.setItem("skizz-ai", JSON.stringify({ provider: "p", model: "m", review: true, key: "sk-legacy-secret-xyz" }));
+  dialog.open(); // and if it was put back since
+  assert.equal("key" in JSON.parse(localStorage.getItem("skizz-ai")), false);
+  $("aiForget").click();
+  assert.equal(localStorage.getItem("skizz-ai"), null);
+  notes = { text: "deliver on time", count: 1, selected: false };
+  dialog.open(); $("aiTask").value = "diagram"; $("aiTask").fire("change"); $("aiModeKey").click();
+  $("aiKey").value = "sk-typed-secret-abc";
+  $("aiPrompt").value = "a box"; $("aiNotes").checked = false;
+  $("aiGo").click();
+  for (let i = 0; i < 100 && $("aiDialog").open && !$("aiError").textContent; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(sent.at(-1), "a box");
+  const kept = localStorage.getItem("skizz-ai");
+  assert.equal(kept.includes("sk-typed-secret-abc"), false);
+  assert.equal("key" in JSON.parse(kept), false);
+  assert.equal(JSON.parse(kept).provider, "p");
 });
