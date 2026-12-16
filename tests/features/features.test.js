@@ -17,7 +17,7 @@ async function folder(w, name, text) {
   w.server = createSpaceServer();
   const spaces = w.server.client("alice");
   const key = cipher.newKey();
-  const id = await spaces.create({ kind: "share", mode: "read", comments: "off" });
+  const { id } = await spaces.create({ kind: "share", mode: "read", comments: "off" });
   w.space = () => createSpaceStorage({ spaces, cipher, space: { id, key } });
   w.fake = createFakeStorage({ [file(name)]: text });
   w.base = {};

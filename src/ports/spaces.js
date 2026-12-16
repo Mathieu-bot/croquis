@@ -17,7 +17,7 @@
  *
  * @typedef {object} Spaces
  * @property {() => Promise<{ id: number, login: string }>} me   the signed-in account, as our server knows it
- * @property {(options: { kind: string, mode: string, comments: string, writeToken?: string, inviteToken?: string }) => Promise<string>} create
+ * @property {(options: { kind: string, mode: string, comments: string, writeToken?: string, inviteToken?: string, expiresIn?: number }) => Promise<{ id: string, expiresAt: number | null }>} create
  * @property {(id: string) => Promise<SpaceMeta>} describe
  * @property {(id: string, patch: object) => Promise<void>} update
  * @property {(id: string) => Promise<void>} destroy

@@ -12,6 +12,8 @@ const SCHEMA = [
      public_key TEXT NOT NULL, proof TEXT NOT NULL, PRIMARY KEY (space_id, user_id))`,
   `CREATE TABLE IF NOT EXISTS rotations (space_id TEXT NOT NULL, epoch INTEGER NOT NULL, key_proof TEXT NOT NULL,
      wrapped_keys TEXT NOT NULL, PRIMARY KEY (space_id, epoch))`,
+  // A share link can stop working at a date the server checks: kept apart so existing tables need no migration.
+  `CREATE TABLE IF NOT EXISTS expiries (space_id TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (key, window))`,
   // Anonymous usage (functions/_lib/stats.js): the key is the whole table, so a count is one row written.
   `CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, metric TEXT NOT NULL, value TEXT NOT NULL, n INTEGER NOT NULL,

@@ -13,7 +13,7 @@ async function shared() {
   const owner = server.client("alice");
   const key = cipher.newKey();
   const writeToken = await cipher.tokenFor(key, "write");
-  const id = await owner.create({ kind: "share", mode: "edit", comments: "off", writeToken });
+  const { id } = await owner.create({ kind: "share", mode: "edit", comments: "off", writeToken });
   const mine = createSpaceStorage({ spaces: owner, cipher, space: { id, key } });
   const guest = createSpaceStorage({ spaces: server.client(), cipher, space: { id, key, writeToken } });
   return { server, owner, id, key, mine, guest };

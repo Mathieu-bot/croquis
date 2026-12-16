@@ -30,7 +30,7 @@ Each threat points to what covers it, or is declared **not covered**.
 | Repudiation | "I never deleted that" | GitHub: every change is a commit with a message. Drive: the file's activity log |
 | Disclosure | a token leaked in a URL, a log or a file | F8 |
 | Disclosure | our server's data leaks | F6: only ciphertext and metadata |
-| Disclosure | a share link is forwarded | anyone with the link has access, by design; the owner revokes it |
+| Disclosure | a share link is forwarded | anyone with the link has access, by design; the owner revokes it or its chosen expiry (30 days by default) stops it |
 | Disclosure | drawing content sent to an AI provider by accident | R12: off by default, explicit action, selection only when there is one, else the drawing's texts, announced with their count |
 | Denial of service | a free quota is exhausted | the feature stops with a message; personal saving never depends on our server (R14) |
 | Elevation | a guest in a room writes to the owner's storage | guests hold no storage access; members with access save (D12) |
@@ -44,7 +44,7 @@ Each threat points to what covers it, or is declared **not covered**.
    - The editor loads from esm.sh at pinned versions. Dynamic ES module imports cannot carry integrity hashes, and esm.sh builds on demand (A-CDN-1).
    - Mitigation to evaluate: serve a fixed copy of the bundle from our own origin.
 3. **Metadata.** Our server sees who connects, when, and how much, even though it cannot read the content.
-4. **A link is a key.** A forwarded link gives access until revoked, and a removed member keeps what they had already copied.
+4. **A link is a key.** A forwarded link gives access until revoked or until its chosen expiry (24 hours, 7 days, 30 days — 30 days by default for links made in the dialog — or never if chosen), and a removed member keeps what they had already copied.
 5. **Drive replaces, then repairs.** Drive cannot refuse a stale write, so two devices saving the same drawing can replace each other's version for a moment. Skizz detects it and restores the replaced version as a conflict copy (D19). This relies on A-GD-6, which is still open.
 6. **While signed in**, copies of the drawings stay in this browser so they open offline (D15): anyone who can use the browser profile can read them. Sign out on a shared computer.
 7. **Tokens pass through the Worker.** To exchange and renew sign-in codes, our Worker sees each token for an instant. It stores and logs none (F8), but whoever controls the Cloudflare account could change that code. Tokens reach only the user's own Drive folder or drawings repository.

@@ -10,7 +10,7 @@ const cipher = createCipher();
 test("a pinned comment, its reply and its resolution are read back with their authors; garbage is not shown", async () => {
   const server = createSpaceServer();
   const owner = server.client("alice");
-  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const space = { id: (await owner.create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey() };
   const guest = createComments({ spaces: server.client(), cipher });
   const mine = createComments({ spaces: owner, cipher });
 
@@ -31,7 +31,7 @@ test("a pinned comment, its reply and its resolution are read back with their au
 test("the owner deletes a reply, then a thread with its replies; a guest cannot", async () => {
   const server = createSpaceServer();
   const owner = server.client("alice");
-  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const space = { id: (await owner.create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey() };
   const guest = createComments({ spaces: server.client("bob", 2), cipher });
   const mine = createComments({ spaces: owner, cipher });
   await guest.add(space, { text: "buy now" });
@@ -53,7 +53,7 @@ test("open threads are counted across a drawing's links, without a request for a
   const server = createSpaceServer();
   const owner = server.client("alice");
   const mine = createComments({ spaces: owner, cipher });
-  const link = async (comments) => ({ id: await owner.create({ kind: "share", mode: "read", comments }), key: cipher.newKey(), comments });
+  const link = async (comments) => ({ id: (await owner.create({ kind: "share", mode: "read", comments })).id, key: cipher.newKey(), comments });
   const [open, signed, closed] = [await link("anyone"), await link("signed-in"), await link("off")];
   await mine.add(open, { text: "a" });
   await mine.add(open, { text: "b" });
@@ -72,7 +72,7 @@ test("open threads are counted across a drawing's links, without a request for a
 test("reactions are replies the thread folds in: counted once per author, taken back, and never shown as replies", async () => {
   const server = createSpaceServer();
   const owner = server.client("alice");
-  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const space = { id: (await owner.create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey() };
   const guest = createComments({ spaces: server.client(), cipher });
   const mine = createComments({ spaces: owner, cipher });
 
@@ -98,7 +98,7 @@ test("reactions are replies the thread folds in: counted once per author, taken 
 test("a reaction on something that is not there is dropped", async () => {
   const server = createSpaceServer();
   const owner = server.client("alice");
-  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey() };
+  const space = { id: (await owner.create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey() };
   const mine = createComments({ spaces: owner, cipher });
   await mine.add(space, { text: "idea" });
   const [thread] = await mine.list(space);

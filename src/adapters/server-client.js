@@ -64,7 +64,7 @@ export function createServerClient({ getTicket = async () => null, fetchFn = (..
       const { id, login } = JSON.parse(atob(ticket.split(".")[0].replaceAll("-", "+").replaceAll("_", "/")));
       return { id, login };
     },
-    create: async (options) => (await (await json("POST", "", options)).json()).id,
+    create: async (options) => (await json("POST", "", options)).json(),
     describe: async (id) => (await call("GET", `/${id}`)).json(),
     update: async (id, patch) => void (await json("PATCH", `/${id}`, patch)),
     destroy: async (id) => void (await call("DELETE", `/${id}`)),

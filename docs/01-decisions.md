@@ -103,7 +103,8 @@ Facts marked *(verified 2026-12-09)* were read in the provider's official docume
   - **Read-only**: the viewer sees an encrypted copy, updated each time the owner saves.
   - Creating a link needs a sign-in; viewing or editing through one does not.
   - **Can edit**: the guest edits the encrypted copy, with the app's own save engine. Two people changing it at the same moment get two versions. Live rooms come with M6 (D12).
-- **Revoking a link:** deletes the server copy, so the link stops working.
+- **Expiry:** before making a link the owner also picks how long it works: 24 hours, 7 days, 30 days (the default) or never. The server stores the date it computed and refuses everyone but the owner after it, so a modified browser cannot keep using an expired link. The share dialog lists each link's expiry date, marks expired ones and still offers to remove them.
+- **Revoking a link:** deletes the server copy, so the link stops working at once. Expired links stop working on their date but stay listed in the owner's dialog until removed.
 - **Owner offline:** a guest with an "edit" link keeps editing the encrypted copy on our server. When the owner's app comes back, it saves those edits into the owner's storage under the conflict rule: if the owner also changed the drawing, both versions are kept.
 
 ## D10 — Comments

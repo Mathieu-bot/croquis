@@ -23,7 +23,7 @@ async function sharedDrawing(options) {
   const server = createSpaceServer();
   const cipher = createCipher();
   const owner = server.client("alice");
-  const space = { id: await owner.create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey(), comments: "anyone" };
+  const space = { id: (await owner.create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey(), comments: "anyone" };
   const guest = createComments({ spaces: server.client(), cipher });
   const mine = createComments({ spaces: owner, cipher });
   try {
@@ -61,7 +61,7 @@ test("a guest pins a comment, replies without losing what is typed, then resolve
   globalThis.setInterval = (run) => ((refresh = run), 0);
   const server = createSpaceServer();
   const cipher = createCipher();
-  const space = { id: await server.client("alice").create({ kind: "share", mode: "read", comments: "anyone" }), key: cipher.newKey(), comments: "anyone" };
+  const space = { id: (await server.client("alice").create({ kind: "share", mode: "read", comments: "anyone" })).id, key: cipher.newKey(), comments: "anyone" };
   const comments = createComments({ spaces: server.client(), cipher });
   localStorage.setItem("skizz-comment-name", "Loutre Agile");
   const editor = EDITOR;
@@ -154,7 +154,7 @@ test("an owner with no link comments in private notes, opened on the first comme
   let notes = null;
   const startNotes = async () => {
     opened++;
-    return (notes ??= { id: await owner.create({ kind: "notes", mode: "read", comments: "signed-in" }), key: cipher.newKey(), comments: "signed-in", kind: "notes" });
+    return (notes ??= { id: (await owner.create({ kind: "notes", mode: "read", comments: "signed-in" })).id, key: cipher.newKey(), comments: "signed-in", kind: "notes" });
   };
   const panel = createCommentsPanel({ comments, editor: EDITOR, signedIn: () => true, owns: true });
   panel.show([], { startNotes });

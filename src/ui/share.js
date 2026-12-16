@@ -3,7 +3,7 @@ import { $, runBusy, svgIcon, loader } from "./dom.js";
 import { drawingName } from "../domain/paths.js";
 import { describeError } from "./shell.js";
 import { enhanceSelect } from "./select.js";
-import { t } from "./i18n.js";
+import { t, uiLanguage } from "./i18n.js";
 
 const REVOKE_ICON = "M6 6l12 12M18 6 6 18";
 const CHECK_ICON = "M5 13l4 4L19 7";
@@ -21,6 +21,27 @@ const COMMENTS = {
   anyone: ["share.commentsAnyone", "share.commentsAnyoneHelp"],
   "signed-in": ["share.commentsSigned", "share.commentsSignedHelp"],
 };
+// How long a new link works, chosen before it is made: label, explanation, lifetime in ms (undefined: until revoked).
+const EXPIRY = {
+  "24h": ["share.expiry24h", "share.expiry24hHelp", 24 * 60 * 60 * 1000],
+  "7d": ["share.expiry7d", "share.expiry7dHelp", 7 * 24 * 60 * 60 * 1000],
+  "30d": ["share.expiry30d", "share.expiry30dHelp", 30 * 24 * 60 * 60 * 1000],
+  never: ["share.expiryNever", "share.expiryNeverHelp", undefined],
+};
+
+// The lifetime card of the link tab, wired to its hidden select.
+function wireExpiry() {
+  const select = $("shareExpiry");
+  const paint = () => {
+    const [name, help] = EXPIRY[select.value] ?? EXPIRY["30d"];
+    $("shareExpiryName").textContent = t(name);
+    $("shareExpiryHelp").textContent = t(help);
+  };
+  enhanceSelect(select, { trigger: $("shareExpiryCard"), describe: (value) => t(EXPIRY[value][1]) });
+  select.addEventListener("change", paint);
+  paint();
+  return select;
+}
 
 // Wires one pair of choice cards (mode and comments) to its hidden selects. Two pairs share the modal:
 // "share" for a link, "live" for the room, so each keeps its own rights.
@@ -79,12 +100,14 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
   let path = null;
   const { mode, comments } = wireChoices("share");
   wireChoices("live"); // the room's own rights, read when the session starts
+  const expiry = wireExpiry();
 
   $("shareCreate").addEventListener("click", () => runBusy($("shareCreate"), t("share.creating"), async () => {
     const asked = path;
     $("shareError").textContent = "";
     try {
-      const record = await sharing.create(asked, { mode: mode.value, comments: comments.value });
+      const lifetime = (EXPIRY[expiry.value] ?? EXPIRY["30d"])[2];
+      const record = await sharing.create(asked, { mode: mode.value, comments: comments.value, ...(lifetime !== undefined && { expiresIn: lifetime }) });
       onChanged(asked);
       if (path !== asked) return;
       render();
@@ -97,6 +120,12 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
     }
   }));
 
+  function expires(record) {
+    if (record.expiresAt == null) return t("share.noExpiry");
+    const date = new Date(record.expiresAt).toLocaleDateString(uiLanguage(), { dateStyle: "medium" });
+    return t(record.expiresAt <= Date.now() ? "share.expiredOn" : "share.expiresOn", { date });
+  }
+
   function row(record) {
     const mode = document.createElement("strong");
     mode.textContent = [t(record.mode === "edit" ? "share.edit" : "share.read"), record.comments !== "off" && t("comments.title")].filter(Boolean).join(" · ");
@@ -105,9 +134,11 @@ export function createShare({ sharing, onChanged = () => {}, onOpen = () => {} }
     link.value = shareLink(record);
     link.setAttribute("aria-label", t("share.link"));
     link.addEventListener("focus", () => link.select());
+    const until = document.createElement("small");
+    until.textContent = expires(record);
     const text = document.createElement("div");
     text.className = "row-text";
-    text.append(mode, link);
+    text.append(mode, link, until);
     const revoke = document.createElement("button");
     revoke.type = "button";
     revoke.className = "icon-button revoke";

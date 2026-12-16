@@ -1,7 +1,7 @@
 // The space routes: who may do what, and no write on a stale version.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleSpaces, LIMITS } from "../../functions/_lib/spaces.js";
+import { handleSpaces, LIMITS, LINK_LIFETIMES } from "../../functions/_lib/spaces.js";
 import { signTicket, readTicket } from "../../functions/_lib/ticket.js";
 import { createD1 } from "../fakes/d1.js";
 
@@ -17,7 +17,7 @@ async function server() {
     alice: await signTicket(SECRET, { id: 1, login: "alice" }),
     bob: await signTicket(SECRET, { id: 2, login: "bob" }),
   };
-  async function call(method, path, { as, headers = {}, body, origin = ORIGIN } = {}) {
+  async function call(method, path, { as, headers = {}, body, origin = ORIGIN, at } = {}) {
     const res = await handleSpaces({
       request: new Request(`${ORIGIN}/api/spaces${path}`, {
         method,
@@ -25,7 +25,7 @@ async function server() {
         body: body === undefined || typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body),
       }),
       env,
-    });
+    }, at);
     const type = res.headers.get("Content-Type");
     const data = res.status === 204 || res.status === 304 ? null : type?.includes("json") ? await res.json() : new Uint8Array(await res.arrayBuffer());
     return { status: res.status, data, etag: res.headers.get("ETag") };
@@ -96,6 +96,55 @@ test("revoking removes everything, and only the owner can", async () => {
   assert.equal((await call("DELETE", `/${id}`, { as: "alice" })).status, 204);
   assert.equal((await call("GET", `/${id}`)).status, 404);
   assert.equal((await call("GET", `/${id}/docs/main`)).status, 404);
+});
+
+test("a link expires on the date the server set, for everyone but its owner", async () => {
+  const { call } = await server();
+  const t0 = Date.now();
+  const day = LINK_LIFETIMES[0];
+  const created = await call("POST", "", { as: "alice", body: { kind: "share", mode: "edit", comments: "anyone", writeToken: WRITE, expiresIn: day }, at: t0 });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.expiresAt, t0 + day);
+  const id = created.data.id;
+  const expires = created.data.expiresAt;
+  const before = expires - 1;
+  // Sign-in tickets last 9 hours: later checks use tickets minted for that time.
+  const aliceLater = await signTicket(SECRET, { id: 1, login: "alice" }, expires);
+  const bobLater = await signTicket(SECRET, { id: 2, login: "bob" }, expires);
+  const asLater = (ticket) => ({ headers: { "X-Skizz-Ticket": ticket } });
+  await put(call, id, "main", Uint8Array.of(1), "*", { as: "alice", at: t0 });
+  assert.equal((await call("GET", `/${id}`)).status, 200);
+  assert.equal((await call("GET", `/${id}`, { at: before })).status, 200);
+  assert.equal((await call("GET", `/${id}/docs/main`, { at: before })).status, 200);
+  assert.equal((await put(call, id, "main", Uint8Array.of(2), "1", { headers: { "X-Write": WRITE }, at: before })).status, 200);
+  assert.equal((await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": "c1" }, body: Uint8Array.of(1), at: before })).status, 201);
+  // At the date itself the link is gone for guests, signed in or not, on every route.
+  assert.equal((await call("GET", `/${id}`, { at: expires })).status, 404);
+  assert.equal((await call("GET", `/${id}`, { ...asLater(bobLater), at: expires })).status, 404);
+  assert.equal((await call("GET", `/${id}/docs/main`, { at: expires })).status, 404);
+  assert.equal((await call("GET", `/${id}/docs/main`, { at: expires + 1000 })).status, 404);
+  assert.equal((await put(call, id, "main", Uint8Array.of(3), "2", { headers: { "X-Write": WRITE }, at: expires })).status, 404);
+  assert.equal((await call("POST", `/${id}/comments`, { headers: { "X-Comment-Id": "c2" }, body: Uint8Array.of(1), at: expires })).status, 404);
+  assert.equal((await call("GET", `/${id}/comments`, { at: expires })).status, 404);
+  // Its owner still sees it and can remove it, which deletes the expiry too.
+  assert.equal((await call("GET", `/${id}`, { ...asLater(aliceLater), at: expires })).status, 200);
+  assert.equal((await call("DELETE", `/${id}`, { ...asLater(aliceLater), at: expires })).status, 204);
+  assert.equal((await call("GET", `/${id}`, { ...asLater(aliceLater), at: expires })).status, 404);
+});
+
+test("only a share link can expire, only at the offered lifetimes, and no expiry means never", async () => {
+  const { call } = await server();
+  const t0 = Date.now();
+  const body = { kind: "share", mode: "read", comments: "off" };
+  for (const expiresIn of [0, -1, 1000, 24 * 60 * 60 * 1000 + 1, null, "30d"]) {
+    assert.equal((await call("POST", "", { as: "alice", body: { ...body, expiresIn } })).status, 400, `expiresIn ${expiresIn}`);
+  }
+  assert.equal((await call("POST", "", { as: "alice", body: { kind: "notes", mode: "read", comments: "off", expiresIn: LINK_LIFETIMES[1] } })).status, 400);
+  assert.equal((await call("POST", "", { as: "alice", body: { kind: "folder", mode: "edit", comments: "off", inviteToken: INVITE, expiresIn: LINK_LIFETIMES[1] } })).status, 400);
+  const kept = await call("POST", "", { as: "alice", body, at: t0 });
+  assert.equal(kept.data.expiresAt, null);
+  assert.equal((await call("GET", `/${kept.data.id}`, { at: t0 + 30 * 24 * 60 * 60 * 1000 })).status, 200);
+  for (const ms of LINK_LIFETIMES) assert.equal((await call("POST", "", { as: "alice", body: { ...body, expiresIn: ms }, at: t0 })).data.expiresAt, t0 + ms);
 });
 
 test("too large a drawing is refused, and so is a flood of posts", async () => {
